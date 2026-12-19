@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset;
+
 import 'achievements.dart';
 import 'missions.dart';
 import 'weekly.dart';
@@ -8,6 +10,20 @@ import 'zone_hazards.dart';
 /// sounds and haptics are already handled by the game.
 sealed class GameEvent {
   const GameEvent();
+
+  /// The coins this moment added to the climb's (0 for most).
+  int get coinsEarned => switch (this) {
+    ZoneReached(:final coins) ||
+    CloseCallMade(:final coins) ||
+    TutorialFinished(:final coins) => coins,
+    TrophyUnlocked(:final trophy) => trophy.coins,
+    WeeklyGoalReached(:final goal) => goal.coins,
+    NewBestReached() ||
+    RocketFired() ||
+    MissionCompleted() ||
+    HazardHintShown() ||
+    WeeklyStarted() => 0,
+  };
 }
 
 /// Crossed into a new altitude zone (an index in `kZones`).
@@ -30,10 +46,13 @@ class RocketFired extends GameEvent {
 
 /// A late dodge: [coins] for a combo of [combo].
 class CloseCallMade extends GameEvent {
-  const CloseCallMade(this.combo, this.coins);
+  const CloseCallMade(this.combo, this.coins, this.at);
 
   final int combo;
   final int coins;
+
+  /// Where the pop's "+{coins}" appeared, in the game's screen coordinates.
+  final Offset at;
 }
 
 /// A mission finished mid-climb ("Mission complete!").

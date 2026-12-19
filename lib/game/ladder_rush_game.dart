@@ -1122,7 +1122,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     } else {
       pops.show('×$c', color: Palette.uiGold, size: 26, sub: '+$reward');
     }
-    _events.add(CloseCallMade(c, reward));
+    final at = camera.localToGlobal(pops.subCentre);
+    _events.add(CloseCallMade(c, reward, Offset(at.x, at.y)));
     feedback
       ..play(Sfx.closeCall)
       ..haptic(HapticLevel.light);

@@ -142,11 +142,13 @@ class _MedallionPainter extends CustomPainter {
 // ---------------------------------------------------------- the toast
 
 /// The toast pill for an unlocked trophy, in the slot or at the bottom.
-ToastPill trophyPill(Trophy t) => ToastPill(
+/// [coinKey] marks the coin after the amount (where a climb's flight
+/// starts).
+ToastPill trophyPill(Trophy t, {Key? coinKey}) => ToastPill(
   leading: Medallion(trophy: t, size: 24),
   title: 'Trophy unlocked!',
   line: '${trophyCopy(t).name} · +${formatCount(t.coins)}',
-  trailing: const CoinIcon(size: 13),
+  trailing: CoinIcon(key: coinKey, size: 13),
 );
 
 String trophySpoken(Trophy t) =>
@@ -940,19 +942,28 @@ Future<void> showBackfillPopup(
   required LadderRushGame game,
   required List<Trophy> trophies,
   required GlobalKey<CoinChipState> chip,
+  required CoinsInAir? coins,
 }) async {
   final seeAll = await showAppDialog<bool>(
     context,
-    builder: (_) => _BackfillPopup(trophies: trophies, chip: chip),
+    builder: (_) =>
+        _BackfillPopup(trophies: trophies, chip: chip, coins: coins),
   );
   if (seeAll == true && context.mounted) await showTrophies(context, game);
 }
 
 class _BackfillPopup extends StatefulWidget {
-  const _BackfillPopup({required this.trophies, required this.chip});
+  const _BackfillPopup({
+    required this.trophies,
+    required this.chip,
+    required this.coins,
+  });
 
   final List<Trophy> trophies;
   final GlobalKey<CoinChipState> chip;
+
+  /// Their coins, reserved on [chip] until they land.
+  final CoinsInAir? coins;
 
   @override
   State<_BackfillPopup> createState() => _BackfillPopupState();
@@ -1000,16 +1011,16 @@ class _BackfillPopupState extends State<_BackfillPopup> {
   void _collect() {
     if (_collected) return;
     _collected = true;
+    final coins = widget.coins;
+    if (coins == null) return;
     final from = rectOf(_coinsRow);
     final chip = widget.chip;
     final context = chip.currentContext;
     if (context == null) {
-      chip.currentState?.release();
+      coins.landNow();
       return;
     }
-    unawaited(
-      CoinFly.toChip(context, from: from, chip: chip, commit: () => _coins),
-    );
+    unawaited(CoinFly.launch(context, coins, from: from, chip: chip));
   }
 
   void _close(bool seeAll) {

@@ -29,6 +29,13 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 
 **Altitude zones** (`kZones` in config): STREET 0 m, DOWNTOWN 150 m, SKYLINE 400 m, SUNSET HEIGHTS 900 m, NIGHT TOWER 1,600 m, STRATOSPHERE 2,600 m. Crossing a zone start shows a 1.6 s banner ("SKYLINE · 400 m"), plays `zone`, a medium haptic, and awards **25 × zone index** coins. Every 100 m that isn't a zone start: a small floating "100 m", a light haptic and `milestone`. The best zone ever reached is saved in the stats.
 
+**Every reward lands in the coin chip** (the player sees where the coins go). Coins picked up keep their sparkle and the chip's bump. Every other reward flies into the HUD coin chip with `CoinFly`, and the chip holds its old number until the coins land:
+- **zone bonus:** from the zone banner's "+{n}" line, as the banner settles;
+- **trophy and weekly goal:** from the toast's coin amount, when the toast is fully in;
+- **close call:** a short flight of a few coins from the pop text above the climber;
+- **tutorial reward:** from the "You're ready!" banner (as before).
+Flights never take input, never cover the climber's next floors for long, and stop with the climb (pause, death, Second Wind): coins in the air land at once. Reduce motion: no flights, the chip counts up.
+
 **Second Wind** (revive, the future rewarded-ad hook). On death outside the tutorial, once per run and only when the run reached at least **50 m**, a "SECOND WIND?" dialog appears 0.7 s into the fall, with a **5 s** countdown ring, the height and "Xm to your best" when it applies, and "Continue · 200 coins" (disabled with "you have N" when banked + run coins < 200; the cost is taken from banked coins first, then the run's) and "No thanks". If the player can't afford it, the dialog is skipped. Accept: every hazard between 1 floor below and 3 floors above the climber is removed, **2.0 s** invulnerability, a 3-2-1 countdown (0.5 s per beat), then the run continues. Timeout or "No thanks": game over. In Part 2 a "Watch ad" option joins the coin button.
 
 **Pause and resume.** Pause (button, P/Esc, or the app going to the background) freezes everything. Resume shows a 3-2-1 countdown (0.5 s per beat) before the climb continues.
@@ -84,7 +91,8 @@ Left column                                   Right column
   - a `StatChip` holding "×3" (OutlinedText 26 in `uiGold`);
   - under it, a compact `ProgressBar` 56 wide that drains linearly over the 4 s combo window (fill `uiAccent`);
   - it pops (scale 1.3→1, 150 ms) when the combo rises, and fades out (200 ms) when it resets.
-- **CoinChip:** bumps on each coin; the `CoinIcon` spins once every 10 coins (scaleX 1→0→1, 200 ms).
+- **CoinChip:** bumps on each coin; the `CoinIcon` spins once every 10 coins (scaleX 1→0→1, 200 ms). It shows the climb's coins minus the coins still in the air (see Coin flights): a coin picked up during a flight adds 1 and bumps at once.
+- **Gain tag:** the "+{n}" that `CoinFly` shows beside the chip when a reward lands ([[menu]], Shared design system). In the HUD it sits left of the chip, vertically centred on it, so it never enters the top safe area.
 - **Text scale** is clamped to 1.3×.
 
 ### Pop texts, banners and toasts
@@ -109,6 +117,32 @@ Left column                                   Right column
     | ROCKET! | 40, `flame #FF9F1C` | 1.0 s |
     | Tutorial end | see [[first-run-tutorial]] | — |
 - **Mission toast:** its own slot, so it never waits behind a banner. Specified in [[missions-and-rank]].
+
+### Coin flights
+
+**Purpose:** "I just got 50 coins for SKYLINE: I see them go into my coins without looking away from the ladder for more than a blink."
+
+Every reward that isn't a picked-up coin flies into the HUD `CoinChip` with `CoinFly.toChip` ([[menu]], Shared design system). The size of the shower follows the amount (the tiers are defined there). The chip shows the old number until each coin lands.
+
+| Reward | Flies from | Starts | Tier (usual amounts) | Gain tag |
+|---|---|---|---|---|
+| Zone bonus | the `CoinIcon` of the banner's "400 m · +50" line | 500 ms after the banner starts (once its `elasticOut` has settled); the banner keeps showing "+50" | small (25, 50) or medium (75–125) | yes |
+| Trophy | the "+400" of the toast's second line | when the toast is fully in (200 ms) | medium or big | yes |
+| Weekly goal | the "+300" of the toast's second line | when the toast is fully in (200 ms) | medium or big | yes |
+| Close call | the "+4" pop under "CLOSE CALL!" (the world position turned into screen coordinates with the camera, at the moment it appears) | with the pop | tiny (always 3 coins, 2–10) | no: the pop already shows the amount |
+| Tutorial end | the "You're ready!" banner, 30% of the screen height | 1,350 ms after the banner starts, as it fades | small or medium | yes |
+
+**Close calls stay light.** They come often and right where the player is looking, so their flight is the tiny tier: 3 coins of 16, 40 ms apart, 350 ms each, on `easeOutCubic` (they leave the climber fast and slow down near the chip). The curve bends toward the right edge (control point: the chip's x, the pop's y minus 120), so the coins are clear of the climber's ladder in about 100 ms and the whole flight is over in 430 ms, before the pop fades. No haptic and no `coin` sound: the `close_call` sound and haptic already play. The combo chip and the rocket meter change at once; only the coin count waits for the coins.
+
+**Several flights at once.** Each reward has its own flight; they never wait for each other. The chip always shows the climb's coins minus what is still in the air, so overlapping flights and picked-up coins add up and the last landing ends on the exact total. At most 24 coins are in the air: a new flight that would pass that lands the oldest flight at once (its coins go into the chip with one bump). The gain tag adds up overlapping flights ("+50" becomes "+450") and starts its hold again.
+
+**When the climb stops,** every coin in the air lands at once: pause (button, P/Esc, background), the hit that ends the run (before the hit-stop), Second Wind, the 3-2-1 countdown. The chip jumps to the exact total with one bump and no sound. A reward earned while the climb is stopped gets no flight: its coins go into the chip at once, with the bump.
+
+**Nothing covers the climber for long.** Flights are `IgnorePointer` and drawn over the world, under the pause button's hit area. Zone, trophy, weekly and tutorial flights start at or above 30% of the screen height, well above the climber (74%), and end in the top-right corner. Only close calls start near the climber, and they leave it within about 100 ms.
+
+**Reduce motion:** no flights and no rise on the gain tag. The chip counts up over 400 ms from the moment the reward is given; the gain tag fades in, holds 800 ms and fades out.
+
+**Accessibility:** flights and the gain tag are excluded from semantics. The zone banner's announcement already says the coins; trophy and weekly toasts already announce theirs. Close calls announce nothing (too frequent).
 
 ### Second Wind dialog
 
@@ -249,6 +283,7 @@ English only. Heights are written with no space before the unit ("612m"), as the
 | BEST chip, passed | after passing the best in this climb | NEW BEST | 10 |
 | Rocket meter label | always | ROCKET | 8 |
 | Combo chip | combo 2 or more | ×{n} | 3 |
+| Gain tag, beside the coin chip | a zone, trophy, weekly or tutorial reward lands | +{n} | 6 |
 | Screen reader: height | | {n} meters | |
 | Screen reader: BEST chip | | Best, {n} meters / New best | |
 | Screen reader: coin chip | 0 / 1 / many | 0 coins / 1 coin / {n} coins | |
@@ -342,7 +377,11 @@ Pigeon hovering at the left edge on the night facade, with its warning sign and 
 
 - Unit tests: `isCloseCall` for each hazard type, with timings just under and just over each threshold; combo increments within 4 s, resets after, caps at ×5; spawner fairness tests still pass.
 - Start a run at 390 m (debug start meters) and see the SKYLINE banner fire once at 400 m with the coins.
-- Dodge a blocker late: "CLOSE CALL!" pops and coins go up by 2; a second one within 4 s shows "×2".
+- Dodge a blocker late: "CLOSE CALL!" pops, 3 small coins fly from its "+2" into the chip in under half a second and it goes up by 2; a second one within 4 s shows "×2" and "+4".
+- Start at 390 m: at 400 m, once the banner has popped in, coins fly from its "+50" into the chip, which shows the old count until they land; "+50" rises beside the chip and fades. A trophy toast and a weekly goal do the same from their coin amount, with more coins for bigger amounts.
+- Pick up coins while a reward is flying: each one still adds at once, and the chip ends on the exact total. Two close calls and a zone bonus in a row: the flights overlap and the total is exact.
+- Pause or die while coins are flying: they land at once and the chip shows the exact total. Reduce motion: no flights, the chip counts up and the gain tag only fades.
+- Design: no flight stays over the climber's ladder for more than about 100 ms; flights never block a swipe. At 1.3× text the gain tag doesn't overlap the height.
 - Die with 200+ coins: Second Wind appears, accept it, the countdown runs, the run continues with nothing on top of the climber; die again: game over directly.
 - Pause and resume: 3-2-1 before moving.
 - Design: pigeons, from both sides, on every facade (debug start at 0, 400, 900, 1,600 and 2,600 m): the bird is plainly visible at the edge for its whole warning, the red band crosses the screen at head height, the duck sign pops beside the climber about 0.4 s before the bird reaches them, with the `duck_now` sound (the bird's arrival plays the flutter and coo-coo) and ducking right then always dodges; ducking at the first sight of the bird is too early (the duck ends before it arrives). The hovering bird never overlaps the near ladder or the climber on it. The tutorial's pigeon step still slows down, prompts and passes; the Pigeon Parade glyph still reads on its chip.
@@ -369,3 +408,7 @@ Pigeon hovering at the left edge on the night facade, with its warning sign and 
 - The pigeon's timing to each ladder is kept within 0.05 s of what it was, so close calls, the spawner's row spacing and the tutorial don't change: the bird is now visible during the warning instead of off screen, and the warning grew by the 0.2 s it spends gliding in. The duck sign comes late on purpose: a duck lasts 0.65 s and the crossing 0.23 s, so ducking earlier than 0.42 s before the bird arrives fails; the sign is the "now", the bird and the band are the "get ready".
 - The mission toast has its own slot instead of using the `BannerQueue`, so a zone banner never delays it and it never covers the 30% banner line.
 - The Second Wind ring doesn't time out with a screen reader on: timing must be adjustable for those players.
+- Close-call flights use `easeOutCubic` and bend toward the right edge (other flights `easeInCubic` with an upward bend) so they leave the climber's next floors at once: the player is dodging there.
+- The chip shows the total minus the coins in the air, not a frozen number: a frozen chip would swallow the coins picked up during a flight, and overlapping flights would land on wrong totals.
+- Coins in the air land at once when the climb stops, so the Second Wind dialog's chip and game over start from the true total.
+- The HUD keeps the coins in the air in a `CoinLedger` passed to its `CoinChip`. A reward's coins are reserved in the same turn the game adds them (game events reach listeners before the frame's build); reserved later, the chip would show them and then drop. Banners and toasts call back with the event when its coins may leave (`onCoins`).

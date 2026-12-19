@@ -41,43 +41,74 @@ class _HudOverlayState extends State<HudOverlay>
   LadderRushGame get game => widget.game;
 
   final _coinChip = GlobalKey<CoinChipState>();
-  late final StreamSubscription<GameEvent> _events;
-  Timer? _flight;
 
-  /// The end-of-tutorial coins fly from the banner as it fades.
-  static const _tutorialFlightDelay = Duration(milliseconds: 1350);
+  /// The climb's coins the chip doesn't show yet: every reward but a coin
+  /// picked up flies in. They all land at once when the climb stops.
+  final _inAir = CoinLedger();
+
+  /// Rewards waiting for their banner or toast before they fly.
+  final _waiting = Map<GameEvent, CoinsInAir>.identity();
+  late final StreamSubscription<GameEvent> _events;
 
   @override
   void initState() {
     super.initState();
-    _events = game.events.listen((e) {
-      if (e is! TutorialFinished) return;
-      // The count waits on screen for the coins to land.
-      _coinChip.currentState?.hold();
-      _flight = Timer(_tutorialFlightDelay, () {
-        if (!mounted) return;
-        final size = MediaQuery.sizeOf(context);
-        final from = Rect.fromCenter(
-          center: Offset(size.width / 2, size.height * 0.3),
-          width: 1,
-          height: 1,
-        );
-        CoinFly.toChip(
-          context,
-          from: from,
-          chip: _coinChip,
-          commit: () => e.coins,
-        );
-      });
-    });
+    _events = game.events.listen(_onEvent);
+    game.status.addListener(_onStatus);
   }
 
   @override
   void dispose() {
     _events.cancel();
-    _flight?.cancel();
+    game.status.removeListener(_onStatus);
     _enter.dispose();
     super.dispose();
+  }
+
+  /// A reward earned while climbing waits in the air; one earned while the
+  /// climb is stopped goes into the chip at once.
+  void _onEvent(GameEvent e) {
+    final n = e.coinsEarned;
+    if (n <= 0 || !game.isPlaying) return;
+    final coins = _inAir.reserve(n);
+    if (e is CloseCallMade) {
+      CoinFly.launch(
+        context,
+        coins,
+        from: _fromGame(e.at),
+        chip: _coinChip,
+        path: CoinPath.swerve,
+        tier: CoinTier.tiny,
+        sound: false,
+        tag: false,
+      );
+    } else if (reduceMotionOf(context)) {
+      // No flight: the chip counts up from now.
+      CoinFly.launch(context, coins, from: null, chip: _coinChip);
+    } else {
+      _waiting[e] = coins;
+    }
+  }
+
+  /// A banner or toast is ready: its reward's coins fly from [from].
+  void _onCoinsShown(GameEvent e, Rect? from) {
+    final coins = _waiting.remove(e);
+    if (coins == null || !mounted) return;
+    CoinFly.launch(context, coins, from: from, chip: _coinChip);
+  }
+
+  /// Pause, the fatal hit, Second Wind and the 3-2-1: every coin lands.
+  void _onStatus() {
+    if (game.isPlaying) return;
+    _waiting.clear();
+    _inAir.landAll();
+  }
+
+  /// A point in the game's coordinates, as a global rectangle.
+  Rect? _fromGame(Offset at) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return Rect.fromCenter(center: box.localToGlobal(at), width: 1, height: 1);
   }
 
   @override
@@ -112,9 +143,11 @@ class _HudOverlayState extends State<HudOverlay>
               left: 0,
               right: 0,
               top: 116,
-              child: Center(child: SlotToasts(events: game.events)),
+              child: Center(
+                child: SlotToasts(events: game.events, onCoins: _onCoinsShown),
+              ),
             ),
-            BannerQueue(game: game),
+            BannerQueue(game: game, onCoins: _onCoinsShown),
             CountdownOverlay(game: game),
           ],
         ),
@@ -167,8 +200,12 @@ class _HudOverlayState extends State<HudOverlay>
           RepaintBoundary(
             child: ValueListenableBuilder(
               valueListenable: game.coins,
-              builder: (_, c, _) =>
-                  CoinChip(key: _coinChip, coins: c, spinEvery: 10),
+              builder: (_, c, _) => CoinChip(
+                key: _coinChip,
+                coins: c,
+                spinEvery: 10,
+                ledger: _inAir,
+              ),
             ),
           ),
           const SizedBox(width: 8),

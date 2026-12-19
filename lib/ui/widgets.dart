@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/components/pickups.dart';
@@ -789,8 +791,151 @@ class StatChip extends StatelessWidget {
 
 // --------------------------------------------------------------- coins
 
+/// How big a [CoinFly] shower is: it grows with the amount (menu spec,
+/// `CoinFly`).
+enum CoinTier {
+  tiny(coins: 3, size: 16, gapMs: 40, flightMs: 350, spread: 0),
+  small(coins: 6, size: 22, gapMs: 50, flightMs: 450, spread: 8),
+  medium(coins: 10, size: 22, gapMs: 45, flightMs: 450, spread: 12),
+  big(coins: 14, size: 24, gapMs: 40, flightMs: 500, spread: 16),
+  huge(coins: 20, size: 24, gapMs: 35, flightMs: 550, spread: 24);
+
+  const CoinTier({
+    required this.coins,
+    required this.size,
+    required this.gapMs,
+    required this.flightMs,
+    required this.spread,
+  });
+
+  /// How many coins fly.
+  final int coins;
+  final double size;
+
+  /// Between two coins leaving.
+  final int gapMs;
+
+  /// Each coin's flight.
+  final int flightMs;
+
+  /// How far, at most, a coin's start is moved from the source's centre.
+  final double spread;
+
+  static CoinTier forAmount(int amount) => amount <= 10
+      ? tiny
+      : amount < 100
+      ? small
+      : amount < 500
+      ? medium
+      : amount < 1500
+      ? big
+      : huge;
+
+  /// The last landing gives the chip its bigger bump and the sparkles.
+  bool get grandFinish => this == big || this == huge;
+}
+
+/// The curve a [CoinFly] coin follows.
+enum CoinPath {
+  /// Bends 80 pt upward and speeds up into the chip (`easeInCubic`).
+  arc,
+
+  /// Close calls: leaves fast toward the chip's side and slows down near it
+  /// (`easeOutCubic`; control point: the chip's x, 120 above the start), so
+  /// it clears the climber's ladder at once.
+  swerve,
+}
+
+/// The coins a [CoinChip]'s total already holds but doesn't show yet: they
+/// land with a [CoinFly] flight, or all at once. The chip shows its total
+/// minus [inAir], so coins gained otherwise (a pickup) still show at once
+/// and the last landing ends on the exact total.
+class CoinLedger {
+  final _waiting = <CoinsInAir>[];
+
+  /// The chip showing this ledger: told when coins land, with how long the
+  /// chip counts up.
+  void Function(Duration countUp)? _onLand;
+
+  /// Coins in the total that aren't shown yet.
+  int get inAir {
+    var n = 0;
+    for (var i = 0; i < _waiting.length; i++) {
+      n += _waiting[i].left;
+    }
+    return n;
+  }
+
+  /// [amount] coins are in the chip's total, or join it in this same turn
+  /// (before the next frame): the chip keeps not showing them until they
+  /// land.
+  CoinsInAir reserve(int amount) {
+    final coins = CoinsInAir._(this, math.max(0, amount));
+    if (!coins.isDone) _waiting.add(coins);
+    return coins;
+  }
+
+  /// Every coin lands now: the chip shows the exact total with one bump and
+  /// no sound, counting up over [countUp].
+  void landAll({Duration countUp = Duration.zero}) =>
+      _landWhere((_) => true, countUp);
+
+  /// Only the coins already flying land now; reserved coins whose flight
+  /// hasn't started keep waiting for it.
+  void landFlying() => _landWhere((c) => c.isFlying, Duration.zero);
+
+  void _landWhere(bool Function(CoinsInAir) which, Duration countUp) {
+    var landed = false;
+    for (final c in _waiting) {
+      if (!which(c)) continue;
+      c._landed = c._amount;
+      landed = true;
+    }
+    if (!landed) return;
+    _waiting.removeWhere((c) => c.isDone);
+    _onLand?.call(countUp);
+  }
+
+  void _land(CoinsInAir coins, int n, Duration countUp) {
+    coins._landed = math.min(coins._amount, coins._landed + n);
+    if (coins.isDone) _waiting.remove(coins);
+    _onLand?.call(countUp);
+  }
+}
+
+/// One reward's coins on a [CoinLedger]: waiting for their flight, flying,
+/// or landed.
+class CoinsInAir {
+  CoinsInAir._(this._ledger, this._amount);
+
+  final CoinLedger _ledger;
+  int _amount;
+  int _landed = 0;
+  bool _flying = false;
+
+  int get amount => _amount;
+  int get left => _amount - _landed;
+  bool get isDone => left <= 0;
+  bool get isFlying => _flying && !isDone;
+
+  /// [n] more coins join these before they fly (a supporter's ×2 joins the
+  /// game-over bank), in the same turn as they join the chip's total.
+  void grow(int n) {
+    assert(!_flying, 'coins already flying cannot grow');
+    if (n <= 0) return;
+    if (isDone) _ledger._waiting.add(this);
+    _amount += n;
+  }
+
+  /// What is left lands now, counting up over [countUp].
+  void landNow({Duration countUp = Duration.zero}) {
+    if (!isDone) _ledger._land(this, left, countUp);
+  }
+}
+
 /// A coin count that animates: it counts down on spends (300 ms), bumps on
-/// each gain, and lets [CoinFly] step it up coin by coin.
+/// each gain, and shows its [coins] minus the coins of its [ledger] still in
+/// the air, which [CoinFly] lands coin by coin.
 ///
 /// [CoinChip] puts it in a chip; [CoinChip.plain] shows "+46" with no
 /// chip, for the game-over coins row.
@@ -800,6 +945,7 @@ class CoinChip extends StatefulWidget {
     required this.coins,
     this.spinEvery = 0,
     this.gainTime = Duration.zero,
+    this.ledger,
   }) : plain = false,
        prefix = '';
 
@@ -809,7 +955,8 @@ class CoinChip extends StatefulWidget {
     this.prefix = '+',
     this.gainTime = const Duration(milliseconds: 400),
   }) : plain = true,
-       spinEvery = 0;
+       spinEvery = 0,
+       ledger = null;
 
   final int coins;
 
@@ -821,65 +968,124 @@ class CoinChip extends StatefulWidget {
   final bool plain;
   final String prefix;
 
+  /// Where the coins not shown yet are kept, when the screen reserves them
+  /// before the chip exists (the game-over balance) or lands them all when
+  /// the climb stops (the HUD). The chip has its own otherwise.
+  final CoinLedger? ledger;
+
+  /// Its text never grows past this scale.
+  static const maxTextScale = 1.3;
+
   @override
   State<CoinChip> createState() => CoinChipState();
 }
 
 class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
   static const _spendTime = Duration(milliseconds: 300);
+  static const _maxCoinsInAir = 24;
+  static const _maxCoinSounds = 8;
 
+  late final CoinLedger ledger = widget.ledger ?? CoinLedger();
   late final AnimationController _count;
   late final AnimationController _bump;
   late final AnimationController _spin;
-  late int _from = widget.coins;
-  late int _to = widget.coins;
+  late final AnimationController _shine;
+  late int _from = _target;
+  late int _to = _target;
 
-  /// Set while a [CoinFly] steps the count; [widget.coins] waits.
-  int? _held;
+  /// The bump of the last coin of a big or huge flight.
+  bool _bigBump = false;
+  double _bumpScale = 0.18;
+
+  /// Coins that landed with a count-up before the chip saw them in
+  /// [widget.coins]: that gain counts up over this.
+  Duration? _nextGainTime;
 
   /// The number on screen now.
-  int get shown =>
-      _held ??
+  int get _shown =>
       (_from +
               (_to - _from) *
                   Curves.easeOutCubic.transform(_count.value.clamp(0, 1)))
           .round();
 
+  int get _target => math.max(0, widget.coins - ledger.inAir);
+
   @override
   void initState() {
     super.initState();
+    ledger._onLand = _onLanded;
     _count = AnimationController(vsync: this);
-    _bump = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 140),
-    );
+    _bump = AnimationController(vsync: this);
     _spin = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 200),
     );
+    _shine = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    );
+    _flightTicker = createTicker(_onFlightTick);
+    _tagIn = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 100),
+    );
+    _tagOut = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    )..addStatusListener(_onTagOut);
   }
 
   @override
   void dispose() {
+    if (ledger._onLand == _onLanded) ledger._onLand = null;
+    _endAllFlights();
+    _flightTicker.dispose();
+    _removeTag();
+    _tagHold?.cancel();
+    _tagIn.dispose();
+    _tagOut.dispose();
+    _tagAmount.dispose();
+    _repaint.dispose();
     _count.dispose();
     _bump.dispose();
     _spin.dispose();
+    _shine.dispose();
     super.dispose();
   }
 
   @override
   void didUpdateWidget(CoinChip oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_held != null || widget.coins == _to) return;
+    final target = _target;
+    if (target == _to) return;
+    final gain = target > _to;
     _countTo(
-      widget.coins,
-      widget.coins > _to ? widget.gainTime : _spendTime,
-      gain: widget.coins > _to,
+      target,
+      gain ? _nextGainTime ?? widget.gainTime : _spendTime,
+      gain: gain,
     );
+    _nextGainTime = null;
+  }
+
+  void _onLanded(Duration countUp) {
+    if (!mounted) return;
+    _dropLandedFlights();
+    final target = _target;
+    if (target == _to) {
+      // The total hasn't reached the chip yet (it does in this frame).
+      if (countUp > Duration.zero) {
+        _nextGainTime = countUp;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _nextGainTime = null,
+        );
+      }
+      return;
+    }
+    setState(() => _countTo(target, countUp, gain: target > _to));
   }
 
   void _countTo(int target, Duration time, {required bool gain}) {
-    final start = shown;
+    final start = _shown;
     if (gain) {
       _bumpOnce();
       final every = widget.spinEvery;
@@ -899,26 +1105,212 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
   }
 
   void _bumpOnce() {
-    if (!reduceMotionOf(context)) _bump.forward(from: 0);
+    if (reduceMotionOf(context)) return;
+    _bumpScale = _bigBump ? 0.3 : 0.18;
+    _bump
+      ..duration = Duration(milliseconds: _bigBump ? 220 : 140)
+      ..forward(from: 0);
   }
 
-  /// Freezes the number on screen; [widget.coins] waits until [release].
-  void hold() => _held = shown;
+  // ------------------------------------------------------------ flights
 
-  /// One coin of a flight landed: show [value] and bump.
-  void land(int value) {
-    setState(() => _held = value);
-    _bumpOnce();
+  late final Ticker _flightTicker;
+  final _flights = <_Flight>[];
+  final _repaint = _Repaint();
+  OverlayEntry? _flightLayer;
+  double _nowMs = 0;
+
+  /// Coins drawn in the air now.
+  int get _coinsFlying {
+    var n = 0;
+    for (final f in _flights) {
+      n += f.tier.coins - f.landed;
+    }
+    return n;
   }
 
-  /// Ends a hold, counting to [widget.coins] over [time].
-  void release({Duration time = Duration.zero}) {
-    if (!mounted) return;
-    final from = _held ?? shown;
-    _held = null;
-    _from = from;
-    _to = from;
-    _countTo(widget.coins, time, gain: widget.coins > from);
+  Future<void> _fly(_Flight f, BuildContext context) {
+    // Too many coins in the air: the oldest flights land at once.
+    while (_flights.isNotEmpty &&
+        _coinsFlying + f.tier.coins > _maxCoinsInAir) {
+      final oldest = _flights.first;
+      oldest.coins?.landNow();
+      _endFlight(oldest);
+    }
+    f.coins?._flying = true;
+    f.startMs = _nowMs;
+    _flights.add(f);
+    if (_flightLayer == null) {
+      final layer = _flightLayer = OverlayEntry(
+        builder: (_) => IgnorePointer(
+          child: ExcludeSemantics(
+            child: RepaintBoundary(
+              child: SizedBox.expand(
+                child: CustomPaint(painter: _FlightPainter(this)),
+              ),
+            ),
+          ),
+        ),
+      );
+      Overlay.of(context, rootOverlay: true).insert(layer);
+    }
+    if (!_flightTicker.isActive) {
+      _nowMs = 0;
+      f.startMs = 0;
+      _flightTicker.start();
+    }
+    return f.done.future;
+  }
+
+  void _onFlightTick(Duration elapsed) {
+    _nowMs = elapsed.inMicroseconds / 1000;
+    // A landing can end flights (this one or others): the index moves on
+    // only while this flight is still in its place, so none is skipped.
+    var i = 0;
+    while (i < _flights.length) {
+      final f = _flights[i];
+      final ms = _nowMs - f.startMs;
+      while (f.landed < f.tier.coins &&
+          ms >= f.landed * f.tier.gapMs + f.tier.flightMs) {
+        _landCoin(f);
+        if (!_flights.contains(f)) break;
+      }
+      if (i < _flights.length && identical(_flights[i], f)) i++;
+    }
+    _dropLandedFlights();
+    if (_flights.isEmpty) {
+      _flightTicker.stop();
+      _flightLayer?.remove();
+      _flightLayer = null;
+    } else {
+      _repaint.ping();
+    }
+  }
+
+  void _landCoin(_Flight f) {
+    final i = f.landed++;
+    final n = f.tier.coins;
+    final last = f.landed == n;
+    final coins = f.coins;
+    if (coins == null) {
+      if (last) _endFlight(f);
+      return;
+    }
+    if (i == 0 && f.tag) _tagAdd(f.amount);
+    final feedback = f.feedback;
+    if (f.sound && feedback != null && _soundOn(i, f.tier)) feedback.coin();
+    if (last) {
+      if (feedback != null) {
+        if (f.tier == CoinTier.big) feedback.haptic(HapticLevel.light);
+        if (f.tier == CoinTier.huge) feedback.haptic(HapticLevel.medium);
+      }
+      _bigBump = f.tier.grandFinish;
+      if (_bigBump && !reduceMotionOf(context)) _shine.forward(from: 0);
+      coins.landNow();
+      _bigBump = false;
+    } else {
+      final share = f.amount * (i + 1) ~/ n - f.amount * i ~/ n;
+      if (share > 0) coins._ledger._land(coins, share, Duration.zero);
+    }
+  }
+
+  /// The coin sound on at most 8 landings, spread over the flight; a tiny
+  /// flight plays it once, on its last landing.
+  static bool _soundOn(int i, CoinTier tier) {
+    final n = tier.coins;
+    if (tier == CoinTier.tiny) return i == n - 1;
+    if (n <= _maxCoinSounds) return true;
+    return (i + 1) * _maxCoinSounds ~/ n != i * _maxCoinSounds ~/ n;
+  }
+
+  /// Flights whose coins have all landed (by themselves or at once) end.
+  void _dropLandedFlights() {
+    for (var i = _flights.length - 1; i >= 0; i--) {
+      final f = _flights[i];
+      final over = f.coins?.isDone ?? f.landed >= f.tier.coins;
+      if (over) _endFlight(f);
+    }
+  }
+
+  void _endFlight(_Flight f) {
+    if (!_flights.remove(f)) return;
+    f.coins?._flying = false;
+    if (f.tag && f.landed > 0) _tagRelease();
+    f.done.complete();
+  }
+
+  void _endAllFlights() {
+    for (final f in [..._flights]) {
+      _flights.remove(f);
+      f.coins?._flying = false;
+      f.done.complete();
+    }
+    _flightLayer?.remove();
+    _flightLayer = null;
+  }
+
+  // ------------------------------------------------------------ gain tag
+
+  late final AnimationController _tagIn;
+  late final AnimationController _tagOut;
+  final _tagAmount = ValueNotifier(0);
+  OverlayEntry? _tagEntry;
+  int _taggedFlights = 0;
+  Timer? _tagHold;
+  static const _tagReduceHold = Duration(milliseconds: 800);
+
+  /// A flight's first coin landed: "+[amount]" joins the tag beside the
+  /// chip, which holds until the last tagged flight has landed.
+  void _tagAdd(int amount) {
+    _showTag(amount);
+    _taggedFlights++;
+  }
+
+  void _tagRelease() {
+    _taggedFlights = math.max(0, _taggedFlights - 1);
+    if (_taggedFlights == 0) _tagOut.forward(from: 0);
+  }
+
+  /// No flight (reduce motion): the tag fades in, holds, and fades out.
+  void _tagFlash(int amount) {
+    _showTag(amount);
+    _tagHold = Timer(_tagReduceHold, () {
+      if (mounted && _taggedFlights == 0) _tagOut.forward(from: 0);
+    });
+  }
+
+  void _showTag(int amount) {
+    _tagHold?.cancel();
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    if (_tagEntry == null) {
+      _tagAmount.value = 0;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final width = MediaQuery.sizeOf(context).width;
+      final entry = _tagEntry = OverlayEntry(
+        builder: (context) => _GainTag(
+          chip: rect,
+          screenWidth: width,
+          amount: _tagAmount,
+          fadeIn: _tagIn,
+          out: _tagOut,
+          rise: !reduceMotionOf(this.context),
+        ),
+      );
+      Overlay.of(context, rootOverlay: true).insert(entry);
+      _tagIn.forward(from: 0);
+    }
+    _tagOut.value = 0;
+    _tagAmount.value += amount;
+  }
+
+  void _onTagOut(AnimationStatus s) {
+    if (s == AnimationStatus.completed) _removeTag();
+  }
+
+  void _removeTag() {
+    _tagEntry?.remove();
+    _tagEntry = null;
   }
 
   @override
@@ -927,24 +1319,34 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AnimatedBuilder(
-          animation: _spin,
-          builder: (_, child) => Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.diagonal3Values(
-              math.cos(_spin.value * math.pi).abs(),
-              1,
-              1,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AnimatedBuilder(
+              animation: _spin,
+              builder: (_, child) => Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.diagonal3Values(
+                  math.cos(_spin.value * math.pi).abs(),
+                  1,
+                  1,
+                ),
+                child: child,
+              ),
+              child: CoinIcon(size: iconSize),
             ),
-            child: child,
-          ),
-          child: CoinIcon(size: iconSize),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _ShinePainter(_shine)),
+              ),
+            ),
+          ],
         ),
         const SizedBox(width: 6),
         AnimatedBuilder(
           animation: _count,
           builder: (_, _) => Text(
-            '${widget.prefix}${formatCount(shown)}',
+            '${widget.prefix}${formatCount(_shown)}',
             style: widget.plain
                 ? const TextStyle(
                     fontSize: 20,
@@ -956,17 +1358,219 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
         ),
       ],
     );
-    return Semantics(
-      container: true,
-      label: coinsSpoken(widget.coins),
-      excludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: _bump,
-        builder: (_, child) => Transform.scale(
-          scale: 1 + 0.18 * math.sin(_bump.value * math.pi),
-          child: child,
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: CoinChip.maxTextScale,
+      child: Semantics(
+        container: true,
+        label: coinsSpoken(widget.coins),
+        excludeSemantics: true,
+        child: AnimatedBuilder(
+          animation: _bump,
+          builder: (_, child) => Transform.scale(
+            scale: 1 + _bumpScale * math.sin(_bump.value * math.pi),
+            child: child,
+          ),
+          child: widget.plain ? content : StatChip(child: content),
         ),
-        child: widget.plain ? content : StatChip(child: content),
+      ),
+    );
+  }
+}
+
+/// One shower of coins between two points.
+class _Flight {
+  _Flight({
+    required this.coins,
+    required this.tier,
+    required this.path,
+    required this.from,
+    required this.to,
+    required this.sound,
+    required this.tag,
+    required this.feedback,
+  }) : amount = coins?.left ?? 0;
+
+  /// The coins it lands; null for a spend (out of the chip).
+  final CoinsInAir? coins;
+  final int amount;
+  final CoinTier tier;
+  final CoinPath path;
+  final Offset from;
+  final Offset to;
+  final bool sound;
+  final bool tag;
+  final GameFeedback? feedback;
+  final done = Completer<void>();
+  double startMs = 0;
+  int landed = 0;
+}
+
+class _Repaint extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
+/// Draws every coin of a chip's flights, with no allocation per frame:
+/// one coin shape, moved and scaled.
+class _FlightPainter extends CustomPainter {
+  _FlightPainter(this.chip) : super(repaint: chip._repaint);
+
+  final CoinChipState chip;
+
+  static const _unit = 22.0;
+  static final _fill = Paint()..color = Palette.coin;
+  static final _edge = Paint()
+    ..color = Palette.coinEdge
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = _unit * 0.12;
+  static final _bar = Paint()..color = Palette.coinEdge;
+  static final _barRect = Rect.fromCenter(
+    center: Offset.zero,
+    width: _unit * 0.16,
+    height: _unit * 0.45,
+  );
+
+  /// Each coin's fixed start offset, as a fraction of the tier's spread:
+  /// the same every time, so the coins leave as a shower.
+  static final _spread = () {
+    final s = Float64List(CoinTier.huge.coins * 2);
+    for (var i = 0; i < CoinTier.huge.coins; i++) {
+      final angle = i * 2.39996; // the golden angle
+      final r = math.sqrt((i + 0.5) / CoinTier.huge.coins);
+      s[i * 2] = r * math.cos(angle);
+      s[i * 2 + 1] = r * math.sin(angle);
+    }
+    return s;
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final now = chip._nowMs;
+    final flights = chip._flights;
+    for (var k = 0; k < flights.length; k++) {
+      final f = flights[k];
+      final tier = f.tier;
+      final scale = tier.size / _unit;
+      for (var i = f.landed; i < tier.coins; i++) {
+        final p = (now - f.startMs - i * tier.gapMs) / tier.flightMs;
+        if (p <= 0 || p >= 1) continue;
+        final ax = f.from.dx + _spread[i * 2] * tier.spread;
+        final ay = f.from.dy + _spread[i * 2 + 1] * tier.spread;
+        final bx = f.to.dx;
+        final by = f.to.dy;
+        final double cx;
+        final double cy;
+        final double t;
+        switch (f.path) {
+          case CoinPath.arc:
+            cx = (ax + bx) / 2;
+            cy = math.min(ay, by) - 80;
+            t = Curves.easeInCubic.transform(p);
+          case CoinPath.swerve:
+            cx = bx;
+            cy = ay - 120;
+            t = Curves.easeOutCubic.transform(p);
+        }
+        final u = 1 - t;
+        final x = ax * u * u + cx * 2 * u * t + bx * t * t;
+        final y = ay * u * u + cy * 2 * u * t + by * t * t;
+        canvas
+          ..save()
+          ..translate(x, y)
+          ..scale(scale)
+          ..drawCircle(Offset.zero, _unit / 2, _fill)
+          ..drawCircle(Offset.zero, _unit / 2 - _unit * 0.06, _edge)
+          ..drawRect(_barRect, _bar)
+          ..restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FlightPainter old) => old.chip != chip;
+}
+
+/// The 6 sparkles that fly out of the chip's coin when a big or huge
+/// flight lands.
+class _ShinePainter extends CustomPainter {
+  _ShinePainter(this.t) : super(repaint: t);
+
+  final Animation<double> t;
+  static final _paint = Paint()
+    ..strokeWidth = 2
+    ..strokeCap = StrokeCap.round;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = t.value;
+    if (v <= 0 || v >= 1) return;
+    _paint.color = Palette.coinShine.withValues(alpha: 1 - v);
+    final c = size.center(Offset.zero);
+    for (var i = 0; i < 6; i++) {
+      final a = i * math.pi / 3;
+      final d = size.width / 2 + 14 * v;
+      final p = c + Offset(math.cos(a), math.sin(a)) * d;
+      canvas
+        ..drawLine(p.translate(-3, 0), p.translate(3, 0), _paint)
+        ..drawLine(p.translate(0, -3), p.translate(0, 3), _paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ShinePainter old) => old.t != t;
+}
+
+/// "+{n}" beside a chip, on its side toward the screen's centre, while its
+/// coins land; then it rises 16 and fades out.
+class _GainTag extends StatelessWidget {
+  const _GainTag({
+    required this.chip,
+    required this.screenWidth,
+    required this.amount,
+    required this.fadeIn,
+    required this.out,
+    required this.rise,
+  });
+
+  final Rect chip;
+  final double screenWidth;
+  final ValueListenable<int> amount;
+  final Animation<double> fadeIn;
+  final Animation<double> out;
+  final bool rise;
+
+  static const _gap = 6.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final onRight = chip.center.dx > screenWidth / 2;
+    return Positioned(
+      top: chip.top,
+      height: chip.height,
+      left: onRight ? null : chip.right + _gap,
+      right: onRight ? screenWidth - chip.left + _gap : null,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: CoinChip.maxTextScale,
+            child: Center(
+              child: AnimatedBuilder(
+                animation: Listenable.merge([fadeIn, out, amount]),
+                builder: (_, _) => Opacity(
+                  opacity: (fadeIn.value * (1 - out.value)).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, rise ? -16 * out.value : 0),
+                    child: OutlinedText(
+                      '+${formatCount(amount.value)}',
+                      size: 20,
+                      stroke: 4,
+                      color: Palette.uiGold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -974,83 +1578,104 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
 
 /// Flies coins between a rectangle and a [CoinChip].
 abstract final class CoinFly {
-  static const _count = 8;
-  static const _gap = Duration(milliseconds: 50);
-  static const _flight = Duration(milliseconds: 450);
-  static const _bend = 80.0;
+  /// With reduce motion (or nowhere to fly from) the chip counts up.
+  static const countUp = Duration(milliseconds: 400);
 
-  /// Freezes [chip], applies [commit] (which banks the coins and returns
-  /// how many), then flies 8 coins from [from] into the chip, which adds
-  /// 1/8 of the amount on each landing. With reduce motion there is no
-  /// flight: the chip counts up over 400 ms.
+  /// Applies [commit] (which banks the coins and returns how many), then
+  /// flies them from [from] into [chip], the shower sized by the amount
+  /// ([CoinTier]).
   static Future<void> toChip(
     BuildContext context, {
     required Rect? from,
     required GlobalKey<CoinChipState> chip,
     required int Function() commit,
-  }) async {
+  }) {
+    final state = chip.currentState;
+    final amount = commit();
+    if (state == null || amount <= 0) return Future.value();
+    return launch(
+      context,
+      state.ledger.reserve(amount),
+      from: from,
+      chip: chip,
+    );
+  }
+
+  /// Flies [coins], already reserved on [chip]'s ledger, from [from] into
+  /// it; each landing bumps the chip and adds its share, the last one lands
+  /// on the exact total. With reduce motion, no [from], or the chip not
+  /// fully on screen, there is no flight: they land now and the chip counts
+  /// up over [countUp]. [tier] overrides the tier the amount picks.
+  static Future<void> launch(
+    BuildContext context,
+    CoinsInAir coins, {
+    required Rect? from,
+    required GlobalKey<CoinChipState> chip,
+    CoinPath path = CoinPath.arc,
+    CoinTier? tier,
+    bool sound = true,
+    bool tag = true,
+  }) {
+    if (coins.isDone || coins.isFlying) return Future.value();
     final state = chip.currentState;
     final to = rectOf(chip);
-    if (state == null || to == null || from == null) {
-      commit();
-      return;
+    final screen = Offset.zero & MediaQuery.sizeOf(context);
+    if (state == null ||
+        to == null ||
+        from == null ||
+        !_contains(screen, to) ||
+        reduceMotionOf(context)) {
+      coins.landNow(countUp: countUp);
+      if (tag && state != null && state.mounted) state._tagFlash(coins.amount);
+      return Future.value();
     }
-    final start = state.shown;
-    state.hold();
-    final amount = commit();
-    if (amount <= 0 || reduceMotionOf(context)) {
-      state.release(time: const Duration(milliseconds: 400));
-      return;
-    }
-    final feedback = FeedbackScope.of(context);
-    await _fly(
-      context,
-      from,
-      to,
-      onLand: (i) {
-        feedback?.coin();
-        if (state.mounted) {
-          state.land(start + amount * (i + 1) ~/ _count);
-        }
-      },
-    );
-    state.release();
-  }
-
-  /// Flies coins out of [chip] to [to] (a purchase). The chip counts down
-  /// by itself.
-  static Future<void> fromChip(
-    BuildContext context, {
-    required GlobalKey chip,
-    required Rect? to,
-  }) async {
-    final from = rectOf(chip);
-    if (from == null || to == null || reduceMotionOf(context)) return;
-    await _fly(context, from, to);
-  }
-
-  static Future<void> _fly(
-    BuildContext context,
-    Rect from,
-    Rect to, {
-    void Function(int coin)? onLand,
-  }) {
-    final done = Completer<void>();
-    late final OverlayEntry entry;
-    entry = OverlayEntry(
-      builder: (_) => _CoinFlight(
+    return state._fly(
+      _Flight(
+        coins: coins,
+        tier: tier ?? CoinTier.forAmount(coins.left),
+        path: path,
         from: from.center,
         to: to.center,
-        onLand: onLand,
-        onDone: () {
-          entry.remove();
-          done.complete();
-        },
+        sound: sound,
+        tag: tag,
+        feedback: FeedbackScope.of(context),
       ),
+      context,
     );
-    Overlay.of(context, rootOverlay: true).insert(entry);
-    return done.future;
   }
+
+  /// Flies coins out of [chip] to [to] (a purchase of [amount]). The chip
+  /// counts down by itself.
+  static Future<void> fromChip(
+    BuildContext context, {
+    required GlobalKey<CoinChipState> chip,
+    required Rect? to,
+    int amount = 0,
+  }) {
+    final state = chip.currentState;
+    final from = rectOf(chip);
+    if (state == null || from == null || to == null) return Future.value();
+    if (reduceMotionOf(context)) return Future.value();
+    return state._fly(
+      _Flight(
+        coins: null,
+        tier: CoinTier.forAmount(amount),
+        path: CoinPath.arc,
+        from: from.center,
+        to: to.center,
+        sound: false,
+        tag: false,
+        feedback: null,
+      ),
+      context,
+    );
+  }
+
+  static bool _contains(Rect outer, Rect inner) =>
+      inner.left >= outer.left &&
+      inner.top >= outer.top &&
+      inner.right <= outer.right &&
+      inner.bottom <= outer.bottom;
 }
 
 /// The global rectangle of the widget under [key], or null when it isn't
@@ -1059,88 +1684,6 @@ Rect? rectOf(GlobalKey key) {
   final box = key.currentContext?.findRenderObject();
   if (box is! RenderBox || !box.hasSize || !box.attached) return null;
   return box.localToGlobal(Offset.zero) & box.size;
-}
-
-class _CoinFlight extends StatefulWidget {
-  const _CoinFlight({
-    required this.from,
-    required this.to,
-    required this.onDone,
-    this.onLand,
-  });
-
-  final Offset from;
-  final Offset to;
-  final VoidCallback onDone;
-  final void Function(int coin)? onLand;
-
-  @override
-  State<_CoinFlight> createState() => _CoinFlightState();
-}
-
-class _CoinFlightState extends State<_CoinFlight>
-    with SingleTickerProviderStateMixin {
-  static final _total = CoinFly._gap * (CoinFly._count - 1) + CoinFly._flight;
-  late final _t = AnimationController(vsync: this, duration: _total)
-    ..addListener(_checkLandings)
-    ..addStatusListener((s) {
-      if (s == AnimationStatus.completed) widget.onDone();
-    })
-    ..forward();
-  int _landed = 0;
-
-  @override
-  void dispose() {
-    _t.dispose();
-    super.dispose();
-  }
-
-  double _progressOf(int i) {
-    final ms = _t.value * _total.inMilliseconds;
-    return ((ms - i * CoinFly._gap.inMilliseconds) /
-            CoinFly._flight.inMilliseconds)
-        .clamp(0.0, 1.0);
-  }
-
-  void _checkLandings() {
-    while (_landed < CoinFly._count && _progressOf(_landed) >= 1) {
-      widget.onLand?.call(_landed);
-      _landed++;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: AnimatedBuilder(
-      animation: _t,
-      builder: (_, _) {
-        final a = widget.from;
-        final b = widget.to;
-        final control = Offset(
-          (a.dx + b.dx) / 2,
-          math.min(a.dy, b.dy) - CoinFly._bend,
-        );
-        return Stack(
-          children: [
-            for (var i = 0; i < CoinFly._count; i++)
-              if (_progressOf(i) > 0 && _progressOf(i) < 1)
-                Builder(
-                  builder: (_) {
-                    final t = Curves.easeInCubic.transform(_progressOf(i));
-                    final u = 1 - t;
-                    final p = a * (u * u) + control * (2 * u * t) + b * (t * t);
-                    return Positioned(
-                      left: p.dx - 11,
-                      top: p.dy - 11,
-                      child: const CoinIcon(size: 22),
-                    );
-                  },
-                ),
-          ],
-        );
-      },
-    ),
-  );
 }
 
 // ---------------------------------------------------------------- bars

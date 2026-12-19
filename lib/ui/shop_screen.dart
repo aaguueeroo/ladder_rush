@@ -604,7 +604,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     final c = focused;
     final to = rectOf(_cards[c.id]!);
     if (!widget.game.progress.buyClimber(c.id)) return;
-    CoinFly.fromChip(context, chip: widget.chip, to: to);
+    CoinFly.fromChip(context, chip: widget.chip, to: to, amount: c.price);
     widget.game.feedback
       ..play(Sfx.buy)
       ..haptic(HapticLevel.medium);

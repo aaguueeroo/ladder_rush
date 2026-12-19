@@ -92,6 +92,13 @@ class PopText extends Component with HasGameReference<LadderRushGame> {
 
   void clear() => _age = _life;
 
+  /// The centre of the current pop's [show] `sub` line as it appears, in
+  /// the camera's view coordinates.
+  Vector2 get subCentre => Vector2(
+    game.player.centerX,
+    game.playerScreenY - _above - (_sub?.height ?? 0) / 2,
+  );
+
   _Label _label(String text, Color color, double size) {
     final key = '$text|${color.toARGB32()}|$size';
     final found = _labels.remove(key);

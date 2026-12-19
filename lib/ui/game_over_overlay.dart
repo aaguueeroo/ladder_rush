@@ -40,6 +40,9 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   static const _maxTicks = 12;
   static const _doubleCoinSounds = 6;
 
+  /// The bank flies this long after the coins row has its value.
+  static const _bankDelay = Duration(milliseconds: 200);
+
   late final RunResult r = widget.game.lastResult!;
   late final _score = AnimationController(
     vsync: this,
@@ -56,6 +59,25 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   bool _armed = false;
   final _timers = <Timer>[];
   final _coinsRow = GlobalKey<CoinChipState>();
+
+  /// The coin balance: it shows the saved balance minus this screen's
+  /// coins still to fly in, which [_inAir] keeps.
+  final _balance = GlobalKey<CoinChipState>();
+  final _inAir = CoinLedger();
+
+  /// The climb's coins (with a supporter's ×2), flown from the coins row.
+  late final CoinsInAir _bank;
+
+  /// The rank-up's coins, flown from the rank-up popup.
+  late final CoinsInAir _rankUpCoins;
+
+  /// A ×2 video's extra coins.
+  CoinsInAir? _extra;
+
+  /// Flights whose time came while something covered the panel: they fly
+  /// once it is uncovered.
+  final _due = <CoinsInAir>[];
+  bool _scoresOpen = false;
 
   int _ticks = 0;
   bool _celebrated = false;
@@ -100,6 +122,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   @override
   void initState() {
     super.initState();
+    // Already saved: the balance shows them as they land.
+    _bank = _inAir.reserve(r.coins);
+    _rankUpCoins = _inAir.reserve(r.missionCoins);
+    game.trophiesOpen.addListener(_onTrophiesOpen);
     _score.addListener(_onScoreTick);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -121,6 +147,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     for (final t in _timers) {
       t.cancel();
     }
+    game.trophiesOpen.removeListener(_onTrophiesOpen);
     _score.dispose();
     _fadeIn.dispose();
     super.dispose();
@@ -154,7 +181,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     if (_newBest && !_celebrated) _celebrate();
     setState(() => _coinsCounted = true);
     _after(_weeklyDelay, () => setState(() => _weeklyShown = true));
-    _after(_coinTime, _showDouble);
+    _after(_coinTime, () {
+      _showDouble();
+      // A supporter's ×2 counts first; the bank flies with it.
+      if (!(_offerDouble && _supporter)) _after(_bankDelay, _flyBank);
+    });
     for (var i = 0; i < r.missions.length; i++) {
       _after(_coinTime + _missionGap * i, () => _revealMission(i));
     }
@@ -178,6 +209,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       t.cancel();
     }
     _timers.clear();
+    // The coins in the air land, and the bank doesn't fly: the balance
+    // counts up. A rank-up still flies when it comes.
+    _bank.landNow(countUp: CoinFly.countUp);
+    _extra?.landNow(countUp: CoinFly.countUp);
+    _due.clear();
     _armed = true;
     _score.value = 1;
     setState(() {
@@ -201,15 +237,59 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   Future<VideoResult> _watchDouble() async {
     setState(() => _videoOpen = true);
     final result = await game.doubleLastCoins();
-    if (mounted) setState(() => _videoOpen = false);
+    if (!mounted) return result;
+    if (result == VideoResult.earned) {
+      final extra = _extra = _inAir.reserve(r.doubleableCoins);
+      _after(
+        Motion.countUp + _bankDelay,
+        () => _flyIn(extra, rectOf(_coinsRow)),
+      );
+    }
+    setState(() => _videoOpen = false);
     return result;
   }
 
-  /// The supporter's automatic ×2.
-  Future<void> _doubleNow() async {
-    if (await game.doubleLastCoins() == VideoResult.earned && mounted) {
-      _countDouble(_Double.supporter);
+  void _flyBank() => _flyIn(_bank, rectOf(_coinsRow));
+
+  /// Flies [coins] into the balance, or waits while the panel is covered.
+  void _flyIn(CoinsInAir coins, Rect? from) {
+    if (coins.isDone || coins.isFlying) return;
+    if (_covered) {
+      if (!_due.contains(coins)) _due.add(coins);
+      return;
     }
+    CoinFly.launch(context, coins, from: from, chip: _balance, tag: false);
+  }
+
+  bool get _covered => _dialogOpen || _scoresOpen || game.trophiesOpen.value;
+
+  /// Something opens over the panel: the coins in the air land first.
+  void _cover() => _inAir.landFlying();
+
+  /// The panel is uncovered: the flights that came due fly.
+  void _uncovered() {
+    if (_covered || !mounted) return;
+    final due = [..._due];
+    _due.clear();
+    for (final c in due) {
+      _flyIn(c, rectOf(_coinsRow));
+    }
+  }
+
+  void _onTrophiesOpen() => game.trophiesOpen.value ? _cover() : _uncovered();
+
+  /// The supporter's automatic ×2, which joins the bank if it hasn't
+  /// flown.
+  Future<void> _doubleNow() async {
+    final earned = await game.doubleLastCoins() == VideoResult.earned;
+    if (!mounted) return;
+    if (!earned) {
+      _after(_bankDelay, _flyBank);
+      return;
+    }
+    if (!_bank.isDone && !_bank.isFlying) _bank.grow(r.doubleableCoins);
+    _countDouble(_Double.supporter);
+    _after(Motion.countUp + _bankDelay, _flyBank);
   }
 
   /// The count goes from +46 to +92 with the coin chain and a haptic.
@@ -237,20 +317,24 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     }
     _rankUpShown = true;
     _dialogOpen = true;
+    _cover();
     await showRankUpPopup(
       context,
       reward: rankUp,
-      onNice: (from) => CoinFly.toChip(
-        context,
-        from: from,
-        chip: _coinsRow,
-        commit: () {
-          setState(() => _missionCoinsIn = true);
-          return r.missionCoins;
-        },
-      ),
+      // Its coins fly into the balance; the row counts up by as many.
+      onNice: (from) {
+        setState(() => _missionCoinsIn = true);
+        return CoinFly.launch(
+          context,
+          _rankUpCoins,
+          from: from,
+          chip: _balance,
+          tag: false,
+        );
+      },
     );
     _dialogOpen = false;
+    _uncovered();
   }
 
   /// The name is asked once: on the first top-10 climb with no name yet.
@@ -260,8 +344,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     // The rank-up popup may have opened meanwhile: never stack on it.
     if (rank == null || !mounted || _leaving || _dialogOpen) return;
     _dialogOpen = true;
+    _cover();
     await showNameDialog(context, game, fromSettings: false);
     _dialogOpen = false;
+    _uncovered();
   }
 
   bool get _guarded => !_armed;
@@ -281,7 +367,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     if (_guarded || _dialogOpen || _videoOpen) return;
     final rank = await game.lastRunRank();
     if (!mounted) return;
+    _scoresOpen = true;
+    _cover();
     await showLeaderboard(context, game, highlightRank: rank);
+    _scoresOpen = false;
+    _uncovered();
   }
 
   String get _summary {
@@ -300,9 +390,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               '${formatCount(total)} coins, doubled with your supporter '
                   'bonus.',
           };
+    final balance = 'You now have ${coinsSpoken(game.progress.value.coins)}.';
     final weekly = r.weekly == null ? '' : ' ${WeeklyStrip.spoken(r.weekly!)}';
     return 'Game over. ${r.cause.message}. ${r.meters} meters. $status $coins'
-        '$weekly';
+        ' $balance$weekly';
   }
 
   @override
@@ -332,9 +423,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     Panel(child: _content()),
                     if (_celebrated) const Positioned.fill(child: Confetti()),
+                    Positioned(top: 0, right: 16, child: _balanceChip()),
                   ],
                 ),
               ),
@@ -432,6 +525,23 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         ],
       ),
     ],
+  );
+
+  /// The wallet, straddling the panel's top edge: half in the scroll
+  /// view's padding, half in the panel's, so the panel doesn't grow.
+  Widget _balanceChip() => FractionalTranslation(
+    translation: const Offset(0, -0.5),
+    child: ExcludeSemantics(
+      child: ValueListenableBuilder(
+        valueListenable: game.progress,
+        builder: (_, p, _) => CoinChip(
+          key: _balance,
+          coins: p.coins,
+          gainTime: CoinFly.countUp,
+          ledger: _inAir,
+        ),
+      ),
+    ),
   );
 
   Widget _bestBar() {

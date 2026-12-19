@@ -635,7 +635,8 @@ String weeklyBannerSpoken(WeeklyTwist t) {
 }
 
 /// The toast for a weekly goal reached mid-climb, and what it says.
-(ToastPill, String) weeklyGoalToast(WeeklyGoal g, WeekId week) {
+/// [coinKey] marks the coin after the amount (where the flight starts).
+(ToastPill, String) weeklyGoalToast(WeeklyGoal g, WeekId week, {Key? coinKey}) {
   final m = formatCount(g.meters);
   return (
     ToastPill(
@@ -644,7 +645,7 @@ String weeklyBannerSpoken(WeeklyTwist t) {
       line: g.isBadge
           ? '${m}m · badge earned'
           : '${m}m · +${formatCount(g.coins)}',
-      trailing: g.isBadge ? null : const CoinIcon(size: 13),
+      trailing: g.isBadge ? null : CoinIcon(key: coinKey, size: 13),
     ),
     g.isBadge
         ? 'Weekly goal! $m meters, badge earned'
