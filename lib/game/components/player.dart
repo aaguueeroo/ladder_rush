@@ -214,9 +214,13 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     if (jumpTime > 0) {
       // Over a long gap the jump comes up to the top of its arc and holds
       // there.
-      jumpTime = holdJump
-          ? math.max(kJumpTime / 2, jumpTime - dt)
-          : math.max(0, jumpTime - dt);
+      const top = kJumpTime / 2;
+      jumpTime = !holdJump
+          ? math.max(0, jumpTime - dt)
+          : jumpTime < top
+          // Met late in its arc: it eases back up over about 100 ms.
+          ? math.min(top, jumpTime + dt * top / _riseTime)
+          : math.max(top, jumpTime - dt);
     }
     if (duckTime > 0) duckTime = math.max(0, duckTime - dt);
     if (boostTime > 0) boostTime = math.max(0, boostTime - dt);
@@ -391,6 +395,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   }();
 
   static const _hangSwing = 6 * math.pi / 180;
+
+  /// A long jump met late in its arc rises back to the top in this time.
+  static const _riseTime = 0.1;
 
   /// Low grip: the hands shake ±1.5 at 12 Hz; not with reduce motion.
   double get _handShake => game.gripLow && !_dead && !game.reduceMotion

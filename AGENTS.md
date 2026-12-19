@@ -38,6 +38,8 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 - **Consent testing:** `--dart-define=ADS=true --dart-define=CONSENT_EEA=true` shows the EEA consent form and "Privacy choices" anywhere (resets consent each launch).
 - **Purchases on the simulator:** only when run from Xcode (the Runner scheme uses `ios/Runner/Products.storekit`); `flutter run` shows the pack as "Not available".
 - **Simulator play:** tool round-trips are too slow to dodge obstacles by hand; use the keyboard (arrows, space, P) or widget/game tests for deep-run checks.
+- **Autopilot (debug builds):** `--dart-define=AUTOPILOT=true` makes the climber play itself: it leaps round blockers and long gaps too far, jumps gaps it can clear, ducks pigeons (unless Agility is left to dodge them); hits other than pigeons and too-far gaps are forgiven, so grip falls, BIG JUMP!, DODGE! and roof clears can be watched.
+- **Autopilot, jump everything:** `--dart-define=AUTOPILOT=jumpall` does the same but jumps every gap, to see a "Too far to jump" fall.
 - **Web URL:** none.
 
 Devices are in each computer's `~/.mos/machine.md`. There are no accounts or test data.

@@ -38,6 +38,7 @@ import 'missions.dart';
 import 'palette.dart';
 import 'progress.dart';
 import 'shop.dart';
+import 'autopilot.dart';
 import 'skills.dart';
 import 'spawner.dart';
 import 'time_warp.dart';
@@ -870,6 +871,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   SkillLevels? _skillsReset;
 
+  final _autopilot = Autopilot(kAutopilot);
+
   /// The skill levels the building just cleared had, once (the menu rolls
   /// them down to 0); null after, or when nothing was reset.
   SkillLevels? takeSkillsReset() {
@@ -1228,7 +1231,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _hudClock += dt;
     _publishHud();
     // Slipping, nothing more can happen but the fall.
-    if (slipTime == null) _checkCollisions(dt);
+    if (slipTime == null) {
+      // Debug builds only: the climber plays itself (`AUTOPILOT`).
+      if (kAutopilot != AutopilotMode.off && isPlaying) _autopilot.drive(this);
+      _checkCollisions(dt);
+    }
   }
 
   // ------------------------------------------------------------- the grip
@@ -1356,6 +1363,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       }
       if (inTutorial) {
         _tutorialHit(e);
+        continue;
+      }
+      if (kAutopilot != AutopilotMode.off && _autopilot.forgives(hazard)) {
+        _smash(e);
         continue;
       }
       if (hazard is Pigeon && skills.rollsDodge(_rng)) {
