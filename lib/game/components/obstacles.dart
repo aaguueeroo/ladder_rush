@@ -7,6 +7,7 @@ import '../spawner.dart';
 import 'entity.dart';
 import 'player.dart';
 
+// Every paint and path is built once: these are drawn on every frame.
 final _paint = Paint();
 
 Paint _fill(Color c) => _paint..color = c;
@@ -16,6 +17,127 @@ Paint _stroke(Color c, double w) => Paint()
   ..style = PaintingStyle.stroke
   ..strokeWidth = w
   ..strokeCap = StrokeCap.round;
+
+final _slatPaint = _stroke(Palette.shutterSlat, 3);
+final _fanPaint = _stroke(Palette.acBody, 5);
+final _grillPaint = _stroke(Palette.acGrill, 2);
+final _balconyRailPaint = _stroke(Palette.balconyRail, 3);
+final _gapRailPaint = _stroke(Palette.rail, 5);
+final _gapRungPaint = _stroke(Palette.rung, 4);
+final _gapStripePaint = _stroke(Palette.gapStripe, 4);
+final _inkPaint2 = _stroke(Palette.uiInk, 2);
+final _inkPaint3 = _stroke(Palette.uiInk, 3);
+
+const _shutterLeft = Rect.fromLTWH(-62, -42, 56, 84);
+const _shutterRight = Rect.fromLTWH(6, -42, 56, 84);
+
+Path _lines(List<(Offset, Offset)> lines) {
+  final path = Path();
+  for (final (a, b) in lines) {
+    path
+      ..moveTo(a.dx, a.dy)
+      ..lineTo(b.dx, b.dy);
+  }
+  return path;
+}
+
+final _slats = _lines([
+  for (final r in [_shutterLeft, _shutterRight])
+    for (var y = r.top + 8; y < r.bottom - 4; y += 9)
+      (Offset(r.left + 5, y), Offset(r.right - 5, y)),
+]);
+
+/// Fan blades around the hub, at rest. Rotated as a whole when drawn.
+final _fanBlades = _lines([
+  for (var i = 0; i < 3; i++)
+    (
+      Offset.zero,
+      Offset(
+        math.cos(i * 2 * math.pi / 3) * 14,
+        math.sin(i * 2 * math.pi / 3) * 14,
+      ),
+    ),
+]);
+
+final _acGrill = _lines([
+  for (var y = -16.0; y < 18; y += 6) (Offset(16, y), Offset(26, y)),
+]);
+
+final _balconyPots = Path()
+  ..addRect(const Rect.fromLTWH(-37, 2, 14, 16))
+  ..addRect(const Rect.fromLTWH(-7, 2, 14, 16))
+  ..addRect(const Rect.fromLTWH(23, 2, 14, 16));
+final _balconyPlants = Path()
+  ..addOval(Rect.fromCircle(center: const Offset(-30, -4), radius: 11))
+  ..addOval(Rect.fromCircle(center: const Offset(0, -4), radius: 11))
+  ..addOval(Rect.fromCircle(center: const Offset(30, -4), radius: 11));
+final _balconyPlantsDark = Path()
+  ..addOval(Rect.fromCircle(center: const Offset(-35, -10), radius: 6))
+  ..addOval(Rect.fromCircle(center: const Offset(-5, -10), radius: 6))
+  ..addOval(Rect.fromCircle(center: const Offset(25, -10), radius: 6));
+final _balconyRail = _lines([
+  (const Offset(-46, -14), const Offset(46, -14)),
+  for (var x = -44.0; x <= 44; x += 11) (Offset(x, -14), Offset(x, 18)),
+]);
+
+const _gapHalf = kLadderWidth / 2;
+const _gapLength = 72.0;
+final _gapStubs = _lines([
+  (
+    const Offset(-_gapHalf, -_gapLength / 2),
+    const Offset(-_gapHalf - 6, -_gapLength / 2 + 12),
+  ),
+  (
+    const Offset(_gapHalf, -_gapLength / 2),
+    const Offset(_gapHalf + 5, -_gapLength / 2 + 10),
+  ),
+  (
+    const Offset(-_gapHalf, _gapLength / 2),
+    const Offset(-_gapHalf - 4, _gapLength / 2 - 12),
+  ),
+  (
+    const Offset(_gapHalf, _gapLength / 2),
+    const Offset(_gapHalf + 7, _gapLength / 2 - 10),
+  ),
+]);
+final _gapStripes = _lines([
+  for (var i = 0; i < 4; i++)
+    (
+      Offset(-10, -_gapLength / 2 + 10 + i * 15.0),
+      Offset(10, -_gapLength / 2 + 10 + i * 15.0 + 8),
+    ),
+]);
+
+final _brows = _lines([
+  (const Offset(-7, -19), const Offset(-2, -17)),
+  (const Offset(7, -19), const Offset(2, -17)),
+]);
+
+final _potBody = Path()
+  ..moveTo(-11, -6)
+  ..lineTo(11, -6)
+  ..lineTo(8, 12)
+  ..lineTo(-8, 12)
+  ..close();
+
+final _warningSign = Path()
+  ..moveTo(0, -14)
+  ..lineTo(14, 11)
+  ..lineTo(-14, 11)
+  ..close();
+
+final _pigeonBeak = Path()
+  ..moveTo(20, -8)
+  ..lineTo(27, -6)
+  ..lineTo(20, -4)
+  ..close();
+
+/// The wing fully raised; drawn scaled vertically by the flap.
+final _pigeonWing = Path()
+  ..moveTo(-8, 0)
+  ..lineTo(6, 0)
+  ..lineTo(-4, -18)
+  ..close();
 
 /// Shutters, AC units and balconies: something solid over the ladder.
 /// The only way past is another ladder.
@@ -60,6 +182,19 @@ class Blocker extends Entity with Hazard {
     }
   }
 
+  static final _shutterLeftShape = RRect.fromRectAndRadius(
+    _shutterLeft,
+    const Radius.circular(3),
+  );
+  static final _shutterRightShape = RRect.fromRectAndRadius(
+    _shutterRight,
+    const Radius.circular(3),
+  );
+  static final _acBodyShape = RRect.fromRectAndRadius(
+    const Rect.fromLTWH(-32, -26, 64, 50),
+    const Radius.circular(5),
+  );
+
   void _drawShutters(Canvas canvas) {
     // Lit window behind with both shutters swung wide over the ladder.
     canvas.drawRect(
@@ -70,20 +205,10 @@ class Blocker extends Entity with Hazard {
       const Rect.fromLTWH(-28, -38, 56, 76),
       _fill(Palette.glassLit),
     );
-    for (final side in [-1.0, 1.0]) {
-      final r = Rect.fromLTWH(side < 0 ? -62 : 6, -42, 56, 84);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(r, const Radius.circular(3)),
-        _fill(Palette.shutter),
-      );
-      for (var y = r.top + 8; y < r.bottom - 4; y += 9) {
-        canvas.drawLine(
-          Offset(r.left + 5, y),
-          Offset(r.right - 5, y),
-          _stroke(Palette.shutterSlat, 3),
-        );
-      }
-    }
+    _fill(Palette.shutter);
+    canvas.drawRRect(_shutterLeftShape, _paint);
+    canvas.drawRRect(_shutterRightShape, _paint);
+    canvas.drawPath(_slats, _slatPaint);
     canvas.drawRect(const Rect.fromLTWH(-36, 42, 72, 8), _fill(Palette.ledge));
   }
 
@@ -92,36 +217,23 @@ class Blocker extends Entity with Hazard {
       const Rect.fromLTWH(-30, 20, 60, 6),
       _fill(Palette.ledgeShadow),
     );
-    final body = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-32, -26, 64, 50),
-      const Radius.circular(5),
-    );
-    canvas.drawRRect(body, _fill(Palette.acBody));
+    canvas.drawRRect(_acBodyShape, _fill(Palette.acBody));
     canvas.drawCircle(const Offset(-6, -1), 17, _fill(Palette.acGrill));
     // Spinning fan.
-    final a = game.elapsed * 12;
-    for (var i = 0; i < 3; i++) {
-      final ang = a + i * 2 * math.pi / 3;
-      canvas.drawLine(
-        const Offset(-6, -1),
-        Offset(-6 + math.cos(ang) * 14, -1 + math.sin(ang) * 14),
-        _stroke(Palette.acBody, 5),
-      );
-    }
-    for (var y = -16.0; y < 18; y += 6) {
-      canvas.drawLine(
-        Offset(16, y),
-        Offset(26, y),
-        _stroke(Palette.acGrill, 2),
-      );
-    }
+    canvas
+      ..save()
+      ..translate(-6, -1)
+      ..rotate(game.elapsed * 12)
+      ..drawPath(_fanBlades, _fanPaint)
+      ..restore();
+    canvas.drawPath(_acGrill, _grillPaint);
     // Drip.
     final drip = (game.elapsed * 1.3) % 1;
-    canvas.drawCircle(
-      Offset(20, 26 + drip * 30),
-      2.5,
-      _fill(const Color(0xAA6EC6FF)),
-    );
+    canvas
+      ..save()
+      ..translate(20, 26 + drip * 30)
+      ..drawCircle(Offset.zero, 2.5, _fill(Palette.acDrip))
+      ..restore();
   }
 
   void _drawBalcony(Canvas canvas) {
@@ -134,17 +246,10 @@ class Blocker extends Entity with Hazard {
       const Rect.fromLTWH(-46, 28, 92, 4),
       _fill(Palette.ledgeShadow),
     );
-    for (var i = 0; i < 3; i++) {
-      final x = -30.0 + i * 30;
-      canvas.drawRect(Rect.fromLTWH(x - 7, 2, 14, 16), _fill(Palette.pot));
-      canvas.drawCircle(Offset(x, -4), 11, _fill(Palette.plant));
-      canvas.drawCircle(Offset(x - 5, -10), 6, _fill(Palette.plantDark));
-    }
-    final rail = _stroke(Palette.balconyRail, 3);
-    canvas.drawLine(const Offset(-46, -14), const Offset(46, -14), rail);
-    for (var x = -44.0; x <= 44; x += 11) {
-      canvas.drawLine(Offset(x, -14), Offset(x, 18), rail);
-    }
+    canvas.drawPath(_balconyPots, _fill(Palette.pot));
+    canvas.drawPath(_balconyPlants, _fill(Palette.plant));
+    canvas.drawPath(_balconyPlantsDark, _fill(Palette.plantDark));
+    canvas.drawPath(_balconyRail, _balconyRailPaint);
   }
 }
 
@@ -152,7 +257,7 @@ class Blocker extends Entity with Hazard {
 class Gap extends Entity with Hazard {
   Gap(int lane, double h) : super(lane: lane, h: h, priority: 1);
 
-  static const length = 72.0;
+  static const length = _gapLength;
 
   @override
   Size get hitSize => const Size(40, length - 24);
@@ -168,44 +273,15 @@ class Gap extends Entity with Hazard {
 
   @override
   void render(Canvas canvas) {
-    const half = kLadderWidth / 2;
-    // Broken rail stubs bent outward at both ends.
-    final rail = _stroke(Palette.rail, 5);
+    // Broken rail stubs bent outward at both ends, one dangling rung, and
+    // hazard stripes on the wall so it reads at speed.
+    canvas.drawPath(_gapStubs, _gapRailPaint);
     canvas.drawLine(
-      const Offset(-half, -length / 2),
-      const Offset(-half - 6, -length / 2 + 12),
-      rail,
+      const Offset(_gapHalf, _gapLength / 2 - 2),
+      const Offset(_gapHalf - 18, _gapLength / 2 - 24),
+      _gapRungPaint,
     );
-    canvas.drawLine(
-      const Offset(half, -length / 2),
-      const Offset(half + 5, -length / 2 + 10),
-      rail,
-    );
-    canvas.drawLine(
-      const Offset(-half, length / 2),
-      const Offset(-half - 4, length / 2 - 12),
-      rail,
-    );
-    canvas.drawLine(
-      const Offset(half, length / 2),
-      const Offset(half + 7, length / 2 - 10),
-      rail,
-    );
-    // One dangling rung.
-    canvas.drawLine(
-      const Offset(half, length / 2 - 2),
-      const Offset(half - 18, length / 2 - 24),
-      _stroke(Palette.rung, 4),
-    );
-    // Hazard stripes on the wall so it reads at speed.
-    for (var i = 0; i < 4; i++) {
-      final y = -length / 2 + 10 + i * 15.0;
-      canvas.drawLine(
-        Offset(-10, y),
-        Offset(10, y + 8),
-        _stroke(Palette.warning.withValues(alpha: 0.85), 4),
-      );
-    }
+    canvas.drawPath(_gapStripes, _gapStripePaint);
   }
 }
 
@@ -249,73 +325,56 @@ class PotThrower extends Entity {
     );
     canvas.drawRect(
       const Rect.fromLTWH(-28, -38, 56, 76),
-      _fill(const Color(0xFF1B2733)),
+      _fill(Palette.potThrowerRoom),
     );
     final lean = (_timer / windup).clamp(0.0, 1.0);
-    // Person leaning out.
-    canvas.drawRect(
-      Rect.fromLTWH(-16, -6 - lean * 6, 32, 40),
-      _fill(Palette.curtainC),
-    );
-    canvas.drawCircle(Offset(0, -16 - lean * 8), 11, _fill(Palette.skin));
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(0, -18 - lean * 8), radius: 12),
-      math.pi,
-      math.pi,
-      true,
-      _fill(const Color(0xFF9E9E9E)),
-    );
-    // Angry eyebrows.
-    final brow = _stroke(Palette.uiInk, 2);
-    canvas.drawLine(
-      Offset(-7, -19 - lean * 8),
-      Offset(-2, -17 - lean * 8),
-      brow,
-    );
-    canvas.drawLine(Offset(7, -19 - lean * 8), Offset(2, -17 - lean * 8), brow);
-    if (!_thrown) {
-      // Pot held overhead.
-      _drawPot(canvas, Offset(0, -34 - lean * 10));
-      // Warning sign, flashing.
-      if ((game.elapsed * 8).floor().isEven) {
-        _drawWarning(canvas, const Offset(0, -70));
-      }
+    // Person leaning out: the body leans 6, the head 8, the pot 10.
+    canvas
+      ..save()
+      ..translate(0, -lean * 6)
+      ..drawRect(const Rect.fromLTWH(-16, -6, 32, 40), _fill(Palette.curtainC))
+      ..translate(0, -lean * 2)
+      ..drawCircle(const Offset(0, -16), 11, _fill(Palette.skin))
+      ..drawArc(_hairArc, math.pi, math.pi, true, _fill(Palette.potThrowerHair))
+      // Angry eyebrows.
+      ..drawPath(_brows, _inkPaint2);
+    // Pot held overhead.
+    if (!_thrown) _drawPot(canvas, 0, -34 - lean * 2);
+    canvas.restore();
+    // Warning sign, flashing.
+    if (!_thrown && (game.elapsed * 8).floor().isEven) {
+      _drawWarning(canvas, 0, -70);
     }
     canvas.drawRect(const Rect.fromLTWH(-36, 42, 72, 8), _fill(Palette.ledge));
   }
-}
 
-void _drawPot(Canvas canvas, Offset c, [double angle = 0]) {
-  canvas.save();
-  canvas.translate(c.dx, c.dy);
-  canvas.rotate(angle);
-  canvas.drawCircle(const Offset(0, -12), 10, _fill(Palette.plant));
-  canvas.drawCircle(const Offset(-6, -16), 6, _fill(Palette.plantDark));
-  final pot = Path()
-    ..moveTo(-11, -6)
-    ..lineTo(11, -6)
-    ..lineTo(8, 12)
-    ..lineTo(-8, 12)
-    ..close();
-  canvas.drawPath(pot, _fill(Palette.pot));
-  canvas.drawRect(const Rect.fromLTWH(-13, -8, 26, 5), _fill(Palette.potRim));
-  canvas.restore();
-}
-
-void _drawWarning(Canvas canvas, Offset c) {
-  final tri = Path()
-    ..moveTo(c.dx, c.dy - 14)
-    ..lineTo(c.dx + 14, c.dy + 11)
-    ..lineTo(c.dx - 14, c.dy + 11)
-    ..close();
-  canvas.drawPath(tri, _fill(Palette.warning));
-  canvas.drawPath(tri, _stroke(Palette.uiInk, 2));
-  canvas.drawLine(
-    Offset(c.dx, c.dy - 5),
-    Offset(c.dx, c.dy + 3),
-    _stroke(Palette.uiInk, 3),
+  static final _hairArc = Rect.fromCircle(
+    center: const Offset(0, -18),
+    radius: 12,
   );
-  canvas.drawCircle(Offset(c.dx, c.dy + 7), 1.8, _fill(Palette.uiInk));
+}
+
+void _drawPot(Canvas canvas, double x, double y, [double angle = 0]) {
+  canvas
+    ..save()
+    ..translate(x, y)
+    ..rotate(angle)
+    ..drawCircle(const Offset(0, -12), 10, _fill(Palette.plant))
+    ..drawCircle(const Offset(-6, -16), 6, _fill(Palette.plantDark))
+    ..drawPath(_potBody, _fill(Palette.pot))
+    ..drawRect(const Rect.fromLTWH(-13, -8, 26, 5), _fill(Palette.potRim))
+    ..restore();
+}
+
+void _drawWarning(Canvas canvas, double x, double y) {
+  canvas
+    ..save()
+    ..translate(x, y)
+    ..drawPath(_warningSign, _fill(Palette.warning))
+    ..drawPath(_warningSign, _inkPaint2)
+    ..drawLine(const Offset(0, -5), const Offset(0, 3), _inkPaint3)
+    ..drawCircle(const Offset(0, 7), 1.8, _fill(Palette.uiInk))
+    ..restore();
 }
 
 /// A falling flower pot. Falls faster than you climb.
@@ -348,7 +407,7 @@ class Pot extends Entity with Hazard {
   }
 
   @override
-  void render(Canvas canvas) => _drawPot(canvas, Offset.zero, _spin);
+  void render(Canvas canvas) => _drawPot(canvas, 0, 0, _spin);
 }
 
 /// Flies across all three ladders. Duck (swipe down) to let it pass.
@@ -414,22 +473,17 @@ class Pigeon extends Entity with Hazard {
     canvas.drawCircle(const Offset(14, -6), 7, _fill(Palette.pigeonNeck));
     canvas.drawCircle(const Offset(15, -8), 6, _fill(Palette.pigeon));
     canvas.drawCircle(const Offset(17, -9), 1.6, _fill(Palette.uiInk));
-    final beak = Path()
-      ..moveTo(20, -8)
-      ..lineTo(27, -6)
-      ..lineTo(20, -4)
-      ..close();
-    canvas.drawPath(beak, _fill(Palette.warning));
-    final wing = Path()
-      ..moveTo(-8, -4)
-      ..lineTo(6, -4)
-      ..lineTo(-4, -4 - 18 * flap)
-      ..close();
-    canvas.drawPath(wing, _fill(const Color(0xFF6C7486)));
+    canvas.drawPath(_pigeonBeak, _fill(Palette.warning));
+    if (flap != 0) {
+      canvas
+        ..translate(0, -4)
+        ..scale(1, flap)
+        ..drawPath(_pigeonWing, _fill(Palette.pigeonWing));
+    }
     canvas.restore();
     // Edge warning before it swoops in.
     if (_warning && (game.elapsed * 8).floor().isEven) {
-      _drawWarning(canvas, Offset(fromLeft ? 62 : -62, 0));
+      _drawWarning(canvas, fromLeft ? 62 : -62, 0);
     }
   }
 }

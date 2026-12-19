@@ -73,7 +73,10 @@ class Spawner {
   }
 
   /// Produces everything that should exist up to [aheadHeight].
+  /// Called every frame, so it returns the same empty list when there is
+  /// nothing new (the usual case).
   List<SpawnEvent> generateUpTo(double aheadHeight) {
+    if (nextRowHeight >= aheadHeight) return const [];
     final out = <SpawnEvent>[];
     while (nextRowHeight < aheadHeight) {
       final meters = nextRowHeight / kUnitsPerMeter;

@@ -54,6 +54,12 @@ abstract class OnlineLeaderboard {
   Future<void> showNative();
 }
 
+/// Failures are expected (no network, signed out) and never shown; they
+/// are logged in debug builds only.
+void _log(String message) {
+  if (kDebugMode) debugPrint(message);
+}
+
 class GamesServicesLeaderboard implements OnlineLeaderboard {
   GamesServicesLeaderboard()
     : _status = ValueNotifier(
@@ -86,7 +92,7 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
           ? OnlineStatus.signedIn
           : OnlineStatus.signedOut;
     } catch (e) {
-      debugPrint('Leaderboard sign-in failed: $e');
+      _log('Leaderboard sign-in failed: $e');
       _status.value = OnlineStatus.signedOut;
     }
   }
@@ -103,7 +109,7 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
         ),
       );
     } catch (e) {
-      debugPrint('Score submit failed: $e');
+      _log('Score submit failed: $e');
     }
   }
 
@@ -122,7 +128,7 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
       );
       return [for (final s in list ?? const <LeaderboardScoreData>[]) _map(s)];
     } catch (e) {
-      debugPrint('Loading leaderboard failed: $e');
+      _log('Loading leaderboard failed: $e');
       return const [];
     }
   }
@@ -139,7 +145,7 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
       );
       return s == null ? null : _map(s);
     } catch (e) {
-      debugPrint('Loading own score failed: $e');
+      _log('Loading own score failed: $e');
       return null;
     }
   }
@@ -153,7 +159,7 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
         androidLeaderboardID: GameServicesConfig.androidLeaderboardId,
       );
     } catch (e) {
-      debugPrint('Opening leaderboard failed: $e');
+      _log('Opening leaderboard failed: $e');
     }
   }
 

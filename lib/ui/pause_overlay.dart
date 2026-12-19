@@ -37,7 +37,7 @@ class PauseOverlay extends StatelessWidget {
             label: 'QUIT',
             icon: Icons.home_rounded,
             color: Palette.uiInk,
-            onPressed: game.goToMenu,
+            onPressed: game.quitRun,
           ),
         ],
       ),

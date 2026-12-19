@@ -4,38 +4,49 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../ladder_rush_game.dart';
+import '../palette.dart';
 
 class _Bit {
-  _Bit(this.pos, this.vel, this.size, this.spin);
-  Vector2 pos;
-  Vector2 vel;
-  double size;
-  double spin;
+  _Bit(this.x, this.y, this.vx, this.vy, this.size, this.spin);
+  double x;
+  double y;
+  double vx;
+  double vy;
+  final double size;
+  final double spin;
   double angle = 0;
 }
 
 /// Chunks that fly off when something gets smashed (shield, rocket).
 class Debris extends Component with HasGameReference<LadderRushGame> {
-  Debris._(this._bits, this._color) : super(priority: 7);
+  Debris._(this._bits, Color color)
+    : _fade = AlphaRamp.of(color),
+      super(priority: 7);
 
   factory Debris.burst(Vector2 at, Color color, math.Random rng) {
     final bits = List.generate(14, (_) {
       final a = rng.nextDouble() * math.pi * 2;
       final s = 120 + rng.nextDouble() * 260;
       return _Bit(
-        at.clone(),
-        Vector2(math.cos(a) * s, math.sin(a) * s - 120),
+        at.x,
+        at.y,
+        math.cos(a) * s,
+        math.sin(a) * s - 120,
         4 + rng.nextDouble() * 7,
         (rng.nextDouble() - 0.5) * 16,
       );
-    });
+    }, growable: false);
     return Debris._(bits, color);
   }
 
   final List<_Bit> _bits;
-  final Color _color;
+  final AlphaRamp _fade;
+  final _paint = Paint();
   double _life = 0;
   static const _maxLife = 0.9;
+
+  /// A square of side 1, scaled to each bit's size.
+  static const _unit = Rect.fromLTWH(-0.5, -0.5, 1, 1);
 
   @override
   void update(double dt) {
@@ -44,27 +55,29 @@ class Debris extends Component with HasGameReference<LadderRushGame> {
       removeFromParent();
       return;
     }
-    for (final b in _bits) {
-      b.vel.y += 900 * dt;
-      // Bits also scroll down with the building.
-      b.pos.add(b.vel * dt + Vector2(0, game.speed * dt));
+    // Bits also scroll down with the building, which stops when the run does.
+    final scroll = game.isPlaying ? game.speed : 0.0;
+    for (var i = 0; i < _bits.length; i++) {
+      final b = _bits[i];
+      b.vy += 900 * dt;
+      b.x += b.vx * dt;
+      b.y += (b.vy + scroll) * dt;
       b.angle += b.spin * dt;
     }
   }
 
   @override
   void render(Canvas canvas) {
-    final paint = Paint()
-      ..color = _color.withValues(alpha: 1 - _life / _maxLife);
-    for (final b in _bits) {
-      canvas.save();
-      canvas.translate(b.pos.x, b.pos.y);
-      canvas.rotate(b.angle);
-      canvas.drawRect(
-        Rect.fromCenter(center: Offset.zero, width: b.size, height: b.size),
-        paint,
-      );
-      canvas.restore();
+    _paint.color = _fade.at(1 - _life / _maxLife);
+    for (var i = 0; i < _bits.length; i++) {
+      final b = _bits[i];
+      canvas
+        ..save()
+        ..translate(b.x, b.y)
+        ..rotate(b.angle)
+        ..scale(b.size)
+        ..drawRect(_unit, _paint)
+        ..restore();
     }
   }
 }
