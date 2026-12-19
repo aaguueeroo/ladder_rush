@@ -96,7 +96,8 @@ class RunResult {
   final int weeklyCoins;
 
   /// What the game-over ×2 doubles: what the climb itself earned.
-  int get doubleableCoins => coins - trophyCoins - weeklyCoins;
+  /// Never below 0: a Second Wind may have spent them.
+  int get doubleableCoins => math.max(0, coins - trophyCoins - weeklyCoins);
 
   /// Set after a weekly climb.
   final WeeklyResult? weekly;
