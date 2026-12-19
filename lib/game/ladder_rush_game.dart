@@ -519,12 +519,19 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _tutorialEntity.fillRange(0, _tutorialEntity.length, null);
 
     final start = startMeters * kUnitsPerMeter;
+    // From the ground, the first rows show at once; mid-building, nothing
+    // appears on screen or within its warning (it would skip it).
+    final screenAbove =
+        viewHeight *
+            math.max(kMenuPlayerScreenFraction, kPlayerScreenFraction) +
+        climbSpeedFor(startMeters.toDouble()) * kLongestWarnTime;
     spawner
       ..reset(
         fromHeight: start,
         tutorial: inTutorial,
         seed: w?.week.seed,
         rules: twist?.rules ?? SpawnRules.normal,
+        firstRowAbove: start > 0 ? start + screenAbove + kFloorHeight : 0,
       )
       ..powerUpRows = tuning.powerUpRows
       ..powerUpChance = tuning.powerUpChance;

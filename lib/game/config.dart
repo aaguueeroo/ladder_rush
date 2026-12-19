@@ -343,3 +343,10 @@ const double kWeeklyBannerDelay = 0.5;
 /// the climber holds into the wind, no dodge must be needed.
 final int kGustClearFloors =
     (kGustWarnTime * kMaxClimbSpeed / kFloorHeight).ceil() + 1;
+
+/// The longest any hazard warns ahead, in seconds: a climb started
+/// mid-building places its first row beyond it, so no warning is cut.
+final double kLongestWarnTime = math.max(
+  kTopEdgeWarnTime,
+  kPotTimeToImpact + kPotWindupTime,
+);

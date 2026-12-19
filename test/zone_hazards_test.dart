@@ -305,6 +305,43 @@ void main() {
     expect(game.stats.neonDarkPassed, 1);
   });
 
+  for (final startMeters in [1600, 8000]) {
+    testWidgets('a start at $startMeters m places nothing on screen or in '
+        'its warning: the first power line warns from the top edge, and its '
+        'hint reaches the HUD', (tester) async {
+      final game = await pumpGame(tester);
+      // Many starts, many first rows.
+      for (var run = 0; run < 40; run++) {
+        game.startRun(startMeters: startMeters);
+        for (var f = 0; f < 3; f++) {
+          await advance(tester, game, 1 / 60);
+          final early = game.world.children.whereType<Entity>().where(
+            (e) => e.screenY > 0 || (e is Telegraphed && e.telegraphAt != null),
+          );
+          expect(early, isEmpty, reason: 'start $run, frame $f');
+        }
+      }
+      // The HUD listens from its first frame on.
+      final hints = <ZoneHazard>[];
+      game.events.listen((e) {
+        if (e is HazardHintShown) hints.add(e.hazard);
+      });
+
+      PowerLine? line;
+      for (var i = 0; i < 60 * 60 && line == null; i++) {
+        game.invulnerableFor = 1;
+        await advance(tester, game, 1 / 60);
+        line = game.world.children
+            .whereType<PowerLine>()
+            .where((l) => l.telegraphAt != null)
+            .firstOrNull;
+      }
+      expect(line, isNotNull);
+      expect(line!.screenY, lessThan(0), reason: 'warned above the screen');
+      expect(hints, contains(ZoneHazard.powerLine));
+    });
+  }
+
   testWidgets('the hint pill shows on the first 3 meetings only, and never '
       'in the rocket', (tester) async {
     final progress = fakeProgress(

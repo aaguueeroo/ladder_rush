@@ -167,12 +167,14 @@ class Spawner {
   /// the first rows are the five tutorial rows, [kTutorialRowFloors] apart.
   ///
   /// With a [seed] (the weekly climb) the rows come from that seed alone;
-  /// [rules] are the week's twist.
+  /// [rules] are the week's twist. The first row is never below
+  /// [firstRowAbove] (a start mid-building: above the screen).
   void reset({
     double fromHeight = 0,
     bool tutorial = false,
     int? seed,
     SpawnRules rules = SpawnRules.normal,
+    double firstRowAbove = 0,
   }) {
     if (seed != null) {
       _rng = math.Random(seed);
@@ -185,7 +187,11 @@ class Spawner {
     _nextHelmetHeight = every == null
         ? double.infinity
         : ((fromHeight / kUnitsPerMeter) ~/ every + 1) * every * kUnitsPerMeter;
-    nextRowHeight = fromHeight + kFloorHeight * 5;
+    final floors = math.max(
+      5,
+      ((firstRowAbove - fromHeight) / kFloorHeight).ceil(),
+    );
+    nextRowHeight = fromHeight + kFloorHeight * floors;
     _lastSpacing = double.infinity;
     _rowIsGust = false;
     _rowsSinceCalm = 0;
