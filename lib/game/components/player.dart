@@ -54,20 +54,24 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
     _lean = 0;
   }
 
-  void shiftLane(int dir) {
+  /// Moves one ladder over. False against the building edge.
+  bool shiftLane(int dir) {
     final next = (lane + dir).clamp(0, kLaneCount - 1);
     if (next == lane) {
       game.addShake(0.08); // bump against the building edge
-      return;
+      return false;
     }
     lane = next;
     _lean = dir.toDouble();
+    return true;
   }
 
-  void jump() {
-    if (jumpTime > 0) return;
+  /// False while already in the air.
+  bool jump() {
+    if (jumpTime > 0) return false;
     duckTime = 0;
     jumpTime = kJumpTime;
+    return true;
   }
 
   void duck() {

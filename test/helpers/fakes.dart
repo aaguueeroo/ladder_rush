@@ -1,4 +1,5 @@
 import 'package:ladder_rush/game/progress.dart';
+import 'package:ladder_rush/services/feedback.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
 import 'package:ladder_rush/services/score_repository.dart';
 
@@ -44,4 +45,34 @@ class FakeProgressRepository implements ProgressRepository {
 
   @override
   Future<void> save(Progress progress) async => saved = progress;
+}
+
+/// Records every sound and haptic instead of playing it.
+class FakeFeedback implements GameFeedback {
+  final sounds = <Sfx>[];
+  final haptics = <HapticLevel>[];
+  int coins = 0;
+
+  @override
+  void play(Sfx sound) => sounds.add(sound);
+
+  @override
+  void haptic(HapticLevel level) => haptics.add(level);
+
+  @override
+  void coin() => coins++;
+
+  @override
+  Future<void> preload() async {}
+}
+
+/// Records the files a [FeedbackService] plays.
+class FakeSoundPlayer implements SoundPlayer {
+  final played = <String>[];
+
+  @override
+  Future<void> load(List<String> files) async {}
+
+  @override
+  void play(String file) => played.add(file);
 }

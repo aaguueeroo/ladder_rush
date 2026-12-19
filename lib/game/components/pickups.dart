@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/services.dart';
-
 import '../config.dart';
 import '../ladder_rush_game.dart';
 import '../palette.dart';
@@ -54,7 +52,6 @@ class Coin extends Pickup {
   void collect(LadderRushGame game) {
     _collected = true;
     game.collectCoin();
-    HapticFeedback.lightImpact();
   }
 
   @override
@@ -110,7 +107,6 @@ class PowerUp extends Pickup {
       case PowerUpKind.rocket:
         game.startBoost();
     }
-    HapticFeedback.mediumImpact();
     removeFromParent();
   }
 

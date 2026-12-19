@@ -5,9 +5,11 @@ import 'package:flame/components.dart' hide Timer;
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import '../services/feedback.dart';
 import '../services/online_leaderboard.dart';
 import '../services/progress_repository.dart';
 import '../services/score_repository.dart';
@@ -47,6 +49,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   LadderRushGame({
     required this.scores,
     required this.progress,
+    required this.feedback,
     OnlineLeaderboard? online,
     math.Random? random,
   }) : online = online ?? OfflineLeaderboard(),
@@ -60,6 +63,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   final ScoreRepository scores;
   final ProgressStore progress;
+  final GameFeedback feedback;
   final OnlineLeaderboard online;
   final Spawner spawner;
   final math.Random _rng;
@@ -339,15 +343,31 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   // --------------------------------------------------------------- input
 
-  void moveLeft() => _input(() => player.shiftLane(-1));
-  void moveRight() => _input(() => player.shiftLane(1));
-  void jump() => _input(player.jump);
-  void duck() => _input(player.duck);
+  void moveLeft() => _shift(-1);
+  void moveRight() => _shift(1);
 
-  void _input(VoidCallback action) {
+  void jump() {
+    if (!isPlaying || !player.jump()) return;
+    feedback
+      ..play(Sfx.jump)
+      ..haptic(HapticLevel.light);
+  }
+
+  void duck() {
     if (!isPlaying) return;
-    action();
-    HapticFeedback.selectionClick();
+    player.duck();
+    feedback
+      ..play(Sfx.duck)
+      ..haptic(HapticLevel.light);
+  }
+
+  void _shift(int dir) {
+    if (!isPlaying) return;
+    // Against the building edge: a tiny shake, no haptic.
+    if (!player.shiftLane(dir)) return;
+    feedback
+      ..play(Sfx.swipe)
+      ..haptic(HapticLevel.light);
   }
 
   @override
@@ -418,7 +438,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
     if (!passedBest.value && best > 0 && climbedMeters > best) {
       passedBest.value = true;
-      HapticFeedback.mediumImpact();
+      feedback
+        ..play(Sfx.newBest)
+        ..haptic(HapticLevel.medium);
     }
 
     _spawnAhead();
@@ -491,7 +513,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         player.hasShield = false;
         _invulnerable = kShieldGraceTime;
         _smash(e);
-        HapticFeedback.heavyImpact();
+        feedback
+          ..play(Sfx.helmetBreak)
+          ..haptic(HapticLevel.heavy);
         continue;
       }
       _die(hazard.deathMessage);
@@ -509,6 +533,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   // ------------------------------------------------------------- pickups
 
   void collectCoin() {
+    feedback.coin();
     coins.value++;
     if (isBoosting) return;
     _coinsTowardBoost++;
@@ -522,11 +547,24 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   void startBoost() {
     player.boostTime = tuning.boostTime;
-    HapticFeedback.mediumImpact();
+    feedback
+      ..play(Sfx.rocketStart)
+      ..haptic(HapticLevel.medium);
   }
 
-  void giveShield() => player.hasShield = true;
-  void giveMagnet() => player.magnetTime = tuning.magnetTime;
+  void giveShield() {
+    player.hasShield = true;
+    feedback
+      ..play(Sfx.helmetGet)
+      ..haptic(HapticLevel.medium);
+  }
+
+  void giveMagnet() {
+    player.magnetTime = tuning.magnetTime;
+    feedback
+      ..play(Sfx.magnet)
+      ..haptic(HapticLevel.medium);
+  }
 
   // --------------------------------------------------------------- death
 
@@ -536,7 +574,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _dyingTimer = 0;
     _shake = 0.5;
     player.die();
-    HapticFeedback.heavyImpact();
+    feedback
+      ..play(Sfx.crash)
+      ..haptic(HapticLevel.heavy);
   }
 
   void _finishRun() {

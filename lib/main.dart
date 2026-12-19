@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'game/ladder_rush_game.dart';
 import 'game/palette.dart';
+import 'services/feedback.dart';
 import 'services/online_leaderboard.dart';
 import 'services/progress_repository.dart';
 import 'services/score_repository.dart';
@@ -64,6 +65,7 @@ class _GameScreenState extends State<GameScreen> {
   late final LadderRushGame _game = LadderRushGame(
     scores: widget.scores,
     progress: widget.progress,
+    feedback: FeedbackService(settings: () => widget.progress.value.settings),
     online: GamesServicesLeaderboard(),
   );
 
@@ -76,6 +78,10 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    // Sounds load after the first frame; nothing waits for them.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_game.feedback.preload()),
+    );
     _signInTimer = Timer(_signInDelay, _signInWhenIdle);
   }
 

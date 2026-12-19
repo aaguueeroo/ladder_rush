@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
 import 'package:ladder_rush/game/progress.dart';
+import 'package:ladder_rush/services/feedback.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
 import 'package:ladder_rush/services/score_repository.dart';
 
@@ -22,10 +23,12 @@ Future<LadderRushGame> pumpGame(
   WidgetTester tester, {
   ScoreRepository? scores,
   ProgressStore? progress,
+  GameFeedback? feedback,
 }) async {
   final game = LadderRushGame(
     scores: scores ?? FakeScoreRepository(),
     progress: progress ?? fakeProgress(),
+    feedback: feedback ?? FakeFeedback(),
     random: math.Random(1),
   );
   await tester.pumpWidget(
