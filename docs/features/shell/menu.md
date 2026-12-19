@@ -114,8 +114,10 @@ Large display text uses `OutlinedText`, with a stroke of about one seventh of th
 - **`NotificationDot`:** a 14 pt circle, fill `danger`, 2 px cream ring, offset (-4, -4) from the top-right corner. It never stands alone: the button's Semantics label adds the reason, e.g. "Shop, something new".
 - **`CoinChip`:** a `StatChip` with `CoinIcon` 20 and the count.
   - The count animates to its new value (`easeOutCubic`, 300 ms for spends, per landing coin for `CoinFly`).
-  - It bumps on each gain: scale 1→1.18→1, 140 ms.
-  - It is used in the menu top bar, the shop, the HUD and dialogs.
+  - While coins fly into it, it shows its value minus the coins still in the air; any other gain (a coin picked up in a run) still shows at once.
+  - It bumps on each gain: scale 1→1.18→1, 140 ms (1→1.3→1, 220 ms on the last coin of a big or huge flight).
+  - Its text scale is clamped to 1.3×.
+  - It is used in the menu top bar, the shop, the HUD, the game-over panel and dialogs.
 - **`ProgressBar`:**
   - height 12 (8 when compact), radius 6;
   - `creamDeep` track, 2 px ink border;
@@ -136,11 +138,24 @@ Large display text uses `OutlinedText`, with a stroke of about one seventh of th
   - actions at the bottom: the main one first, full width, secondary ones under it;
   - the dialog in and out motion from the table above.
   - With the keyboard open, the dialog sits 16 above the keyboard.
-- **`CoinFly`:** an overlay helper that flies 8 `CoinIcon` 22 from a source rectangle to a target `CoinChip` (found by `GlobalKey`).
-  - The coins leave 50 ms apart, each flight 450 ms `easeInCubic`, on a quadratic curve that bends 80 pt upward.
-  - Each landing bumps the chip and adds 1/8 of the amount; the last one lands on the exact total.
-  - It plays `coin` with the pitch chain.
-  - Reduce motion: no flight, the chip counts up over 400 ms.
+- **`CoinFly`:** an overlay helper (`IgnorePointer`) that flies `CoinIcon`s from a source rectangle into a target `CoinChip` (found by `GlobalKey`), and out of a chip for a spend.
+  - **The shower grows with the amount:**
+
+    | Tier | Amount | Coins | Size | Apart | Each flight | Spread at the source | Whole flight |
+    |---|---|---|---|---|---|---|---|
+    | tiny | 1–10 | 3 | 16 | 40 ms | 350 ms | none | 430 ms |
+    | small | 11–99 | 6 | 22 | 50 ms | 450 ms | ±8 pt | 700 ms |
+    | medium | 100–499 | 10 | 22 | 45 ms | 450 ms | ±12 pt | 860 ms |
+    | big | 500–1,499 | 14 | 24 | 40 ms | 500 ms | ±16 pt | 1,020 ms |
+    | huge | 1,500 and more (the 2,000-coin Supporter Pack) | 20 | 24 | 35 ms | 550 ms | ±24 pt | 1,220 ms |
+
+  - **Path:** a quadratic curve that bends 80 pt upward, `easeInCubic` (a calling spec may ask for another curve: close calls in [[climbing-run]]). "Spread" moves each coin's start point by a fixed offset per coin (the same every time, so tests and screenshots are stable), so the coins leave as a shower, not a single file.
+  - **Landing:** each coin bumps the chip and adds its share of the amount; the last one lands on the exact total. A spend counts down by itself.
+  - **Sound:** `coin` with the pitch chain on at most 8 landings, spread over the flight (tiny: one, on the last landing, unless the calling spec says none). Big: a light haptic on the last landing; huge: a medium haptic.
+  - **Big and huge finish:** on the last landing the chip's bigger bump, and 6 `coinShine` sparkles (crosses, 6 long, 2 wide) fly out from the chip's coin icon over 250 ms, like the coin pickup in the run.
+  - **Gain tag** (optional, on by default for gains): "+{n}" in `OutlinedText` 20, `uiGold`, stroke 4, beside the chip on its side toward the screen centre (left of a chip on the right half, right of a chip on the left half), vertically centred on it, 6 pt away. It fades in (100 ms) on the first landing with the whole amount, holds until the last, then rises 16 pt and fades out over 500 ms. Flights that overlap add their amounts to the same tag and restart its hold. Excluded from semantics. Used: in the run (zones, trophies, weekly goals, tutorial end), in the menu (daily reward, rank-up, trophies backfill, Supporter Pack). Not used: close calls and the game-over panel (the amount is already on screen next to it), spends.
+  - **Stopping:** the caller can land every coin in the air at once (pause, death, a screen opening over it, leaving it): the chip shows the exact total with one bump and no sound, and the overlay goes away. Leaving the screen removes the coins in the air with it.
+  - **Reduce motion:** no flight; the chip counts up over 400 ms; the gain tag fades in, holds 800 ms and fades out, without rising.
 - **`Toast`:**
   - an ink pill at 90%, radius 20, padding 12/16, text 15 w800 cream;
   - 24 above the bottom safe area, unless a spec says otherwise;
@@ -264,6 +279,7 @@ Menu, rank 2 climber with best height. iPhone 18 Pro, iOS simulator.
 - Each button opens its screen; dots appear and clear as described.
 - Design: on iPhone SE and a Pro Max, the climber's whole body is visible between the next-zone pill and CLIMB!, and CLIMB! plus the three square buttons sit in the bottom half.
 - Design: at 1.6× system text nothing is cut or overflows. With reduce motion, starting a run is a plain cross-fade.
+- Design: `CoinFly` tiers: claim a small daily reward (6 coins fly), then the Supporter Pack (20 coins, a wider shower, the bigger bump and sparkles on the chip); "+{n}" shows right of the menu chip and fades. Reduce motion: no flight, the chip counts up.
 - Design: no white label on orange without its ink stroke. Every dot has a spoken reason. The menu never shows "0" coins before the real number.
 
 ---
