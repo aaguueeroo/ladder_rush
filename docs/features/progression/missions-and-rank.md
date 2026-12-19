@@ -12,7 +12,7 @@ updated: 2026-12-19
 
 There are always **3 active missions**, shown with progress bars on the menu, the pause screen and the game-over screen.
 
-- A mission completed mid-run shows a toast "Mission complete!" with the `mission` sound; its bar fills on game over.
+- A mission completed mid-run shows a toast "Mission complete!" with the `buy` sound; its bar fills on game over.
 - Completing all 3 gives **Rank +1** (start: Rank 1), **min(100 × new rank, 1,000)** coins, a rank-up popup, and 3 new missions.
 - The menu shows "Rank 7 Climber".
 - Missions are either "in one run" (progress resets each run) or "in total" (progress adds up across runs).

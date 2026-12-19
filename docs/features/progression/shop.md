@@ -81,7 +81,7 @@ Four cards, 12 apart: Magnet time, Rocket time, Rocket fuel, Lucky finds. Each c
   - the coin chip counts down (300 ms);
   - the new level dot pops (scale 1.4→1, `elasticOut`, 400 ms);
   - the card's border flashes `uiGold` (300 ms);
-  - a medium haptic and the `mission` sound.
+  - a medium haptic and the `buy` sound.
 
 ### Climbers tab
 
@@ -132,7 +132,7 @@ In Part 2 a "Get coins" button stacks under it, and the grid's bottom padding al
   - the chip counts down;
   - the card plays an unlock burst (16 debris pieces in gold and cream, and a scale of 1→1.12→1, `elasticOut`, 400 ms);
   - the climber becomes the one in use, and the preview climber jumps (the run's squash and stretch);
-  - a medium haptic and the `mission` sound.
+  - a medium haptic and the `buy` sound.
 - **SELECT:** the check badge moves to the new card (150 ms fade) and the preview climber jumps.
 - **Astronaut unlocked by reaching STRATOSPHERE:**
   - a `Toast`, "Astronaut unlocked!", on the next menu;
