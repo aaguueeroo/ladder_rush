@@ -71,23 +71,54 @@ void main() {
       expect(weeklyDaysLeft(DateTime(2026, 12, 20, 23)), 1);
     });
 
-    test('the same week builds the same building, twist and all', () {
+    test('the same week builds the same building, twist and all, whatever '
+        'the phone: its random source, Lucky Finds level and past climbs', () {
+      const powerUps = {SpawnKind.helmet, SpawnKind.magnet, SpawnKind.rocket};
       for (final twist in WeeklyTwist.values) {
         final week = WeekId.of(_mondayWith(twist));
-        List<String> rows(math.Random luck) {
-          final s = Spawner(random: luck)
-            ..reset(seed: week.seed, rules: twist.rules);
-          final out = <String>[];
-          while (out.length < 50) {
-            for (final e in s.generateUpTo(s.nextRowHeight + 1)) {
-              out.add('${e.kind.name} ${e.lane} ${e.height} ${e.fromLeft}');
-            }
+
+        /// Every non-coin row up to 3,000 m, by height; power-up rows only
+        /// as "power-up" (luck decides which rows they replace).
+        Map<double, String> rows(int phone, int lucky, {bool played = false}) {
+          final s = Spawner(random: math.Random(phone));
+          // A normal climb on this phone before.
+          if (played) s.generateUpTo(kUnitsPerMeter * 800);
+          s
+            ..reset(seed: week.seed, rules: twist.rules)
+            ..powerUpRows = kPowerUpRows[lucky]
+            ..powerUpChance = kPowerUpChances[lucky];
+          final out = <double, String>{};
+          for (final e in s.generateUpTo(kUnitsPerMeter * 3000)) {
+            if (e.kind == SpawnKind.coin) continue;
+            out.update(
+              e.height,
+              (r) => '$r ${e.kind.name}${e.lane}${e.fromLeft}',
+              ifAbsent: () => powerUps.contains(e.kind)
+                  ? 'power-up'
+                  : '${e.kind.name}${e.lane}${e.fromLeft}',
+            );
           }
-          return out.take(50).toList();
+          return out;
         }
 
-        // Each phone has its own random source; the week's seed wins.
-        expect(rows(math.Random(1)), rows(math.Random(99)), reason: '$twist');
+        final reference = rows(1, 0);
+        for (var lucky = 0; lucky < kPowerUpRows.length; lucky++) {
+          for (final (phone, played) in [(1, false), (99, true)]) {
+            final other = rows(phone, lucky, played: played);
+            final reason = '$twist, Lucky Finds $lucky, phone $phone';
+            expect(
+              other.keys.toList(),
+              reference.keys.toList(),
+              reason: reason,
+            );
+            for (final h in reference.keys) {
+              if (reference[h] == 'power-up' || other[h] == 'power-up') {
+                continue;
+              }
+              expect(other[h], reference[h], reason: '$reason, row $h');
+            }
+          }
+        }
       }
     });
   });
