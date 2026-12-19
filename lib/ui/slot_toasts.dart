@@ -59,6 +59,7 @@ class _SlotToastsState extends State<SlotToasts>
   final _waiting = Queue<_SlotItem>();
   _SlotItem? _current;
   Completer<void>? _holding;
+  Timer? _holdTimer;
 
   /// A hint came while the toast on screen was still sliding in: it
   /// leaves as soon as it is in.
@@ -78,6 +79,7 @@ class _SlotToastsState extends State<SlotToasts>
   @override
   void dispose() {
     _events.cancel();
+    _holdTimer?.cancel();
     _show.dispose();
     super.dispose();
   }
@@ -149,7 +151,7 @@ class _SlotToastsState extends State<SlotToasts>
       if (_cutShort) {
         finish();
       } else {
-        Timer(_hold, finish);
+        _holdTimer = Timer(_hold, finish);
       }
     } else {
       final maxChecks = (kHintMaxHold * 1000) ~/ _hintCheck.inMilliseconds;

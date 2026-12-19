@@ -831,9 +831,6 @@ enum CoinTier {
       ? big
       : huge;
 
-  /// From the first coin leaving to the last landing.
-  int get totalMs => gapMs * (coins - 1) + flightMs;
-
   /// The last landing gives the chip its bigger bump and the sparkles.
   bool get grandFinish => this == big || this == huge;
 }
@@ -1137,11 +1134,8 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
     while (_flights.isNotEmpty &&
         _coinsFlying + f.tier.coins > _maxCoinsInAir) {
       final oldest = _flights.first;
-      if (oldest.coins == null) {
-        _endFlight(oldest);
-      } else {
-        oldest.coins!.landNow();
-      }
+      oldest.coins?.landNow();
+      _endFlight(oldest);
     }
     f.coins?._flying = true;
     f.startMs = _nowMs;
@@ -1170,7 +1164,10 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
 
   void _onFlightTick(Duration elapsed) {
     _nowMs = elapsed.inMicroseconds / 1000;
-    for (var i = 0; i < _flights.length; i++) {
+    // A landing can end flights (this one or others): the index moves on
+    // only while this flight is still in its place, so none is skipped.
+    var i = 0;
+    while (i < _flights.length) {
       final f = _flights[i];
       final ms = _nowMs - f.startMs;
       while (f.landed < f.tier.coins &&
@@ -1178,6 +1175,7 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
         _landCoin(f);
         if (!_flights.contains(f)) break;
       }
+      if (i < _flights.length && identical(_flights[i], f)) i++;
     }
     _dropLandedFlights();
     if (_flights.isEmpty) {
@@ -1212,7 +1210,7 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
       _bigBump = false;
     } else {
       final share = f.amount * (i + 1) ~/ n - f.amount * i ~/ n;
-      if (share > 0) ledger._land(coins, share, Duration.zero);
+      if (share > 0) coins._ledger._land(coins, share, Duration.zero);
     }
   }
 
@@ -1591,7 +1589,6 @@ abstract final class CoinFly {
     required Rect? from,
     required GlobalKey<CoinChipState> chip,
     required int Function() commit,
-    bool tag = true,
   }) {
     final state = chip.currentState;
     final amount = commit();
@@ -1601,7 +1598,6 @@ abstract final class CoinFly {
       state.ledger.reserve(amount),
       from: from,
       chip: chip,
-      tag: tag,
     );
   }
 

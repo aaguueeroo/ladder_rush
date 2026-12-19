@@ -209,13 +209,15 @@ void main() {
       );
       await tapLabel(tester, 'Climb, start climbing');
       await wait(tester, 300);
+      await emptyWorld(tester, game);
       game.coins.value = 46;
       await crashAt(tester, game, 30);
       final earned = game.lastResult!.coins;
+      final sounds = feedback.coins;
       await tester.tap(find.text(game.lastResult!.cause.message));
       await wait(tester, 2000);
       expect(find.text(formatCount(1000 + earned)), findsOneWidget);
-      expect(feedback.coins, 0);
+      expect(feedback.coins, sounds);
     });
   });
 
