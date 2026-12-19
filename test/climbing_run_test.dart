@@ -255,4 +255,138 @@ void main() {
     expect(heightSoFar, lessThanOrEqualTo(game.stats.meters));
     expect(progress.value.missions.single.progress, game.stats.meters);
   });
+
+  group('pigeons', () {
+    test('reach each ladder when players learned to expect it', () {
+      final arrivals = [
+        for (var l = 0; l < kLaneCount; l++)
+          kPigeonWarnTime +
+              pigeonTimeToReach(
+                warn: kPigeonWarnTime,
+                x: kPigeonLaunchX,
+                climberX: laneX(l.toDouble()),
+              ),
+      ];
+      expect(arrivals[0], closeTo(1.25, 0.05));
+      expect(arrivals[1], closeTo(1.6, 0.05));
+      expect(arrivals[2], closeTo(2.0, 0.05));
+    });
+
+    /// A pigeon about to show at the top of the screen; plays until
+    /// [duckWhen] says to duck, then until it reaches the climber.
+    Future<LadderRushGame> meetPigeon(
+      WidgetTester tester, {
+      required bool fromLeft,
+      required bool Function(Pigeon) duckWhen,
+    }) async {
+      final game = await pumpGame(tester);
+      game.startRun();
+      await emptyWorld(tester, game);
+      final pigeon = Pigeon(game.topHeight + 5, fromLeft: fromLeft);
+      game.world.add(pigeon);
+      await tester.pump();
+      await advanceUntil(tester, game, () => duckWhen(pigeon));
+      game.duck();
+      await advanceUntil(tester, game, () => pigeon.reached);
+      await advance(tester, game, 0.3);
+      return game;
+    }
+
+    for (final fromLeft in [true, false]) {
+      final side = fromLeft ? 'left' : 'right';
+      testWidgets('from the $side: ducking when the duck sign shows dodges, '
+          'ducking at first sight is too early', (tester) async {
+        var signAt = 0.0;
+        var game = await meetPigeon(
+          tester,
+          fromLeft: fromLeft,
+          duckWhen: (p) {
+            signAt = p.timeToReach;
+            return p.showsDuckSign;
+          },
+        );
+        expect(signAt, lessThanOrEqualTo(kPigeonDuckSignTime));
+        expect(signAt, greaterThan(kPigeonDuckSignTime - 0.05));
+        expect(game.status.value, GameStatus.playing);
+        expect(game.stats.pigeonsDucked, 1);
+
+        game = await meetPigeon(
+          tester,
+          fromLeft: fromLeft,
+          duckWhen: (p) => p.isWarning,
+        );
+        expect(game.status.value, isNot(GameStatus.playing));
+      });
+    }
+
+    /// Ducks each time a duck sign appears, while [first] and then
+    /// [second] (added [secondAfter] s later) fly in; returns the signs
+    /// that appeared.
+    Future<Set<Pigeon>> duckAtEachSign(
+      WidgetTester tester,
+      LadderRushGame game,
+      Pigeon first,
+      Pigeon second, {
+      required double secondAfter,
+    }) async {
+      game.world.add(first);
+      await advance(tester, game, secondAfter);
+      game.world.add(second);
+      await tester.pump();
+      final signs = <Pigeon>{};
+      var shown = <Pigeon>{};
+      await advanceUntil(tester, game, () {
+        final now = {first, second}.where((p) => p.showsDuckSign).toSet();
+        if (now.difference(shown).isNotEmpty) game.duck();
+        signs.addAll(now);
+        shown = now;
+        return game.status.value != GameStatus.playing ||
+            first.hasPassedClimber && second.hasPassedClimber;
+      });
+      expect(game.status.value, GameStatus.playing);
+      expect(first.reached && second.reached, isTrue);
+      return signs;
+    }
+
+    testWidgets('two at once: a second sign says duck again, and following '
+        'both dodges both', (tester) async {
+      final game = await pumpGame(tester);
+      game.startRun();
+      await emptyWorld(tester, game);
+      game.moveLeft();
+      await advance(tester, game, 0.2);
+      // The far one from the right reaches the left ladder 1.99 s after
+      // it shows; the near one from the left, shown 0.6 s later, 0.15 s
+      // before it: one duck can't cover both.
+      final right = Pigeon(game.topHeight + 5, fromLeft: false);
+      final left = Pigeon(game.topHeight + 5, fromLeft: true);
+      final signs = await duckAtEachSign(
+        tester,
+        game,
+        right,
+        left,
+        secondAfter: 0.6,
+      );
+      expect(signs, {left, right});
+    });
+
+    testWidgets('two at once: one duck covering both shows one sign', (
+      tester,
+    ) async {
+      final game = await pumpGame(tester);
+      game.startRun();
+      await emptyWorld(tester, game);
+      // Both reach the middle ladder at the same moment.
+      final right = Pigeon(game.topHeight + 5, fromLeft: false);
+      final left = Pigeon(game.topHeight + 5, fromLeft: true);
+      final signs = await duckAtEachSign(
+        tester,
+        game,
+        right,
+        left,
+        secondAfter: 0,
+      );
+      expect(signs, hasLength(1));
+    });
+  });
 }

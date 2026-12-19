@@ -288,8 +288,8 @@ falling.
 
 **Prompt: pigeon**
 ```
-[MASTER STYLE] A plump city pigeon flying to the right, side view: grey-blue
-body (#8D96A8), iridescent green-teal neck (#6FB59A), small yellow beak,
+[MASTER STYLE] A plump city pigeon flying to the right, side view: pale grey-blue
+body (#D5DBE8, wings #9AA4BA), iridescent green-teal neck (#6FB59A), small yellow beak,
 round black eye, a slightly silly determined expression. Draw 3 flapping
 frames side by side, same size and same body position: wings up, wings
 level, wings down.
