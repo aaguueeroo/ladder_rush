@@ -1,0 +1,169 @@
+import 'dart:ui';
+
+import 'config.dart';
+import 'palette.dart';
+
+/// The four upgrade tracks, each with [kMaxUpgradeLevel] levels.
+enum UpgradeTrack { magnet, rocketTime, rocketFuel, lucky }
+
+/// Price of the level after [level], or null at the top level.
+int? upgradeCost(int level) =>
+    level >= kMaxUpgradeLevel ? null : kUpgradeCosts[level];
+
+/// What the upgrades give one run. Read once at the start of a run.
+class RunTuning {
+  const RunTuning({
+    required this.magnetTime,
+    required this.boostTime,
+    required this.coinsForBoost,
+    required this.powerUpRows,
+    required this.powerUpChance,
+  });
+
+  factory RunTuning.forLevels(Map<UpgradeTrack, int> levels) {
+    int level(UpgradeTrack t) => (levels[t] ?? 0).clamp(0, kMaxUpgradeLevel);
+    final lucky = level(UpgradeTrack.lucky);
+    return RunTuning(
+      magnetTime: kMagnetTimes[level(UpgradeTrack.magnet)],
+      boostTime: kBoostTimes[level(UpgradeTrack.rocketTime)],
+      coinsForBoost: kCoinsForBoost[level(UpgradeTrack.rocketFuel)],
+      powerUpRows: kPowerUpRows[lucky],
+      powerUpChance: kPowerUpChances[lucky],
+    );
+  }
+
+  static final base = RunTuning.forLevels(const {});
+
+  final double magnetTime;
+  final double boostTime;
+  final int coinsForBoost;
+  final int powerUpRows;
+  final double powerUpChance;
+}
+
+/// The colours of one climber. The game's climber painter draws any of
+/// them; the PNG art can later replace them without touching game logic.
+class ClimberLook {
+  const ClimberLook({
+    required this.shirt,
+    required this.overalls,
+    required this.overallsDark,
+    this.skin = Palette.skin,
+    this.boots = Palette.boots,
+    this.hair = Palette.hair,
+    this.stripe,
+    this.headgear,
+    this.visor,
+  });
+
+  final Color shirt;
+  final Color overalls;
+  final Color overallsDark;
+  final Color skin;
+  final Color boots;
+  final Color hair;
+
+  /// Reflective stripes across the shirt.
+  final Color? stripe;
+
+  /// A cap, hood or helmet over the hair.
+  final Color? headgear;
+
+  /// A visor band on the headgear.
+  final Color? visor;
+}
+
+class Climber {
+  const Climber({
+    required this.id,
+    required this.name,
+    required this.flavour,
+    required this.price,
+    required this.look,
+    this.freeAtZone,
+  });
+
+  /// Stable id stored in the progress; never change it.
+  final String id;
+  final String name;
+  final String flavour;
+
+  /// 0 for the default climber.
+  final int price;
+  final ClimberLook look;
+
+  /// Owned for free once this zone (an index in [kZones]) is reached.
+  final int? freeAtZone;
+}
+
+const kDefaultClimberId = 'builder';
+
+const List<Climber> kClimbers = [
+  Climber(
+    id: kDefaultClimberId,
+    name: 'Builder',
+    flavour: 'Built half this city. Now climbing it.',
+    price: 0,
+    look: ClimberLook(
+      shirt: Palette.shirt,
+      overalls: Palette.overalls,
+      overallsDark: Palette.overallsDark,
+    ),
+  ),
+  Climber(
+    id: 'washer',
+    name: 'Window Washer',
+    flavour: 'Knows every window on the block.',
+    price: 1000,
+    look: ClimberLook(
+      shirt: Palette.washerShirt,
+      overalls: Palette.washerOveralls,
+      overallsDark: Palette.washerOverallsDark,
+      headgear: Palette.washerCap,
+    ),
+  ),
+  Climber(
+    id: 'firefighter',
+    name: 'Firefighter',
+    flavour: 'Runs toward trouble, then climbs past it.',
+    price: 2500,
+    look: ClimberLook(
+      shirt: Palette.fireJacket,
+      overalls: Palette.firePants,
+      overallsDark: Palette.firePantsDark,
+      stripe: Palette.warning,
+      headgear: Palette.fireHelmet,
+    ),
+  ),
+  Climber(
+    id: 'nightOwl',
+    name: 'Night Owl',
+    flavour: 'Does the best climbing after dark.',
+    price: 5000,
+    look: ClimberLook(
+      shirt: Palette.owlHoodie,
+      overalls: Palette.owlPants,
+      overallsDark: Palette.owlPantsDark,
+      headgear: Palette.owlHoodie,
+    ),
+  ),
+  Climber(
+    id: 'astronaut',
+    name: 'Astronaut',
+    flavour: 'Thinks the sky is only the warm-up.',
+    price: 10000,
+    freeAtZone: kTopZone,
+    look: ClimberLook(
+      shirt: Palette.astroSuit,
+      overalls: Palette.astroSuitShade,
+      overallsDark: Palette.astroSuitDark,
+      boots: Palette.astroBoots,
+      headgear: Palette.astroSuit,
+      visor: Palette.uiGold,
+    ),
+  ),
+];
+
+/// The climber with [id], or the default one for an unknown id.
+Climber climberById(String id) =>
+    kClimbers.firstWhere((c) => c.id == id, orElse: () => kClimbers.first);

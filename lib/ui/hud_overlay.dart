@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../game/config.dart';
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import 'widgets.dart';
@@ -131,7 +130,7 @@ class _BoostMeter extends StatelessWidget {
         valueListenable: game.boostCharge,
         builder: (_, charge, _) {
           final boosting = boost > 0;
-          final fill = boosting ? boost / kBoostTime : charge;
+          final fill = boosting ? boost / game.tuning.boostTime : charge;
           return Row(
             children: [
               Icon(
@@ -188,7 +187,7 @@ class _PowerUps extends StatelessWidget {
               ? _Badge(
                   icon: Icons.attractions_rounded,
                   color: Palette.magnetRed,
-                  progress: t / kMagnetTime,
+                  progress: t / game.tuning.magnetTime,
                 )
               : const SizedBox.shrink(),
         ),

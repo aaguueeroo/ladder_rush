@@ -1,12 +1,12 @@
+import 'package:ladder_rush/game/progress.dart';
+import 'package:ladder_rush/services/progress_repository.dart';
 import 'package:ladder_rush/services/score_repository.dart';
 
 /// In-memory [ScoreRepository] for game and flow tests.
 class FakeScoreRepository implements ScoreRepository {
-  FakeScoreRepository({this.best = 0, this.name});
+  FakeScoreRepository({this.best = 0});
 
   int best;
-  String? name;
-  int coins = 0;
   final entries = <ScoreEntry>[];
 
   @override
@@ -31,16 +31,17 @@ class FakeScoreRepository implements ScoreRepository {
     final i = entries.indexWhere(entry.isSameRun);
     if (i >= 0) entries[i] = entry.withName(name);
   }
+}
+
+/// In-memory [ProgressRepository]: [saved] is what the store last wrote.
+class FakeProgressRepository implements ProgressRepository {
+  FakeProgressRepository([this.saved]);
+
+  Progress? saved;
 
   @override
-  Future<String?> lastName() async => name;
+  Future<Progress> load() async => saved ?? const Progress();
 
   @override
-  Future<void> saveLastName(String name) async => this.name = name;
-
-  @override
-  Future<int> totalCoins() async => coins;
-
-  @override
-  Future<void> addCoins(int coins) async => this.coins += coins;
+  Future<void> save(Progress progress) async => saved = progress;
 }

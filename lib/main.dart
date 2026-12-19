@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'game/ladder_rush_game.dart';
 import 'game/palette.dart';
 import 'services/online_leaderboard.dart';
+import 'services/progress_repository.dart';
 import 'services/score_repository.dart';
 import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
@@ -22,27 +23,38 @@ void main() {
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
   );
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  runApp(LadderRushApp(scores: LocalScoreRepository()));
+  runApp(
+    LadderRushApp(
+      scores: LocalScoreRepository(),
+      progress: ProgressStore(LocalProgressRepository()),
+    ),
+  );
 }
 
 class LadderRushApp extends StatelessWidget {
-  const LadderRushApp({super.key, required this.scores});
+  const LadderRushApp({
+    super.key,
+    required this.scores,
+    required this.progress,
+  });
 
   final ScoreRepository scores;
+  final ProgressStore progress;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Ladder Rush',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, fontFamily: null),
-    home: GameScreen(scores: scores),
+    home: GameScreen(scores: scores, progress: progress),
   );
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.scores});
+  const GameScreen({super.key, required this.scores, required this.progress});
 
   final ScoreRepository scores;
+  final ProgressStore progress;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -51,6 +63,7 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   late final LadderRushGame _game = LadderRushGame(
     scores: widget.scores,
+    progress: widget.progress,
     online: GamesServicesLeaderboard(),
   );
 

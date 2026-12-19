@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../services/online_leaderboard.dart';
+import '../services/progress_repository.dart';
 import '../services/score_repository.dart';
 import 'components/building.dart';
 import 'components/entity.dart';
@@ -20,6 +21,7 @@ import 'components/player.dart';
 import 'components/sky.dart';
 import 'config.dart';
 import 'palette.dart';
+import 'shop.dart';
 import 'spawner.dart';
 
 enum GameStatus { menu, playing, paused, dying, gameOver }
@@ -44,6 +46,7 @@ class RunResult {
 class LadderRushGame extends FlameGame with KeyboardEvents {
   LadderRushGame({
     required this.scores,
+    required this.progress,
     OnlineLeaderboard? online,
     math.Random? random,
   }) : online = online ?? OfflineLeaderboard(),
@@ -56,6 +59,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   static const overlayGameOver = 'gameOver';
 
   final ScoreRepository scores;
+  final ProgressStore progress;
   final OnlineLeaderboard online;
   final Spawner spawner;
   final math.Random _rng;
@@ -75,6 +79,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   final boostLeft = ValueNotifier(0.0);
   final passedBest = ValueNotifier(false);
   RunResult? lastResult;
+
+  /// What the upgrades give this run, read from the progress at
+  /// [startRun]; nothing reads the progress store mid-run.
+  RunTuning tuning = RunTuning.base;
 
   // ---- World state ----
   /// World height of the player (design units). Up is positive.
@@ -209,7 +217,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   void startRun() {
     _clearWorld();
-    spawner.reset();
+    tuning = progress.value.tuning;
+    spawner
+      ..reset()
+      ..powerUpRows = tuning.powerUpRows
+      ..powerUpChance = tuning.powerUpChance;
     distance = 0;
     speed = climbSpeedFor(0);
     elapsed = 0;
@@ -249,9 +261,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   /// Leaves a paused run for the menu. The coins collected still count.
   void quitRun() {
-    if (status.value == GameStatus.paused) {
-      unawaited(_quietly(scores.addCoins(coins.value), 'Saving coins'));
-    }
+    if (status.value == GameStatus.paused) progress.addCoins(coins.value);
     goToMenu();
   }
 
@@ -283,7 +293,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// its rank on the on-phone leaderboard, or null.
   Future<int?> saveResult(String name) async {
     final saved = await _savedRun;
-    await scores.saveLastName(name);
+    progress.setPlayerName(name);
     if (saved == null) return null;
     if (saved.name != name) {
       await scores.rename(saved, name);
@@ -496,8 +506,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     coins.value++;
     if (isBoosting) return;
     _coinStreakForBoost++;
-    boostCharge.value = _coinStreakForBoost / kCoinsForBoost;
-    if (_coinStreakForBoost >= kCoinsForBoost) {
+    boostCharge.value = _coinStreakForBoost / tuning.coinsForBoost;
+    if (_coinStreakForBoost >= tuning.coinsForBoost) {
       _coinStreakForBoost = 0;
       boostCharge.value = 0;
       startBoost();
@@ -505,12 +515,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   }
 
   void startBoost() {
-    player.boostTime = kBoostTime;
+    player.boostTime = tuning.boostTime;
     HapticFeedback.mediumImpact();
   }
 
   void giveShield() => player.hasShield = true;
-  void giveMagnet() => player.magnetTime = kMagnetTime;
+  void giveMagnet() => player.magnetTime = tuning.magnetTime;
 
   // --------------------------------------------------------------- death
 
@@ -545,9 +555,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// counts even if the player never taps a button on the game-over screen.
   Future<ScoreEntry?> _saveRun(RunResult result) async {
     unawaited(online.submit(result.meters));
-    await _quietly(scores.addCoins(result.coins), 'Saving coins');
+    progress.addCoins(result.coins);
     try {
-      final name = await scores.lastName() ?? ScoreEntry.defaultName;
+      await progress.ready;
+      final name = progress.value.playerName ?? ScoreEntry.defaultName;
       final entry = ScoreEntry(
         name: name,
         meters: result.meters,
@@ -559,14 +570,6 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     } catch (e) {
       if (kDebugMode) debugPrint('Saving the run failed: $e');
       return null;
-    }
-  }
-
-  Future<void> _quietly(Future<void> work, String what) async {
-    try {
-      await work;
-    } catch (e) {
-      if (kDebugMode) debugPrint('$what failed: $e');
     }
   }
 

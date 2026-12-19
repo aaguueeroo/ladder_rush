@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/components/obstacles.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
+import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/game/spawner.dart';
 
 import 'helpers/fakes.dart';
@@ -31,8 +32,14 @@ Future<void> crashAt(
 void main() {
   group('a finished run', () {
     testWidgets('is saved when it ends, under the stored name', (tester) async {
-      final scores = FakeScoreRepository(best: 50, name: 'Bo');
-      final game = await pumpGame(tester, scores: scores);
+      final scores = FakeScoreRepository(best: 50);
+      final game = await pumpGame(
+        tester,
+        scores: scores,
+        progress: fakeProgress(
+          const Progress(tutorialDone: true, playerName: 'Bo'),
+        ),
+      );
       game.startRun();
       await crashAt(tester, game, 100);
 
@@ -52,7 +59,7 @@ void main() {
       final rank = await game.saveResult('Ana');
       expect(rank, 1);
       expect(scores.entries.map((e) => (e.name, e.meters)), [('Ana', 80)]);
-      expect(scores.name, 'Ana');
+      expect(game.progress.value.playerName, 'Ana');
     });
 
     testWidgets('moves the "YOUR BEST" line for the very next run', (
@@ -90,8 +97,7 @@ void main() {
   });
 
   testWidgets('quitting from pause banks the coins collected', (tester) async {
-    final scores = FakeScoreRepository();
-    final game = await pumpGame(tester, scores: scores);
+    final game = await pumpGame(tester);
     game.startRun();
     for (var i = 0; i < 7; i++) {
       game.collectCoin();
@@ -100,7 +106,7 @@ void main() {
     game.quitRun();
     await tester.pump();
 
-    expect(scores.coins, 7);
+    expect(game.progress.value.coins, 7);
     expect(game.status.value, GameStatus.menu);
   });
 }

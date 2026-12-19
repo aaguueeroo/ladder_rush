@@ -1,0 +1,209 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../game/daily_reward.dart';
+import '../game/missions.dart';
+import '../game/progress.dart';
+import '../game/shop.dart';
+
+/// Where the player's [Progress] is kept.
+abstract class ProgressRepository {
+  /// The saved progress, or a fresh one (migrated from older versions'
+  /// keys when they exist).
+  Future<Progress> load();
+
+  Future<void> save(Progress progress);
+}
+
+/// One versioned JSON blob in SharedPreferences.
+class LocalProgressRepository implements ProgressRepository {
+  /// Storage opens in the background, like [LocalScoreRepository].
+  LocalProgressRepository([Future<SharedPreferences>? prefs])
+    : _prefsReady = prefs ?? SharedPreferences.getInstance();
+
+  final Future<SharedPreferences> _prefsReady;
+
+  static const key = 'progress_v${Progress.version}';
+
+  /// Keys of the version before the progress store. They are read once to
+  /// migrate and left in place, so nothing is lost if the app is rolled
+  /// back.
+  static const legacyCoinsKey = 'total_coins';
+  static const legacyNameKey = 'last_name';
+
+  @override
+  Future<Progress> load() async {
+    final prefs = await _prefsReady;
+    final raw = prefs.getString(key);
+    if (raw != null) {
+      try {
+        return Progress.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (e) {
+        if (kDebugMode) debugPrint('Progress unreadable, migrating: $e');
+      }
+    }
+    return Progress(
+      coins: prefs.getInt(legacyCoinsKey) ?? 0,
+      playerName: prefs.getString(legacyNameKey),
+    );
+  }
+
+  @override
+  Future<void> save(Progress progress) async =>
+      (await _prefsReady).setString(key, jsonEncode(progress.toJson()));
+}
+
+/// The one live copy of the player's progress, for the game and the UI.
+///
+/// It loads in the background (the first frame never waits) and saves
+/// every change right away, in order. Listeners are notified once per
+/// change, after the new value is in place. Changes asked for before the
+/// load finishes are applied once it does.
+class ProgressStore extends ChangeNotifier
+    implements ValueListenable<Progress> {
+  ProgressStore(
+    this._repository, {
+    math.Random? random,
+    DateTime Function()? clock,
+  }) : _generator = MissionGenerator(random ?? math.Random()),
+       clock = clock ?? DateTime.now {
+    ready = _load();
+  }
+
+  final ProgressRepository _repository;
+  final MissionGenerator _generator;
+
+  /// The device clock, injected so the daily reward can be tested.
+  final DateTime Function() clock;
+
+  /// Completes when the saved progress is loaded.
+  late final Future<void> ready;
+
+  Progress _value = const Progress();
+  bool _loaded = false;
+  Future<void> _saving = Future.value();
+
+  @override
+  Progress get value => _value;
+
+  bool get isLoaded => _loaded;
+
+  Future<void> _load() async {
+    var p = const Progress();
+    try {
+      p = await _repository.load();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Loading progress failed: $e');
+    }
+    final needsMissions = p.missions.isEmpty;
+    if (needsMissions) {
+      p = p.copyWith(
+        missions: _generator.newSet(rank: p.rank, bestZone: p.stats.bestZone),
+      );
+    }
+    _value = p;
+    _loaded = true;
+    if (needsMissions) _save();
+    notifyListeners();
+  }
+
+  /// Applies [change] now, or once loaded. Returns false when [change]
+  /// refuses (returns null) or the store isn't loaded yet and [waitForLoad]
+  /// is false.
+  bool _update(Progress? Function(Progress) change, {bool waitForLoad = true}) {
+    if (!_loaded) {
+      if (waitForLoad) unawaited(ready.then((_) => _update(change)));
+      return false;
+    }
+    final next = change(_value);
+    if (next == null) return false;
+    _value = next;
+    _save();
+    notifyListeners();
+    return true;
+  }
+
+  void _save() {
+    final snapshot = _value;
+    _saving = _saving.then((_) async {
+      try {
+        await _repository.save(snapshot);
+      } catch (e) {
+        if (kDebugMode) debugPrint('Saving progress failed: $e');
+      }
+    });
+  }
+
+  /// Completes when every change so far is written.
+  Future<void> flush() async {
+    await ready;
+    await _saving;
+  }
+
+  // ----------------------------------------------------------- the shop
+
+  /// Purchases need the loaded balance: false until then.
+  bool buyUpgrade(UpgradeTrack track) =>
+      _update((p) => p.buyUpgrade(track), waitForLoad: false);
+
+  bool buyClimber(String id) =>
+      _update((p) => p.buyClimber(id), waitForLoad: false);
+
+  bool selectClimber(String id) =>
+      _update((p) => p.selectClimber(id), waitForLoad: false);
+
+  /// Takes [amount] banked coins; false when there aren't enough.
+  bool spend(int amount) => _update((p) => p.spend(amount), waitForLoad: false);
+
+  void markUnlocksSeen() => _update(
+    (p) => p.newUnlocks.isEmpty ? null : p.copyWith(newUnlocks: const []),
+  );
+
+  // ----------------------------------------------------- runs, missions
+
+  void addCoins(int amount) =>
+      _update((p) => p.copyWith(coins: p.coins + amount));
+
+  void recordRun(RunRecord run) => _update((p) => p.withRun(run));
+
+  /// Claims a waiting rank-up: the new rank, its coins and three new
+  /// missions. Null when the missions aren't all done.
+  RankUp? claimRankUp() {
+    RankUp? reward;
+    _update((p) {
+      final r = p.rankUp(_generator);
+      reward = r?.$2;
+      return r?.$1;
+    }, waitForLoad: false);
+    return reward;
+  }
+
+  // ---------------------------------------------------------- the daily
+
+  /// Today's daily reward, or null when it's claimed or not loaded yet.
+  DailyOffer? get dailyOffer => _loaded ? _value.dailyOffer(clock()) : null;
+
+  /// Claims today's reward. Returns the coins added, 0 when none.
+  int claimDaily() {
+    final offer = dailyOffer;
+    if (offer == null) return 0;
+    return _update((p) => p.claimDaily(clock()), waitForLoad: false)
+        ? offer.coins
+        : 0;
+  }
+
+  // ----------------------------------------------------------- settings
+
+  void setSettings(GameSettings settings) =>
+      _update((p) => p.copyWith(settings: settings));
+
+  void setPlayerName(String name) =>
+      _update((p) => p.copyWith(playerName: name));
+
+  void setTutorialDone(bool done) =>
+      _update((p) => p.copyWith(tutorialDone: done));
+}

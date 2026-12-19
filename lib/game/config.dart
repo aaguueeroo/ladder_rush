@@ -36,12 +36,8 @@ const double kJumpSpeedFactor = 1.3;
 /// Duck (hug the ladder) duration.
 const double kDuckTime = 0.65;
 
-/// Rocket boost.
-const double kBoostTime = 3.2;
+/// Rocket boost speed. Its duration and charge come from the upgrades.
 const double kBoostSpeedFactor = 2.2;
-
-/// Coins collected during a run (in total, not in a row) that fire a boost.
-const int kCoinsForBoost = 25;
 
 /// Grace after a boost ends, so landing inside an obstacle is not a death.
 const double kBoostGraceTime = 0.5;
@@ -49,8 +45,7 @@ const double kBoostGraceTime = 0.5;
 /// Grace after the helmet absorbs a hit.
 const double kShieldGraceTime = 1.2;
 
-/// Magnet.
-const double kMagnetTime = 8;
+/// Magnet pull radius. Its duration comes from the upgrades.
 const double kMagnetRadius = 170;
 
 /// How fast the magnet closes the gap between a coin and the climber: the
@@ -65,7 +60,7 @@ const double kHudUpdatesPerSecond = 30;
 const double kIdleFps = 30;
 
 /// Difficulty ramps from 0 to 1 over this many meters.
-const double kDifficultyMeters = 1500;
+const double kDifficultyMeters = 2000;
 
 double difficultyFor(double meters) =>
     (meters / kDifficultyMeters).clamp(0.0, 1.0);
@@ -80,3 +75,189 @@ double climbSpeedFor(double meters) {
   final extra = math.max(0.0, meters - kDifficultyMeters) * 0.02;
   return math.min(base + extra, 760.0);
 }
+
+/// Rows are generated this many floors above the top of the screen, so a
+/// pot thrower can wind up before it scrolls into view at top speed.
+const double kSpawnAheadFloors = 3;
+
+// ------------------------------------------------------------- upgrades
+
+/// Upgrade levels go from 0 to [kMaxUpgradeLevel].
+const int kMaxUpgradeLevel = 5;
+
+/// Price of the next level, indexed by the current level.
+const List<int> kUpgradeCosts = [300, 750, 1500, 3000, 6000];
+
+/// Values by upgrade level, 0 to [kMaxUpgradeLevel].
+const List<double> kMagnetTimes = [8, 10, 12, 14, 16, 18];
+const List<double> kBoostTimes = [3.2, 3.7, 4.2, 4.7, 5.2, 5.7];
+
+/// Coins collected during a run (in total, not in a row) that fire a boost.
+const List<int> kCoinsForBoost = [25, 23, 21, 19, 17, 15];
+
+/// Lucky finds: a power-up may spawn once more than this many rows passed
+/// without one, with [kPowerUpChances] per row.
+const List<int> kPowerUpRows = [12, 11, 10, 9, 8, 7];
+const List<double> kPowerUpChances = [0.25, 0.28, 0.31, 0.34, 0.37, 0.40];
+
+// --------------------------------------------------------------- zones
+
+class Zone {
+  const Zone(this.name, this.startMeters);
+
+  /// Shown in capitals on screen.
+  final String name;
+  final int startMeters;
+}
+
+const List<Zone> kZones = [
+  Zone('STREET', 0),
+  Zone('DOWNTOWN', 150),
+  Zone('SKYLINE', 400),
+  Zone('SUNSET HEIGHTS', 900),
+  Zone('NIGHT TOWER', 1600),
+  Zone('STRATOSPHERE', 2600),
+];
+
+/// The last zone, STRATOSPHERE: the end of [kZones].
+const int kTopZone = 5;
+
+/// Index in [kZones] of the zone at [meters].
+int zoneIndexFor(double meters) {
+  var i = 0;
+  while (i + 1 < kZones.length && meters >= kZones[i + 1].startMeters) {
+    i++;
+  }
+  return i;
+}
+
+/// Coins for crossing into zone `i`: this times `i`.
+const int kZoneCoinsPerIndex = 25;
+
+/// A small "100m" pop every this many meters that isn't a zone start.
+const int kMilestoneMeters = 100;
+
+// --------------------------------------------------- close calls, combo
+
+/// How late a dodge may be and still count as a close call (seconds
+/// between the dodge and the hazard reaching the climber).
+const double kCloseCallLaneWindow = 0.35;
+const double kCloseCallJumpWindow = 0.30;
+const double kCloseCallDuckWindow = 0.30;
+
+/// A close call within this many seconds of the previous one raises the
+/// combo; after it without one the combo is back to x1.
+const double kComboWindow = 4.0;
+const int kMaxCombo = 5;
+
+/// Coins per close call: this times the combo.
+const int kCloseCallCoinsPerCombo = 2;
+
+// --------------------------------------------------------- death, revive
+
+/// Seconds from the hit to the game-over screen.
+const double kDeathDelay = 0.9;
+
+/// The world stops for a moment on a hit.
+const double kHitStopTime = 0.07;
+const double kShieldHitStopTime = 0.08;
+
+/// White flash on death: opacity and fade time.
+const double kDeathFlashOpacity = 0.35;
+const double kDeathFlashTime = 0.12;
+
+/// Slow motion after the hit, then back to full speed.
+const double kDeathSlowMo = 0.35;
+const double kDeathSlowMoTime = 0.45;
+const double kDeathSlowMoRecoverTime = 0.2;
+
+/// Second Wind: offered once per run at or above [kSecondWindMinMeters].
+const int kSecondWindMinMeters = 50;
+const int kSecondWindCost = 200;
+
+/// Seconds into the fall when the Second Wind dialog appears.
+const double kSecondWindDelay = 0.7;
+
+/// Seconds the player has to decide (the dialog's ring).
+const double kSecondWindSeconds = 5;
+
+/// Hazards removed on revive, in floors below and above the climber.
+const double kSecondWindClearBelowFloors = 1;
+const double kSecondWindClearAboveFloors = 3;
+const double kSecondWindInvulnerableTime = 2.0;
+
+/// The 3-2-1 before a run resumes.
+const int kCountdownBeats = 3;
+const double kCountdownBeatTime = 0.5;
+
+// ------------------------------------------------------ readable hazards
+
+/// The pot is thrown when it would reach the climber in this many seconds,
+/// after a windup of [kPotWindupTime].
+const double kPotTimeToImpact = 0.85;
+const double kPotWindupTime = 0.5;
+
+/// Pot fall: starting speed, acceleration and top speed (units/s).
+const double kPotStartFall = 120;
+const double kPotFallAcceleration = 900;
+const double kPotMaxFall = 420;
+
+/// Shutters swing open once they are this fraction of the screen above
+/// the climber.
+const double kShutterOpenScreenFraction = 0.55;
+const double kShutterSwingTime = 0.18;
+
+/// Warnings pulse at this rate (never faster than 3 Hz: photosensitivity).
+const double kWarningPulseHz = 2.5;
+
+/// The climber is drawn this much bigger than its hit box.
+const double kClimberDrawScale = 1.15;
+
+// ------------------------------------------------------------- feedback
+
+/// Coins within this many seconds of each other rise one semitone each,
+/// up to [kCoinPitchSteps] semitones.
+const double kCoinChainGap = 0.6;
+const int kCoinPitchSteps = 12;
+
+/// At most one light haptic for coins this often (seconds).
+const double kCoinHapticGap = 0.08;
+
+// ---------------------------------------------------- missions and rank
+
+const int kMissionCount = 3;
+
+/// Mission goals grow by this much per rank, up to [kMissionScaleCap]
+/// times the base.
+const double kMissionScalePerRank = 0.25;
+const double kMissionScaleCap = 4;
+
+/// Rank-up coins: this times the new rank, at most [kRankUpMaxCoins].
+const int kRankUpCoinsPerRank = 100;
+const int kRankUpMaxCoins = 1000;
+
+// --------------------------------------------------------- daily reward
+
+/// Coins for each day of the 7-day streak.
+const List<int> kDailyRewards = [50, 100, 150, 200, 300, 400, 750];
+
+// -------------------------------------------------------------- tutorial
+
+/// Tutorial rows are this many floors apart.
+const double kTutorialRowFloors = 4;
+
+/// The prompt shows when its row is this many floors above the climber.
+const double kTutorialPromptFloors = 3;
+
+/// Slow motion starts when the hazard is this close (floors) and the move
+/// hasn't happened yet.
+const double kTutorialSlowFloors = 1.3;
+const double kTutorialSlowMo = 0.2;
+const double kTutorialSlowInTime = 0.15;
+const double kTutorialSlowOutTime = 0.25;
+
+/// How long "Nice!" shows after the right move.
+const double kTutorialNiceTime = 0.5;
+
+/// Coins for finishing the tutorial.
+const int kTutorialCoins = 50;

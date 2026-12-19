@@ -66,6 +66,11 @@ class Spawner {
   int _rowsSinceCalm = 0;
   int _rowsSincePowerUp = 0;
 
+  /// Lucky finds: a power-up may come once more than [powerUpRows] rows
+  /// passed without one, with [powerUpChance] per row.
+  int powerUpRows = kPowerUpRows.first;
+  double powerUpChance = kPowerUpChances.first;
+
   void reset() {
     nextRowHeight = kFloorHeight * 5;
     _rowsSinceCalm = 0;
@@ -109,7 +114,7 @@ class Spawner {
     }
 
     // Occasional power-up.
-    if (_rowsSincePowerUp > 12 && _rng.nextDouble() < 0.25) {
+    if (_rowsSincePowerUp > powerUpRows && _rng.nextDouble() < powerUpChance) {
       _rowsSincePowerUp = 0;
       const kinds = [SpawnKind.helmet, SpawnKind.magnet, SpawnKind.rocket];
       final kind = kinds[_rng.nextInt(kinds.length)];

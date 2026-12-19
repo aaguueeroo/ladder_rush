@@ -23,9 +23,8 @@ class _GameOverOverlayState extends State<GameOverOverlay> {
   @override
   void initState() {
     super.initState();
-    widget.game.scores.lastName().then((n) {
-      if (mounted && n != null && _name.text.isEmpty) _name.text = n;
-    });
+    final n = widget.game.progress.value.playerName;
+    if (n != null) _name.text = n;
   }
 
   @override

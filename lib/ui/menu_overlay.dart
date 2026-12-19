@@ -18,10 +18,7 @@ class _MenuOverlayState extends State<MenuOverlay> {
   LadderRushGame get game => widget.game;
 
   /// Read once each time the menu opens, not on every rebuild.
-  late final _stats = Future.wait([
-    game.scores.bestScore(),
-    game.scores.totalCoins(),
-  ]);
+  late final _best = game.scores.bestScore();
 
   @override
   Widget build(BuildContext context) {
@@ -55,10 +52,9 @@ class _MenuOverlayState extends State<MenuOverlay> {
               ),
               const SizedBox(height: 20),
               FutureBuilder(
-                future: _stats,
+                future: _best,
                 builder: (context, snap) {
-                  final best = snap.data?[0] ?? 0;
-                  final coins = snap.data?[1] ?? 0;
+                  final best = snap.data ?? 0;
                   return Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -81,7 +77,10 @@ class _MenuOverlayState extends State<MenuOverlay> {
                           children: [
                             const CoinIcon(size: 18),
                             const SizedBox(width: 6),
-                            Text('$coins'),
+                            ValueListenableBuilder(
+                              valueListenable: game.progress,
+                              builder: (_, p, _) => Text('${p.coins}'),
+                            ),
                           ],
                         ),
                       ),
