@@ -329,6 +329,14 @@ The short names for the stats are in [[settings-and-sound]].
 
 Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
 
+![Pigeon about to cross: red band, duck sign beside the climber](screens/climbing-run-pigeon-duck-sign.png)
+
+Pigeon about to cross on brick: the red flight band and the ↓ duck sign beside the climber. iPhone 17 Pro Max, iOS simulator.
+
+![Pigeon hovering at the edge on the night facade](screens/climbing-run-pigeon-night.png)
+
+Pigeon hovering at the left edge on the night facade, with its warning sign and the red band. iPhone 17 Pro Max, iOS simulator.
+
 
 ## How to test
 
