@@ -278,5 +278,17 @@ void main() {
     await wait(tester, 1500);
     expect(game.weekly?.twist, WeeklyTwist.potLuck);
     expect(find.bySemanticsLabel('Weekly climb, Pot Luck'), findsOneWidget);
+
+    // Game over: the weekly strip, and PLAY AGAIN climbs weekly again.
+    await crashAt(tester, game, 120);
+    await wait(tester, 3000);
+    expect(find.text('NEW WEEKLY BEST!'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'New weekly best! 0 of 3 weekly goals\.$')),
+      findsOneWidget,
+    );
+    await tapLabel(tester, 'Play again');
+    await wait(tester, 500);
+    expect(game.weekly, isNotNull);
   });
 }

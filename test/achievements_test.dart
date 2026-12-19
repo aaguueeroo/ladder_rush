@@ -300,7 +300,7 @@ void main() {
     expect(progress.value.newTrophies, isEmpty);
     await tapLabel(tester, 'Back');
     await wait(tester);
-    expect(find.bySemanticsLabel('Trophies, 3 of 24'), findsOneWidget);
+    expect(find.bySemanticsLabel('Scores'), findsOneWidget, reason: 'no dot');
     expect(progress.value.trophiesBackfilled, isTrue);
   });
 

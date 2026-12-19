@@ -686,16 +686,18 @@ class _WeeklyStripState extends State<WeeklyStrip> {
     final look = twistLook(r.twist);
     final reduce = reduceMotionOf(context);
     final shown = widget.revealed;
-    Widget pop(bool now, Widget child) => TweenAnimationBuilder<double>(
-      key: ValueKey(now),
-      tween: Tween(begin: now && !reduce ? 1.4 : 1, end: 1),
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.elasticOut,
-      builder: (_, s, child) => Transform.scale(scale: s, child: child),
-      child: child,
-    );
+    Widget pop(Object id, bool now, Widget child) =>
+        TweenAnimationBuilder<double>(
+          key: ValueKey((id, now)),
+          tween: Tween(begin: now && !reduce ? 1.4 : 1, end: 1),
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.elasticOut,
+          builder: (_, s, child) => Transform.scale(scale: s, child: child),
+          child: child,
+        );
     final best = shown && r.isNewBest
         ? pop(
+            'best',
             true,
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -767,6 +769,7 @@ class _WeeklyStripState extends State<WeeklyStrip> {
                     final before = r.view.goals.contains(i);
                     final now = shown && !before && r.goalsAfter.contains(i);
                     return pop(
+                      i,
                       now,
                       _GoalChip(
                         goal: g,
@@ -794,7 +797,7 @@ class _GoalChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 28),
-    padding: const EdgeInsets.symmetric(horizontal: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 7),
     decoration: BoxDecoration(
       color: done ? Palette.success : Palette.creamDeep,
       borderRadius: BorderRadius.circular(14),

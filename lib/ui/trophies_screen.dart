@@ -198,7 +198,7 @@ class TrophiesRow extends StatelessWidget {
               color: Palette.uiCream,
               depth: 4,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              onTap: () => showTrophies(context, game),
+              onTap: () => showTrophies(context, game, replace: true),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: height - 10),
                 child: Center(
@@ -259,12 +259,25 @@ class TrophiesRow extends StatelessWidget {
 
 /// Opens TROPHIES over the game, like the shop; its NEW ribbons are the
 /// trophies unseen until now, and the dot clears.
-Future<void> showTrophies(BuildContext context, LadderRushGame game) {
+///
+/// With [replace] (from the Scores dialog or Settings) it takes the place
+/// of the dialog it was opened from, so nothing shows through its scrim.
+Future<void> showTrophies(
+  BuildContext context,
+  LadderRushGame game, {
+  bool replace = false,
+}) {
   final fresh = game.progress.value.newTrophies;
   game.progress.seeTrophies();
-  return Navigator.of(context).push(
-    _TrophiesRoute(game: game, fresh: fresh, reduce: reduceMotionOf(context)),
+  final route = _TrophiesRoute(
+    game: game,
+    fresh: fresh,
+    reduce: reduceMotionOf(context),
   );
+  final nav = Navigator.of(context);
+  if (!replace) return nav.push(route);
+  nav.pop();
+  return nav.push(route);
 }
 
 class _TrophiesRoute extends PageRoute<void> {
