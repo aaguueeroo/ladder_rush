@@ -43,11 +43,9 @@ void main() {
     'crackle': _noise(0.05, from: 0.9, to: 0.5, peak: 0.2),
     'trophy': _arpeggio([659.3 * 1.2, 880.0 * 1.2], 0.1, peak: 0.5),
     'duck_now': _duckNow(),
+    // One coin: the game pitches it up the chain at play time.
+    'coin': _coin(),
   };
-  // The coin rises one semitone per coin in a quick chain.
-  for (var step = 0; step <= 12; step++) {
-    sounds['coin_$step'] = _coin(math.pow(2, step / 12).toDouble());
-  }
   for (final e in sounds.entries) {
     // Nothing is louder than the crash.
     final peak = e.key == 'crash' ? _crashPeak : _maxPeak;
@@ -163,18 +161,12 @@ void _mix(List<double> into, List<double> sound, [int at = 0]) {
 
 // --------------------------------------------------------------- sounds
 
-List<double> _coin(double pitch) {
+List<double> _coin() {
   final out = _silence(0.16);
-  _mix(out, _sweep(987.8 * pitch, 987.8 * pitch, 0.05, peak: 0.3));
+  _mix(out, _sweep(987.8, 987.8, 0.05, peak: 0.3));
   _mix(
     out,
-    _sweep(
-      1318.5 * pitch,
-      1318.5 * pitch,
-      0.12,
-      peak: 0.3,
-      wave: _softSquare,
-    ),
+    _sweep(1318.5, 1318.5, 0.12, peak: 0.3, wave: _softSquare),
     (0.04 * _rate).round(),
   );
   return out;

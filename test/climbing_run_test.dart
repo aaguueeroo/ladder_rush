@@ -264,7 +264,8 @@ void main() {
       ),
     );
     await progress.ready;
-    final game = await pumpGame(tester, progress: progress);
+    final feedback = FakeFeedback();
+    final game = await pumpGame(tester, progress: progress, feedback: feedback);
     game.startRun(startMeters: 390, on: endless);
     game.player.boostTime = 100;
     await advanceUntil(tester, game, () => game.climbedMeters >= 410);
@@ -279,8 +280,11 @@ void main() {
     final seconds = progress.value.stats.secondsPlayed;
     final heightSoFar = progress.value.missions.single.progress;
 
-    // Back, and the climb goes on to its end: nothing counts twice.
+    // Back, sound woken, and the climb goes on to its end: nothing counts
+    // twice.
+    final wakes = feedback.wakes;
     game.lifecycleStateChange(AppLifecycleState.resumed);
+    expect(feedback.wakes, wakes + 1);
     game.resumeRun();
     await advance(tester, game, 1.6);
     game.player.boostTime = 0;
