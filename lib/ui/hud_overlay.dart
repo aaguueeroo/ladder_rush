@@ -1,80 +1,109 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../game/config.dart';
+import '../game/game_events.dart';
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
+import '../game/tutorial.dart';
+import 'design.dart';
 import 'run_banners.dart';
 import 'widgets.dart';
 
-class HudOverlay extends StatelessWidget {
+/// Height, coins and the rocket at a glance, around the edges. Each part
+/// listens to its own notifier, so nothing rebuilds per frame.
+class HudOverlay extends StatefulWidget {
   const HudOverlay({super.key, required this.game});
 
   final LadderRushGame game;
 
   @override
+  State<HudOverlay> createState() => _HudOverlayState();
+}
+
+class _HudOverlayState extends State<HudOverlay>
+    with SingleTickerProviderStateMixin {
+  /// Slides in from 40 above, starting 100 ms into the menu's exit.
+  late final _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  )..forward();
+  late final _enterCurve = CurvedAnimation(
+    parent: _enter,
+    curve: const Interval(1 / 3, 1, curve: Curves.easeOut),
+  );
+
+  LadderRushGame get game => widget.game;
+
+  final _coinChip = GlobalKey<CoinChipState>();
+  late final StreamSubscription<GameEvent> _events;
+  Timer? _flight;
+
+  /// The end-of-tutorial coins fly from the banner as it fades.
+  static const _tutorialFlightDelay = Duration(milliseconds: 1350);
+
+  @override
+  void initState() {
+    super.initState();
+    _events = game.events.listen((e) {
+      if (e is! TutorialFinished) return;
+      // The count waits on screen for the coins to land.
+      _coinChip.currentState?.hold();
+      _flight = Timer(_tutorialFlightDelay, () {
+        if (!mounted) return;
+        final size = MediaQuery.sizeOf(context);
+        final from = Rect.fromCenter(
+          center: Offset(size.width / 2, size.height * 0.3),
+          width: 1,
+          height: 1,
+        );
+        CoinFly.toChip(
+          context,
+          from: from,
+          chip: _coinChip,
+          commit: () => e.coins,
+        );
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _events.cancel();
+    _flight?.cancel();
+    _enter.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    final reduce = reduceMotionOf(context);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: kHudMaxTextScale,
+      child: SafeArea(
         child: Stack(
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Each counter repaints on its own, not the whole HUD.
-                      RepaintBoundary(
-                        child: ValueListenableBuilder(
-                          valueListenable: game.meters,
-                          builder: (_, m, _) => OutlinedText(
-                            '${m}m',
-                            size: 44,
-                            align: TextAlign.left,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (game.best > 0)
-                        StatChip(child: Text('BEST ${game.best}m')),
-                    ],
-                  ),
+            AnimatedBuilder(
+              animation: _enterCurve,
+              builder: (_, child) => Opacity(
+                opacity: _enterCurve.value,
+                child: Transform.translate(
+                  offset: Offset(0, reduce ? 0 : -40 * (1 - _enterCurve.value)),
+                  child: child,
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        RepaintBoundary(
-                          child: StatChip(
-                            child: Row(
-                              children: [
-                                const CoinIcon(size: 20),
-                                const SizedBox(width: 6),
-                                ValueListenableBuilder(
-                                  valueListenable: game.coins,
-                                  builder: (_, c, _) => Text('$c'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _RoundButton(
-                          icon: Icons.pause_rounded,
-                          label: 'Pause',
-                          onTap: game.pauseRun,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    RepaintBoundary(child: _BoostMeter(game: game)),
-                    const SizedBox(height: 8),
-                    RepaintBoundary(child: _PowerUps(game: game)),
+                    Expanded(child: _left()),
+                    IntrinsicWidth(child: _right()),
                   ],
                 ),
-              ],
+              ),
             ),
             Positioned(
               left: 0,
@@ -89,86 +118,339 @@ class HudOverlay extends StatelessWidget {
       ),
     );
   }
-}
 
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: Palette.uiCream,
-          shape: BoxShape.circle,
-          border: Border.all(color: Palette.uiInk, width: 3),
+  Widget _left() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Each counter repaints on its own, not the whole HUD.
+      RepaintBoundary(
+        child: ValueListenableBuilder(
+          valueListenable: game.meters,
+          builder: (_, m, _) => Semantics(
+            label: '$m meters',
+            excludeSemantics: true,
+            child: OutlinedText('${m}m', size: 44, align: TextAlign.left),
+          ),
         ),
-        child: Icon(icon, color: Palette.uiInk),
       ),
-    ),
+      const SizedBox(height: 4),
+      if (game.best > 0)
+        ValueListenableBuilder(
+          valueListenable: game.passedBest,
+          builder: (_, passed, _) => Semantics(
+            label: passed ? 'New best' : 'Best, ${game.best} meters',
+            excludeSemantics: true,
+            child: StatChip(
+              color: passed ? Palette.uiGold : null,
+              child: Text(passed ? 'NEW BEST' : 'BEST ${game.best}m'),
+            ),
+          ),
+        ),
+      const SizedBox(height: 8),
+      RepaintBoundary(child: _ComboChip(game: game)),
+    ],
+  );
+
+  Widget _right() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RepaintBoundary(
+            child: ValueListenableBuilder(
+              valueListenable: game.coins,
+              builder: (_, c, _) =>
+                  CoinChip(key: _coinChip, coins: c, spinEvery: 10),
+            ),
+          ),
+          const SizedBox(width: 8),
+          RoundIconButton(
+            icon: Icons.pause_rounded,
+            semanticLabel: 'Pause',
+            onTap: game.pauseRun,
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      RepaintBoundary(child: _BoostMeter(game: game)),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerRight,
+        child: RepaintBoundary(child: _PowerUps(game: game)),
+      ),
+    ],
   );
 }
 
-/// Fills as you collect coins; when full, the rocket kicks in.
-class _BoostMeter extends StatelessWidget {
+/// Fills as you collect coins; when full, the rocket kicks in. Above 80%
+/// it pulses and the rocket wiggles; during the tutorial's coin step a
+/// gold ring glows around it.
+class _BoostMeter extends StatefulWidget {
   const _BoostMeter({required this.game});
   final LadderRushGame game;
 
   @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: game.boostLeft,
-      builder: (_, boost, _) => ValueListenableBuilder(
-        valueListenable: game.boostCharge,
-        builder: (_, charge, _) {
-          final boosting = boost > 0;
-          final fill = boosting ? boost / game.tuning.boostTime : charge;
-          return Row(
-            children: [
-              Icon(
-                Icons.rocket_launch_rounded,
-                size: 18,
-                color: boosting ? Palette.flame : Colors.white,
-              ),
-              const SizedBox(width: 6),
-              Container(
-                width: 96,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: Palette.uiInk.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: Palette.uiInk, width: 2),
-                ),
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: fill.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: boosting ? Palette.flame : Palette.uiGold,
-                      borderRadius: BorderRadius.circular(5),
+  State<_BoostMeter> createState() => _BoostMeterState();
+}
+
+class _BoostMeterState extends State<_BoostMeter>
+    with SingleTickerProviderStateMixin {
+  static const _pulseFrom = 0.8;
+
+  late final AnimationController _pulse;
+
+  LadderRushGame get game => widget.game;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(vsync: this, duration: Motion.pulse);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  bool _pulsing = false;
+
+  /// Starts or stops the pulse after this frame, only when it changes.
+  void _syncPulse(bool on) {
+    final run = on && !reduceMotionOf(context);
+    if (run == _pulsing) return;
+    _pulsing = run;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_pulsing) {
+        _pulse.repeat();
+      } else {
+        _pulse
+          ..stop()
+          ..value = 0;
+      }
+    });
+  }
+
+  // The pulse only repaints: fades and turns, never a rebuild.
+  late final _wave = _pulse.drive(CurveTween(curve: _Sine()));
+  late final _fillAlpha = _wave.drive(Tween(begin: 0.7, end: 1.0));
+  late final _wiggle = _pulse.drive(_Wiggle());
+  static const _still = AlwaysStoppedAnimation(1.0);
+  static const _noTurn = AlwaysStoppedAnimation(0.0);
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: game.tutorialPrompt,
+    builder: (_, prompt, _) {
+      final glow = prompt?.step == TutorialStep.coins;
+      return ValueListenableBuilder(
+        valueListenable: game.boostLeft,
+        builder: (_, boost, _) => ValueListenableBuilder(
+          valueListenable: game.boostCharge,
+          builder: (_, charge, _) {
+            final boosting = boost > 0;
+            final fill = (boosting ? boost / game.tuning.boostTime : charge)
+                .clamp(0.0, 1.0);
+            final hot = !boosting && charge >= _pulseFrom;
+            _syncPulse(hot || glow);
+            return Semantics(
+              label: boosting
+                  ? 'Rocket on'
+                  : 'Rocket, ${(charge * 100).round()} percent charged',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  RotationTransition(
+                    turns: hot ? _wiggle : _noTurn,
+                    child: Icon(
+                      Icons.rocket_launch_rounded,
+                      size: 18,
+                      color: boosting ? Palette.flame : Colors.white,
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (glow)
+                          Positioned.fill(
+                            child: FadeTransition(
+                              opacity: _wave,
+                              child: Container(
+                                margin: const EdgeInsets.all(-4),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(
+                                    color: Palette.uiGold,
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        Container(
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: Palette.uiInk.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: Palette.uiInk, width: 2),
+                          ),
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: fill,
+                                  child: FadeTransition(
+                                    opacity: hot ? _fillAlpha : _still,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: boosting
+                                            ? Palette.flame
+                                            : Palette.uiGold,
+                                        borderRadius: BorderRadius.circular(7),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'ROCKET',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1,
+                                      fontWeight: FontWeight.w900,
+                                      color: Palette.uiInk.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+}
+
+/// 0 → 1 → 0 over one loop, smoothly.
+class _Sine extends Curve {
+  @override
+  double transformInternal(double t) => (1 - math.cos(t * 2 * math.pi)) / 2;
+}
+
+/// ±6° over one loop, in turns.
+class _Wiggle extends Animatable<double> {
+  @override
+  double transform(double t) => math.sin(t * 2 * math.pi) * 6 / 360;
+}
+
+/// "×3" while the combo is 2 or more, with a bar draining over the combo
+/// window. It pops when the combo rises and fades when it resets.
+class _ComboChip extends StatefulWidget {
+  const _ComboChip({required this.game});
+
+  final LadderRushGame game;
+
+  @override
+  State<_ComboChip> createState() => _ComboChipState();
+}
+
+class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
+  late final AnimationController _drain;
+  late final AnimationController _pop;
+  int _shown = 0;
+
+  LadderRushGame get game => widget.game;
+
+  @override
+  void initState() {
+    super.initState();
+    _drain = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: (kComboWindow * 1000) ~/ 1),
+    );
+    _pop = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+    );
+    game.combo.addListener(_onCombo);
+  }
+
+  @override
+  void dispose() {
+    game.combo.removeListener(_onCombo);
+    _drain.dispose();
+    _pop.dispose();
+    super.dispose();
+  }
+
+  void _onCombo() {
+    final c = game.combo.value;
+    if (c >= 2) {
+      final left = game.comboTimeLeft.clamp(0.0, kComboWindow);
+      _drain.value = left / kComboWindow;
+      _drain.animateTo(
+        0,
+        duration: Duration(milliseconds: (left * 1000).round()),
+      );
+      if (c > _shown && !reduceMotionOf(context)) _pop.forward(from: 0);
+      setState(() => _shown = c);
+    } else if (_shown >= 2) {
+      _drain.stop();
+      setState(() => _shown = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _shown >= 2 ? 1 : 0,
+    duration: const Duration(milliseconds: 200),
+    child: _shown < 2
+        ? const SizedBox.shrink()
+        : Semantics(
+            label: 'Combo, times $_shown',
+            excludeSemantics: true,
+            child: AnimatedBuilder(
+              animation: _pop,
+              builder: (_, child) => Transform.scale(
+                scale: 1.3 - 0.3 * Curves.easeOut.transform(_pop.value),
+                child: child,
+              ),
+              child: StatChip(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlinedText('×$_shown', size: 26, color: Palette.uiGold),
+                    const SizedBox(height: 4),
+                    ProgressBar.driven(
+                      value: _drain,
+                      width: 56,
+                      fill: Palette.uiAccent,
+                    ),
+                  ],
                 ),
               ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+            ),
+          ),
+  );
 }
 
 class _PowerUps extends StatelessWidget {
@@ -183,7 +465,11 @@ class _PowerUps extends StatelessWidget {
         ValueListenableBuilder(
           valueListenable: game.hasShield,
           builder: (_, on, _) => on
-              ? const _Badge(icon: Icons.shield_rounded, color: Palette.helmet)
+              ? const _Badge(
+                  icon: Icons.shield_rounded,
+                  color: Palette.helmet,
+                  label: 'Helmet on',
+                )
               : const SizedBox.shrink(),
         ),
         ValueListenableBuilder(
@@ -192,6 +478,7 @@ class _PowerUps extends StatelessWidget {
               ? _Badge(
                   icon: Icons.attractions_rounded,
                   color: Palette.magnetRed,
+                  label: 'Magnet on',
                   progress: t / game.tuning.magnetTime,
                 )
               : const SizedBox.shrink(),
@@ -202,37 +489,47 @@ class _PowerUps extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge({required this.icon, required this.color, this.progress});
+  const _Badge({
+    required this.icon,
+    required this.color,
+    required this.label,
+    this.progress,
+  });
   final IconData icon;
   final Color color;
+  final String label;
   final double? progress;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 6),
-    child: SizedBox(
-      width: 36,
-      height: 36,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (progress != null)
-            CircularProgressIndicator(
-              value: progress,
-              strokeWidth: 4,
-              color: color,
-              backgroundColor: Palette.uiInk.withValues(alpha: 0.4),
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    excludeSemantics: true,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (progress != null)
+              CircularProgressIndicator(
+                value: progress,
+                strokeWidth: 4,
+                color: color,
+                backgroundColor: Palette.uiInk.withValues(alpha: 0.4),
+              ),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: Palette.uiCream,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: color),
             ),
-          Container(
-            width: 28,
-            height: 28,
-            decoration: const BoxDecoration(
-              color: Palette.uiCream,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 18, color: color),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
