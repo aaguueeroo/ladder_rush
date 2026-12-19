@@ -11,6 +11,7 @@ import '../game/palette.dart';
 import '../game/tutorial.dart';
 import 'design.dart';
 import 'run_banners.dart';
+import 'slot_toasts.dart';
 import 'widgets.dart';
 
 /// Height, coins and the rocket at a glance, around the edges. Each part
@@ -110,7 +111,7 @@ class _HudOverlayState extends State<HudOverlay>
               left: 0,
               right: 0,
               top: 116,
-              child: Center(child: MissionToast(game: game)),
+              child: Center(child: SlotToasts(game: game)),
             ),
             BannerQueue(game: game),
             CountdownOverlay(game: game),

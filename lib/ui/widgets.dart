@@ -1601,37 +1601,158 @@ const dialogTitleStyle = TextStyle(
 abstract final class Toast {
   static OverlayEntry? _current;
 
-  static void show(BuildContext context, String text, {double bottom = 24}) {
+  static void show(BuildContext context, String text, {double bottom = 24}) =>
+      _show(context, _ToastText(text), announcement: text, bottom: bottom);
+
+  /// The same, holding a [ToastPill] (a trophy unlocked outside a climb).
+  static void showPill(
+    BuildContext context,
+    ToastPill pill, {
+    required String announcement,
+    double bottom = 24,
+  }) => _show(context, pill, announcement: announcement, bottom: bottom);
+
+  static void _show(
+    BuildContext context,
+    Widget child, {
+    required String announcement,
+    required double bottom,
+  }) {
     _current?.remove();
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => _ToastView(
-        text: text,
         bottom: bottom,
         onDone: () {
           if (_current == entry) _current = null;
           entry.remove();
         },
+        child: child,
       ),
     );
     _current = entry;
     Overlay.of(context, rootOverlay: true).insert(entry);
     SemanticsService.sendAnnouncement(
       View.of(context),
-      text,
+      announcement,
       Directionality.of(context),
     );
   }
 }
 
+/// The ink pill of the toasts: a small tile, a bold line and a second one.
+/// Used by the toast slot under the HUD and by [Toast.showPill].
+class ToastPill extends StatelessWidget {
+  const ToastPill({
+    super.key,
+    required this.leading,
+    required this.title,
+    required this.line,
+    this.lineAlpha = 0.85,
+    this.trailing,
+  });
+
+  final Widget leading;
+  final String title;
+  final String line;
+  final double lineAlpha;
+
+  /// After the second line, such as a coin icon.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 340),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Palette.uiInk.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          leading,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Palette.uiCream,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        line,
+                        maxLines: large ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Palette.uiCream.withValues(alpha: lineAlpha),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 4),
+                      trailing!,
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToastText extends StatelessWidget {
+  const _ToastText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+    decoration: BoxDecoration(
+      color: Palette.uiInk.withValues(alpha: 0.9),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Palette.uiCream,
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+        decoration: TextDecoration.none,
+      ),
+    ),
+  );
+}
+
 class _ToastView extends StatefulWidget {
   const _ToastView({
-    required this.text,
+    required this.child,
     required this.bottom,
     required this.onDone,
   });
 
-  final String text;
+  final Widget child;
   final double bottom;
   final VoidCallback onDone;
 
@@ -1672,25 +1793,7 @@ class _ToastViewState extends State<_ToastView>
       child: ExcludeSemantics(
         child: FadeTransition(
           opacity: _fade,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              decoration: BoxDecoration(
-                color: Palette.uiInk.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                widget.text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Palette.uiCream,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-          ),
+          child: Center(child: widget.child),
         ),
       ),
     ),

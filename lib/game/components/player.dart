@@ -42,6 +42,15 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
   double _climbPhase = 0;
   double _lean = 0;
 
+  /// Seconds to slide one ladder over: a swipe, or a gust's slower push.
+  double _slideTime = kLaneSwitchTime;
+
+  /// Leaning into a gust: -1 toward the left, 1 toward the right, eased.
+  double _wind = 0;
+  double _windTarget = 0;
+  static const _windIn = 0.1;
+  static const _windOut = 0.15;
+
   /// The lean after a lane change shrinks to 0.1% each second.
   static final _leanDecay = math.log(0.001);
 
@@ -68,6 +77,8 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
     _deadTime = 0;
     _deadSpin = 0;
     _lean = 0;
+    _wind = _windTarget = 0;
+    _slideTime = kLaneSwitchTime;
   }
 
   /// Moves one ladder over. False against the building edge.
@@ -81,8 +92,22 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
     lane = next;
     lastLaneChangeAt = game.elapsed;
     _lean = dir.toDouble();
+    _slideTime = kLaneSwitchTime;
     return true;
   }
+
+  /// A gust moves the climber one ladder in [dir], over [kGustPushTime].
+  /// Not a dodge: close calls never count it.
+  void pushLane(int dir) {
+    lane = (lane + dir).clamp(0, kLaneCount - 1);
+    previousLane = lane;
+    _slideTime = kGustPushTime;
+  }
+
+  /// Leans toward [side] (-1 left, 1 right) until [stopLeaning].
+  void leanInto(int side) => _windTarget = side.toDouble();
+
+  void stopLeaning() => _windTarget = 0;
 
   /// False while already in the air.
   bool jump() {
@@ -116,9 +141,10 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
 
   /// Game logic, called by the game while a run is in progress.
   void tick(double dt) {
-    final step = dt / kLaneSwitchTime;
+    final step = dt / _slideTime;
     if ((laneVisual - lane).abs() <= step) {
       laneVisual = lane.toDouble();
+      _slideTime = kLaneSwitchTime;
     } else {
       laneVisual += (lane > laneVisual ? 1 : -1) * step;
     }
@@ -140,6 +166,12 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
       _climbPhase += dt * 1.5; // idle sway
     }
     _lean *= math.exp(_leanDecay * dt);
+    if (_wind != _windTarget) {
+      final rate = dt / (_windTarget == 0 ? _windOut : _windIn);
+      _wind = _windTarget > _wind
+          ? math.min(_windTarget, _wind + rate)
+          : math.max(_windTarget, _wind - rate);
+    }
     if (_dead) _deadTime += dt;
     position.setValues(centerX, game.playerScreenY);
   }
@@ -181,6 +213,22 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
     }
     canvas.translate(0, -18 * jumpK);
     canvas.rotate(_lean * 0.18);
+    if (_wind != 0) {
+      // Leaning into a gust: 14° and a slight squash, motion lines on the
+      // downwind side; with reduce motion a 6° tilt only.
+      final reduce = game.reduceMotion;
+      canvas.rotate(_wind * (reduce ? _windTiltReduced : _windTilt));
+      if (!reduce) {
+        final k = _wind.abs();
+        sx *= 1 + 0.05 * k;
+        sy *= 1 - 0.05 * k;
+        canvas
+          ..save()
+          ..scale(_wind > 0 ? -1 : 1, 1)
+          ..drawPath(_windLines, _windLinePaint)
+          ..restore();
+      }
+    }
     if (duckTime > kDuckTime - _duckLinesTime) _drawDuckLines(canvas);
     canvas.scale(scale * sx, scale * sy * (1 - 0.35 * duckK));
 
@@ -245,6 +293,24 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
     return path..close();
   }();
 
+  static const _windTilt = 14 * math.pi / 180;
+  static const _windTiltReduced = 6 * math.pi / 180;
+  static final _windLinePaint = Paint()
+    ..color = Palette.uiInk.withAlpha(102)
+    ..strokeWidth = 2
+    ..strokeCap = StrokeCap.round;
+
+  /// Three short lines on the right (downwind of a lean to the left).
+  static final _windLines = () {
+    final path = Path();
+    for (final y in [-12.0, 0.0, 12.0]) {
+      path
+        ..moveTo(24, y)
+        ..lineTo(34, y);
+    }
+    return path;
+  }();
+
   static final _duckLines = () {
     final path = Path();
     for (final side in [-1.0, 1.0]) {
@@ -256,6 +322,9 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
     }
     return path;
   }();
+
+  /// The rocket's flame, for other flames in the world (space junk).
+  static Path get flamePath => _flame;
 
   /// Flame triangles at full length; scaled by the flicker when drawn.
   static final _flame = Path()

@@ -36,6 +36,7 @@ import 'shop.dart';
 import 'spawner.dart';
 import 'time_warp.dart';
 import 'tutorial.dart';
+import 'zone_hazards.dart';
 
 enum GameStatus {
   menu,
@@ -250,6 +251,19 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   double _countdownLeft = 0;
   double _runSeconds = 0;
 
+  /// The gust warning or blowing now, if any: one at a time.
+  Gust? _activeGust;
+
+  /// When the last gust pushed the climber ([elapsed]); a hit soon after is
+  /// the gust's fault.
+  double _lastPushAt = double.negativeInfinity;
+
+  /// When the last gust counts as ridden out, if the climber is still up.
+  double? _gustRiddenAt;
+
+  /// Hint pills shown per hazard, read at [startRun].
+  final _hintsShown = <ZoneHazard, int>{};
+
   // What a checkpoint already banked of this climb, so the end of the
   // climb banks only the rest.
   int _bankedCoins = 0;
@@ -455,6 +469,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _usedSecondWind = false;
     _secondWindEarned = false;
     _coinsDoubled = false;
+    _activeGust = null;
+    _lastPushAt = double.negativeInfinity;
+    _gustRiddenAt = null;
+    _hintsShown
+      ..clear()
+      ..addAll(p.hazardHints);
     _savedRun = null;
     secondWindOffer = null;
     _warp.reset();
@@ -658,6 +678,18 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   void _shift(int dir) {
     if (!isPlaying) return;
+    // Into a gust's wind during its warning: lean and hold, never move.
+    final gust = _activeGust;
+    if (gust != null &&
+        gust.phase == GustPhase.warning &&
+        dir == -gust.pushDir) {
+      if (!gust.held) {
+        gust.held = true;
+        player.leanInto(dir);
+        feedback.haptic(HapticLevel.light);
+      }
+      return;
+    }
     final from = player.laneVisual;
     // Against the building edge: a tiny shake, no haptic.
     if (!player.shiftLane(dir)) return;
@@ -772,6 +804,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
     final c = _combo.valueAt(elapsed);
     if (c != combo.value) combo.value = c;
+    final ridden = _gustRiddenAt;
+    if (ridden != null && elapsed >= ridden) {
+      _gustRiddenAt = null;
+      stats.gustsRidden++;
+      _checkMissions();
+    }
 
     _spawnAhead();
     final wasBoosting = isBoosting;
@@ -822,6 +860,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       followsClimber: e.tutorialStep != null,
     ),
     SpawnKind.pigeon => Pigeon(e.height, fromLeft: e.fromLeft),
+    SpawnKind.cradle => Cradle(e.lane, e.height, right: e.fromLeft),
+    SpawnKind.gust => Gust(e.height, fromLeft: e.fromLeft),
+    SpawnKind.neonSign => NeonSign(e.lane, e.height, phase: e.phase),
+    SpawnKind.powerLine => PowerLine(e.height),
+    SpawnKind.spaceJunk => SpaceJunk(e.lane, e.height),
     SpawnKind.coin => Coin(e.lane, e.height),
     SpawnKind.helmet => PowerUp(PowerUpKind.helmet, e.lane, e.height),
     SpawnKind.magnet => PowerUp(PowerUpKind.magnet, e.lane, e.height),
@@ -908,14 +951,22 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     if (isBoosting) return;
     switch (hazard.dodge) {
       case Dodge.lane:
-        if (hazard.lane == player.lane) return;
+        if (hazard.coversLane(player.lane)) {
+          // A neon sign passed on its own ladder while dark.
+          if (hazard is NeonSign && !hazard.isLit) stats.neonDarkPassed++;
+          _checkMissions();
+          return;
+        }
         if (hazard is Pot) stats.potsDodged++;
-        if (player.previousLane == hazard.lane) {
+        if (hazard.coversLane(player.previousLane)) {
           _maybeCloseCall(Dodge.lane, player.lastLaneChangeAt);
         }
       case Dodge.jump:
-        if (hazard.lane != player.lane || player.jumpTime <= 0) return;
+        if (!hazard.coversLane(player.lane) || player.jumpTime <= 0) return;
         stats.gapsJumped++;
+        if (hazard is PowerLine) {
+          effects.sparkles(player.centerX, distance - kPlayerHeight / 2);
+        }
         _maybeCloseCall(Dodge.jump, player.lastJumpAt);
       case Dodge.duck:
         if (!player.isDucking) return;
@@ -945,6 +996,85 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     feedback
       ..play(Sfx.closeCall)
       ..haptic(HapticLevel.light);
+  }
+
+  // -------------------------------------------------------- zone hazards
+
+  /// A zone hazard's telegraph started: the hint pill, on the first
+  /// [kHazardHintMeetings] meetings, never in the tutorial or the rocket.
+  void onTelegraph(Telegraphed e) {
+    if (inTutorial || isBoosting) return;
+    final hazard = e.zoneHazard;
+    final shown = _hintsShown[hazard] ?? 0;
+    if (shown >= kHazardHintMeetings) return;
+    _hintsShown[hazard] = shown + 1;
+    progress.countHazardHint(hazard);
+    _events.add(HazardHintShown(hazard, () => e.isPast || !e.isMounted));
+  }
+
+  /// A gust is about to warn. False when another one is on, or its push
+  /// would put the climber near a hazard: then it is never shown.
+  bool beginGust(Gust gust) {
+    if (_activeGust != null) return false;
+    final target = player.lane + gust.pushDir;
+    if (target >= 0 &&
+        target < kLaneCount &&
+        !_pushIsSafe(target, distance + speed * kGustWarnTime)) {
+      return false;
+    }
+    _activeGust = gust;
+    feedback.play(Sfx.gust);
+    return true;
+  }
+
+  /// The end of a gust's warning: it pushes the climber one ladder, unless
+  /// held (STEADY!), at the downwind edge, or the push is no longer safe
+  /// because the climber moved: then they lean by themselves.
+  void gustBlows(Gust gust) {
+    final into = -gust.pushDir;
+    final target = player.lane + gust.pushDir;
+    if (gust.held) {
+      pops.show('STEADY!');
+      feedback.haptic(HapticLevel.light);
+    } else if (target < 0 ||
+        target >= kLaneCount ||
+        !_pushIsSafe(target, distance)) {
+      player.leanInto(into);
+    } else {
+      effects.puff(player.centerX, distance);
+      player.pushLane(gust.pushDir);
+      _lastPushAt = elapsed;
+      feedback.haptic(HapticLevel.medium);
+    }
+    _gustRiddenAt = elapsed + kGustBlameTime;
+  }
+
+  void gustOver(Gust gust) {
+    if (_activeGust == gust) _activeGust = null;
+    player.stopLeaning();
+  }
+
+  /// No hazard on ladder [lane] within [kGustSafeFloors] floors of the
+  /// height [at]; nothing falling down it from above either.
+  bool _pushIsSafe(int lane, double at) {
+    const safe = kGustSafeFloors * kFloorHeight;
+    for (final e in world.children.query<Entity>()) {
+      if (e.isRemoving || !e.hasHazardArt) continue;
+      final covers = e is Hazard ? e.coversLane(lane) : e.lane == lane;
+      if (!covers) continue;
+      final gap = e.h - at;
+      final falling = e is Pot || e is SpaceJunk || e is PotThrower;
+      if (falling ? gap > -safe && gap < 4 * safe : gap.abs() < safe) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// A power-up was picked up (trophies count the climbs without).
+  void countPowerUp(PowerUpKind kind) {
+    stats.powerUpsPicked++;
+    if (kind == PowerUpKind.helmet) stats.helmetsPicked++;
   }
 
   // ------------------------------------------------- zones, milestones
@@ -1038,7 +1168,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   // --------------------------------------------------------------- death
 
   void _die(FallCause cause) {
-    deathCause = cause;
+    // The gust never hits by itself: a hit just after its push is its doing.
+    deathCause = elapsed - _lastPushAt <= kGustBlameTime
+        ? FallCause.gust
+        : cause;
+    _gustRiddenAt = null;
     status.value = GameStatus.dying;
     _dyingTimer = 0;
     combo.value = 0;

@@ -29,7 +29,13 @@ enum Sfx {
   rankUp('rank_up'),
   buy('buy'),
   uiTap('ui_tap'),
-  countdown('countdown');
+  countdown('countdown'),
+  gust('gust'),
+  buzz('buzz'),
+  crackle('crackle'),
+
+  /// The mission sound 1.2 times higher.
+  trophy('trophy');
 
   const Sfx(this.file);
 

@@ -148,6 +148,21 @@ abstract final class Palette {
 
   /// The ring when the helmet breaks, and "SAVED!".
   static const shieldBreak = Color(0xFF9BE7FF);
+
+  // Zone hazards (zone-hazards spec): most share an existing colour.
+  static const cradleBody = acBody;
+  static const cradleStripe = uiAccent;
+  static const rope = bracket;
+  static const windStreak = uiCream;
+  static const leaf = plantDark;
+  static const neonBoard = glassDark;
+  static const neonOn = curtainA;
+  static const neonCore = signText;
+  static const neonOff = Color(0xFF5B4E66);
+  static const cable = uiInk;
+  static const cableGlow = Color(0xFF9BE7FF);
+  static const junkBody = rocket;
+  static const junkPanel = glassDark;
 }
 
 /// Every alpha step of one colour, built once, so fades animated every

@@ -6,6 +6,7 @@ import 'daily_reward.dart';
 import 'fall_cause.dart';
 import 'missions.dart';
 import 'shop.dart';
+import 'zone_hazards.dart';
 
 /// The player's switches. Saved the moment they change.
 class GameSettings {
@@ -148,6 +149,7 @@ class Progress {
     this.shopSeenCoins = 0,
     this.supporter = false,
     this.supporterCoinsGiven = false,
+    this.hazardHints = const {},
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -180,6 +182,9 @@ class Progress {
   /// The pack's coins were given on this install, so a restore never
   /// gives them twice.
   final bool supporterCoinsGiven;
+
+  /// How many times each zone hazard's hint pill was shown.
+  final Map<ZoneHazard, int> hazardHints;
 
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
@@ -228,6 +233,7 @@ class Progress {
     int? shopSeenCoins,
     bool? supporter,
     bool? supporterCoinsGiven,
+    Map<ZoneHazard, int>? hazardHints,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -244,6 +250,7 @@ class Progress {
     shopSeenCoins: shopSeenCoins ?? this.shopSeenCoins,
     supporter: supporter ?? this.supporter,
     supporterCoinsGiven: supporterCoinsGiven ?? this.supporterCoinsGiven,
+    hazardHints: hazardHints ?? this.hazardHints,
   );
 
   // ------------------------------------------------------------- rules
@@ -363,6 +370,7 @@ class Progress {
     'shopSeenCoins': shopSeenCoins,
     'supporter': supporter,
     'supporterCoinsGiven': supporterCoinsGiven,
+    'hazardHints': {for (final e in hazardHints.entries) e.key.name: e.value},
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -384,6 +392,7 @@ class Progress {
       for (final id in list('ownedClimbers'))
         if (id is String && climberById(id).id == id) id,
     };
+    final hazards = ZoneHazard.values.asNameMap();
     final selected = j['selectedClimber'];
     return Progress(
       coins: math.max(0, jsonInt(j['coins']) ?? 0),
@@ -409,6 +418,11 @@ class Progress {
       shopSeenCoins: math.max(0, jsonInt(j['shopSeenCoins']) ?? 0),
       supporter: jsonBool(j['supporter']) ?? false,
       supporterCoinsGiven: jsonBool(j['supporterCoinsGiven']) ?? false,
+      hazardHints: {
+        for (final e in obj('hazardHints').entries)
+          if (hazards[e.key] != null && jsonInt(e.value) != null)
+            hazards[e.key]!: jsonInt(e.value)!,
+      },
     );
   }
 }

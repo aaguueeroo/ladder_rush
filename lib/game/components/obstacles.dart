@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import '../../services/feedback.dart';
@@ -6,8 +7,12 @@ import '../config.dart';
 import '../fall_cause.dart';
 import '../palette.dart';
 import '../spawner.dart';
+import '../zone_hazards.dart';
 import 'entity.dart';
+import 'particles.dart';
 import 'player.dart';
+
+part 'zone_hazard_entities.dart';
 
 // Every paint and path is built once: these are drawn on every frame.
 final _paint = Paint();
@@ -608,8 +613,15 @@ void _drawPot(Canvas canvas, double x, double y, [double angle = 0]) {
     ..restore();
 }
 
-/// A warning sign at (x, y), pulsing in size and opacity.
-void _drawWarning(Canvas canvas, double x, double y, double t) {
+/// A warning sign at (x, y), pulsing in size and opacity: "!" or, with
+/// [bolt], a lightning bolt.
+void _drawWarning(
+  Canvas canvas,
+  double x,
+  double y,
+  double t, {
+  bool bolt = false,
+}) {
   final alpha = _pulse(t, 0.7, 1.0);
   _warningInk.color = _ink.at(alpha);
   _inkPaint3.color = _ink.at(alpha);
@@ -618,10 +630,15 @@ void _drawWarning(Canvas canvas, double x, double y, double t) {
     ..translate(x, y)
     ..scale(_pulse(t, 0.9, 1.15))
     ..drawPath(_warningSign, _fill(_warningFill.at(alpha)))
-    ..drawPath(_warningSign, _warningInk)
-    ..drawLine(const Offset(0, -5), const Offset(0, 3), _inkPaint3)
-    ..drawCircle(const Offset(0, 7), 1.8, _fill(_ink.at(alpha)))
-    ..restore();
+    ..drawPath(_warningSign, _warningInk);
+  if (bolt) {
+    canvas.drawPath(_bolt, _fill(_ink.at(alpha)));
+  } else {
+    canvas
+      ..drawLine(const Offset(0, -5), const Offset(0, 3), _inkPaint3)
+      ..drawCircle(const Offset(0, 7), 1.8, _fill(_ink.at(alpha)));
+  }
+  canvas.restore();
 }
 
 /// A falling flower pot. Falls faster than you climb.

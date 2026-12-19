@@ -22,5 +22,8 @@ String missionDescription(Mission m) {
     MissionType.newZone => 'Reach ${kZones[m.zone].name} for the first time',
     MissionType.climbs => 'Play $n ${count('climb', 'climbs')} in total',
     MissionType.totalHeight => 'Climb ${n}m in total',
+    MissionType.gusts => 'Ride out $n ${count('gust', 'gusts')} in one climb',
+    MissionType.neonSigns =>
+      'Pass $n dark ${count('neon sign', 'neon signs')} in one climb',
   };
 }

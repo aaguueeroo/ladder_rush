@@ -218,6 +218,45 @@ const double kShutterSwingTime = 0.18;
 /// Warnings pulse at this rate (never faster than 3 Hz: photosensitivity).
 const double kWarningPulseHz = 2.5;
 
+// --------------------------------------------------------- zone hazards
+
+/// Every zone hazard is telegraphed at least this long (seconds) before it
+/// reaches the climber at the current speed: an iPhone SE shows only about
+/// 0.69 s of climb above the climber at top speed.
+const double kTelegraphTime = 1.0;
+
+/// Hazards not on screen yet get a marker at the top edge from this long
+/// (seconds) before they reach the climber.
+const double kTopEdgeWarnTime = 1.2;
+
+/// The window-washer cradle slides this fast (units/s) and eases over
+/// [kCradleTurnTime] s at each end.
+const double kCradleSpeed = 90;
+const double kCradleTurnTime = 0.2;
+
+/// A gust warns for [kGustWarnTime] s, then pushes the climber one ladder
+/// over [kGustPushTime] s. A hit within [kGustBlameTime] s after the push
+/// is the gust's fault. A push never puts the climber within
+/// [kGustSafeFloors] floors of a hazard.
+const double kGustWarnTime = 0.9;
+const double kGustPushTime = 0.2;
+const double kGustBlameTime = 1.0;
+const double kGustSafeFloors = 1;
+
+/// The neon sign: lit, then dark, and over the last [kNeonRampTime] s of
+/// the dark phase it brightens once (0.625 Hz in all, under 3 Hz).
+const double kNeonOnTime = 0.8;
+const double kNeonOffTime = 0.8;
+const double kNeonRampTime = 0.3;
+
+/// Space junk lands this long (seconds) after its ring appears.
+const double kJunkWarnTime = 1.0;
+
+/// The hint pill shows on the first this many meetings of each hazard, and
+/// holds at most [kHintMaxHold] s.
+const int kHazardHintMeetings = 3;
+const double kHintMaxHold = 2.5;
+
 /// The climber is drawn this much bigger than its hit box.
 const double kClimberDrawScale = 1.15;
 

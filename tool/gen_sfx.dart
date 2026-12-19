@@ -36,6 +36,12 @@ void main() {
     'buy': _buy(),
     'ui_tap': _sweep(900, 700, 0.04, peak: 0.3),
     'countdown': _bell(660, 0.14, peak: 0.45),
+    // Zone hazards and trophies, after the rest, so the noise above is
+    // the same as before.
+    'gust': _noise(0.9, from: 0.03, to: 0.3, peak: 0.3, attack: 0.35),
+    'buzz': _buzz(),
+    'crackle': _noise(0.05, from: 0.9, to: 0.5, peak: 0.2),
+    'trophy': _arpeggio([659.3 * 1.2, 880.0 * 1.2], 0.1, peak: 0.5),
   };
   // The coin rises one semitone per coin in a quick chain.
   for (var step = 0; step <= 12; step++) {
@@ -238,6 +244,13 @@ List<double> _buy() {
   _mix(out, _noise(0.06, from: 0.8, to: 0.6, peak: 0.2));
   _mix(out, _bell(1318.5, 0.2, peak: 0.4), (0.03 * _rate).round());
   _mix(out, _bell(1760, 0.25, peak: 0.4), (0.1 * _rate).round());
+  return out;
+}
+
+/// The neon sign lighting: a short electric hum.
+List<double> _buzz() {
+  final out = _sweep(120, 120, 0.14, peak: 0.25, wave: _softSquare);
+  _mix(out, _noise(0.14, from: 0.6, to: 0.4, peak: 0.08));
   return out;
 }
 

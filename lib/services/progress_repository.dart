@@ -9,6 +9,7 @@ import '../game/daily_reward.dart';
 import '../game/missions.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../game/zone_hazards.dart';
 import 'score_repository.dart';
 
 /// Where the player's [Progress] is kept.
@@ -243,6 +244,13 @@ class ProgressStore extends ChangeNotifier
 
   void setPlayerName(String name) =>
       _update((p) => p.copyWith(playerName: name));
+
+  /// One more meeting of [hazard] with its hint pill shown.
+  void countHazardHint(ZoneHazard hazard) => _update(
+    (p) => p.copyWith(
+      hazardHints: {...p.hazardHints, hazard: (p.hazardHints[hazard] ?? 0) + 1},
+    ),
+  );
 
   void setTutorialDone(bool done) =>
       _update((p) => p.copyWith(tutorialDone: done));

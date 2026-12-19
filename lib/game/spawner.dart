@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'config.dart';
+import 'zone_hazards.dart';
 
 /// What can be placed on the building. Pure data, no rendering, so the
 /// generation rules can be unit tested.
@@ -23,6 +24,21 @@ enum SpawnKind {
   /// A pigeon flies across the lanes: duck (swipe down) or dodge.
   pigeon,
 
+  /// A window-washer cradle sliding across the facade: switch ladders.
+  cradle,
+
+  /// The wind pushes the climber one ladder over, unless they hold on.
+  gust,
+
+  /// A sign over two ladders that hurts only while lit.
+  neonSign,
+
+  /// A cable across all three ladders: jump.
+  powerLine,
+
+  /// Falls down one ladder after a ring warns where: switch ladders.
+  spaceJunk,
+
   coin,
   helmet,
   magnet,
@@ -38,6 +54,7 @@ class SpawnEvent {
     this.lane,
     this.height, {
     this.fromLeft = true,
+    this.phase = 0,
     this.tutorialStep,
   });
 
@@ -47,8 +64,12 @@ class SpawnEvent {
   /// World height (design units, up is positive) of the entity's centre.
   final double height;
 
-  /// Pigeons only: which side they enter from.
+  /// Pigeons and gusts: which side they come from. Cradles: true when
+  /// they start sliding right.
   final bool fromLeft;
+
+  /// Neon signs: seconds into their lit/dark cycle when placed.
+  final double phase;
 
   /// The tutorial step (an index in `TutorialStep`) this row teaches.
   final int? tutorialStep;
@@ -57,17 +78,62 @@ class SpawnEvent {
   String toString() => 'SpawnEvent($kind, lane $lane, h ${height.round()})';
 }
 
+/// What a weekly twist changes in the building. The default is the
+/// normal climb.
+class SpawnRules {
+  const SpawnRules({
+    this.pigeonFactor = 1,
+    this.potFactor = 1,
+    this.helmetEveryMeters,
+    this.gustsFromStart = false,
+  });
+
+  static const normal = SpawnRules();
+
+  final double pigeonFactor;
+  final double potFactor;
+
+  /// A helmet row every this many meters, or null.
+  final int? helmetEveryMeters;
+
+  /// Gusts from 0 m instead of from SKYLINE.
+  final bool gustsFromStart;
+}
+
+/// The spawn kind of each zone hazard.
+SpawnKind spawnKindOf(ZoneHazard h) => switch (h) {
+  ZoneHazard.cradle => SpawnKind.cradle,
+  ZoneHazard.gust => SpawnKind.gust,
+  ZoneHazard.neonSign => SpawnKind.neonSign,
+  ZoneHazard.powerLine => SpawnKind.powerLine,
+  ZoneHazard.spaceJunk => SpawnKind.spaceJunk,
+};
+
 /// Generates rows of obstacles and pickups ahead of the player.
 ///
 /// Rules that keep every run fair:
 ///  * a row never blocks all three ladders with hard blockers;
 ///  * rows are spaced so that switching two ladders is always possible;
 ///  * pot throwers and pigeons get a row of their own;
-///  * coins never overlap a blocker.
+///  * coins never overlap a blocker;
+///  * zone hazards come only from their zone's start, on a row of their
+///    own; after a gust the next row is three floors up, so its push never
+///    meets a hazard.
+///
+/// With the same seed and rules the rows are the same: power-ups draw from
+/// their own random source, so the upgrades never move the obstacles.
 class Spawner {
-  Spawner({math.Random? random}) : _rng = random ?? math.Random();
+  Spawner({math.Random? random}) : _rng = random ?? math.Random() {
+    _luck = _rng;
+  }
 
-  final math.Random _rng;
+  math.Random _rng;
+
+  /// Power-up luck, apart from the layout in seeded climbs.
+  late math.Random _luck;
+
+  SpawnRules rules = SpawnRules.normal;
+  double _nextHelmetHeight = double.infinity;
 
   /// World height of the next row.
   double nextRowHeight = kFloorHeight * 5;
@@ -87,7 +153,24 @@ class Spawner {
 
   /// Starts again at [fromHeight] (the climber's height). With [tutorial],
   /// the first rows are the five tutorial rows, [kTutorialRowFloors] apart.
-  void reset({double fromHeight = 0, bool tutorial = false}) {
+  ///
+  /// With a [seed] (the weekly climb) the rows come from that seed alone;
+  /// [rules] are the week's twist.
+  void reset({
+    double fromHeight = 0,
+    bool tutorial = false,
+    int? seed,
+    SpawnRules rules = SpawnRules.normal,
+  }) {
+    if (seed != null) {
+      _rng = math.Random(seed);
+      _luck = math.Random(seed ^ 0x5DEECE66);
+    }
+    this.rules = rules;
+    final every = rules.helmetEveryMeters;
+    _nextHelmetHeight = every == null
+        ? double.infinity
+        : ((fromHeight / kUnitsPerMeter) ~/ every + 1) * every * kUnitsPerMeter;
     nextRowHeight = fromHeight + kFloorHeight * 5;
     _rowsSinceCalm = 0;
     _rowsSincePowerUp = 0;
@@ -131,17 +214,19 @@ class Spawner {
       }
       final meters = nextRowHeight / kUnitsPerMeter;
       final d = difficultyFor(meters);
-      out.addAll(_row(nextRowHeight, d));
-      nextRowHeight += _spacing(d);
+      final row = _row(nextRowHeight, d);
+      out.addAll(row);
+      final gust = row.isNotEmpty && row.first.kind == SpawnKind.gust;
+      nextRowHeight += _spacing(d, afterGust: gust);
     }
     return out;
   }
 
-  double _spacing(double d) {
+  double _spacing(double d, {required bool afterGust}) {
     // Whole floors, so blockers line up with the facade windows. Never less
     // than two floors: enough time to slide across two ladders at top speed.
     final threeFloorChance = 0.55 * (1 - d);
-    final floors = _rng.nextDouble() < threeFloorChance ? 3 : 2;
+    final floors = _rng.nextDouble() < threeFloorChance || afterGust ? 3 : 2;
     return floors * kFloorHeight;
   }
 
@@ -151,28 +236,60 @@ class Spawner {
 
     final rowH = _rowCentre(h);
 
+    // A twist's helmet every few hundred meters.
+    if (h >= _nextHelmetHeight) {
+      _nextHelmetHeight += rules.helmetEveryMeters! * kUnitsPerMeter;
+      return _powerUpRow(SpawnKind.helmet, rowH);
+    }
+
     // Breathing room every few rows: just coins.
     if (_rowsSinceCalm > 6 + _rng.nextInt(3)) {
       _rowsSinceCalm = 0;
       return _coinArc(rowH);
     }
 
-    // Occasional power-up.
-    if (_rowsSincePowerUp > powerUpRows && _rng.nextDouble() < powerUpChance) {
+    final row = _hazardRow(rowH, d);
+
+    // Occasional power-up, in place of the row.
+    if (_rowsSincePowerUp > powerUpRows && _luck.nextDouble() < powerUpChance) {
       _rowsSincePowerUp = 0;
       const kinds = [SpawnKind.helmet, SpawnKind.magnet, SpawnKind.rocket];
-      final kind = kinds[_rng.nextInt(kinds.length)];
-      final lane = _rng.nextInt(kLaneCount);
-      return [
-        SpawnEvent(kind, lane, rowH),
-        ..._coinLine(_otherLane(lane), rowH, 4),
-      ];
+      return _powerUpRow(kinds[_luck.nextInt(kinds.length)], rowH);
+    }
+    return row;
+  }
+
+  List<SpawnEvent> _powerUpRow(SpawnKind kind, double rowH) {
+    final lane = _luck.nextInt(kLaneCount);
+    final coinLane = (lane + 1 + _luck.nextInt(2)) % kLaneCount;
+    return [SpawnEvent(kind, lane, rowH), ..._coinLine(coinLane, rowH, 4)];
+  }
+
+  /// The zone hazards unlocked at [meters], oldest first.
+  List<ZoneHazard> zoneHazardsAt(double meters) => [
+    for (final z in ZoneHazard.values)
+      if (meters >= z.startMeters ||
+          (z == ZoneHazard.gust && rules.gustsFromStart))
+        z,
+  ];
+
+  List<SpawnEvent> _hazardRow(double rowH, double d) {
+    // Each zone's own hazard, the newest twice as likely as each older one.
+    final zoneHazards = zoneHazardsAt(rowH / kUnitsPerMeter);
+    final zoneRoll = _rng.nextDouble();
+    if (zoneHazards.isNotEmpty &&
+        zoneRoll < 0.12 + 0.03 * (zoneHazards.length - 1)) {
+      final pick = _rng.nextInt(zoneHazards.length + 1);
+      final hazard = zoneHazards[math.min(pick, zoneHazards.length - 1)];
+      return _zoneHazardRow(hazard, rowH);
     }
 
     final roll = _rng.nextDouble();
     // Specials get more common as it gets harder.
-    final potChance = 0.10 + 0.12 * d;
-    final pigeonChance = d < 0.08 ? 0.0 : 0.07 + 0.08 * d;
+    final potChance = (0.10 + 0.12 * d) * rules.potFactor;
+    final pigeonChance = d < 0.08
+        ? 0.0
+        : (0.07 + 0.08 * d) * rules.pigeonFactor;
     final gapRowChance = d < 0.05 ? 0.0 : 0.10 + 0.08 * d;
 
     if (roll < potChance) {
@@ -195,6 +312,38 @@ class Spawner {
     }
 
     return _blockerRow(rowH, d);
+  }
+
+  List<SpawnEvent> _zoneHazardRow(ZoneHazard hazard, double rowH) {
+    final lane = _rng.nextInt(kLaneCount);
+    final kind = spawnKindOf(hazard);
+    return switch (hazard) {
+      ZoneHazard.cradle => [
+        SpawnEvent(kind, lane, rowH, fromLeft: _rng.nextBool()),
+      ],
+      ZoneHazard.gust => [SpawnEvent(kind, 1, rowH, fromLeft: _rng.nextBool())],
+      // Over ladders 0 and 1 or 1 and 2; coins on the free one.
+      ZoneHazard.neonSign => () {
+        final left = _rng.nextInt(2);
+        return [
+          SpawnEvent(
+            kind,
+            left,
+            rowH,
+            phase: _rng.nextDouble() * (kNeonOnTime + kNeonOffTime),
+          ),
+          ..._coinLine(left == 0 ? 2 : 0, rowH - 60, 4),
+        ];
+      }(),
+      ZoneHazard.powerLine => [
+        SpawnEvent(kind, 1, rowH),
+        ..._coinLine(lane, rowH + 70, 3),
+      ],
+      ZoneHazard.spaceJunk => [
+        SpawnEvent(kind, lane, rowH),
+        ..._coinLine(_otherLane(lane), rowH - kFloorHeight * 0.6, 3),
+      ],
+    };
   }
 
   List<SpawnEvent> _blockerRow(double rowH, double d) {

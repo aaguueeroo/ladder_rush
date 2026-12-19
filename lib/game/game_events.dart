@@ -1,4 +1,5 @@
 import 'missions.dart';
+import 'zone_hazards.dart';
 
 /// Moments of a run the UI shows as banners, toasts or announcements.
 /// The game emits them on [LadderRushGame.events]; the in-world pops,
@@ -45,4 +46,14 @@ class TutorialFinished extends GameEvent {
   const TutorialFinished(this.coins);
 
   final int coins;
+}
+
+/// A zone hazard's first meetings: its hint pill, held until [isPast].
+class HazardHintShown extends GameEvent {
+  const HazardHintShown(this.hazard, this.isPast);
+
+  final ZoneHazard hazard;
+
+  /// True once the hazard is behind the climber.
+  final bool Function() isPast;
 }

@@ -21,6 +21,8 @@ From death to running again takes **one tap**.
 
 ## Design
 
+- **Zone hazards** ([[zone-hazards]]): five more fall causes.
+
 > Part 2 changes this screen: the ×2 coins button after the count-up, and supporters' automatic double with the gold badge, are designed in [[rewarded-ads]].
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.

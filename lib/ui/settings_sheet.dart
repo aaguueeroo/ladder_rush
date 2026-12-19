@@ -42,6 +42,11 @@ String _fallName(FallCause c) => switch (c) {
   FallCause.gap => 'Gaps',
   FallCause.pot => 'Flower pots',
   FallCause.pigeon => 'Pigeons',
+  FallCause.cradle => 'Window cradles',
+  FallCause.gust => 'Gusts',
+  FallCause.neonSign => 'Neon signs',
+  FallCause.powerLine => 'Power lines',
+  FallCause.spaceJunk => 'Space junk',
 };
 
 class _SettingsSheet extends StatefulWidget {

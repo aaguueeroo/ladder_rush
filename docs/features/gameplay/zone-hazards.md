@@ -240,3 +240,5 @@ Screen reader as in [[settings-and-sound]]: "{cause}, 1 fall / {cause}, {n} fall
 - New `SpawnKind`s and entities in `lib/game/components/obstacles.dart` (or one file per hazard if it grows), drawn with the ink-outline + shadow hazard style, static paints.
 - **The 1.0 s telegraph rule** exists because an iPhone SE shows only about 0.69 s of climb above the climber at top speed; top-edge markers cover what isn't on screen yet. Don't drop them on the assumption that the hazard is visible.
 - **Gust causes** are attributed by time (a hit within 1.0 s after a push) because the gust itself never hits.
+- **Gust safety is two rules:** the spawner puts the next row three floors above a gust, and the game checks the downwind ladder when the warning starts (skipped then, never shown) and again at the push (if the climber moved into danger, they lean instead of being pushed).
+- **Hint pills and toasts share one queue** (`lib/ui/slot_toasts.dart`): a hint goes first and cuts a toast on screen short. Meetings are counted in the progress store (`hazardHints`).
