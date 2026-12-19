@@ -35,14 +35,13 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
 
   double get centerX => laneX(laneVisual);
 
-  Rect get hitRect {
-    final hgt = isDucking ? kPlayerHeight * 0.55 : kPlayerHeight;
-    return Rect.fromCenter(
-      center: Offset(centerX, game.playerScreenY + (kPlayerHeight - hgt) / 2),
-      width: kPlayerWidth,
-      height: hgt,
-    );
-  }
+  // The hit box, as plain numbers: collisions read it every frame, so it
+  // builds no Rect. Ducking keeps the feet in place and lowers the head.
+  double get hitLeft => centerX - kPlayerWidth / 2;
+  double get hitRight => centerX + kPlayerWidth / 2;
+  double get hitBottom => game.playerScreenY + kPlayerHeight / 2;
+  double get hitTop =>
+      hitBottom - (isDucking ? kPlayerHeight * 0.55 : kPlayerHeight);
 
   void reset() {
     lane = 1;

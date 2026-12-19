@@ -94,7 +94,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   double _invulnerable = 0;
   double _shake = 0;
   double _hudClock = 0;
-  int _coinStreakForBoost = 0;
+
+  /// Coins collected outside a boost since the last one: [kCoinsForBoost]
+  /// of them fire the next.
+  int _coinsTowardBoost = 0;
   Timer? _idleTicker;
 
   /// The finished run as saved, so a name typed afterwards renames it.
@@ -215,7 +218,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     elapsed = 0;
     _dyingTimer = 0;
     _invulnerable = 0;
-    _coinStreakForBoost = 0;
+    _coinsTowardBoost = 0;
     _savedRun = null;
     player.reset();
     _publishHud(force: true);
@@ -451,13 +454,16 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   };
 
   void _checkCollisions(double dt) {
-    final me = player.hitRect;
+    final left = player.hitLeft;
+    final top = player.hitTop;
+    final right = player.hitRight;
+    final bottom = player.hitBottom;
     final entities = world.children.query<Entity>();
     for (var i = 0; i < entities.length; i++) {
       final e = entities.elementAt(i);
       if (e.isRemoving || !e.isActive) continue;
       if (e is Coin && player.magnetTime > 0) e.attractTo(player, dt);
-      if (!e.overlaps(me)) continue;
+      if (!e.overlaps(left, top, right, bottom)) continue;
 
       if (e is Pickup) {
         e.collect(this);
@@ -495,10 +501,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   void collectCoin() {
     coins.value++;
     if (isBoosting) return;
-    _coinStreakForBoost++;
-    boostCharge.value = _coinStreakForBoost / kCoinsForBoost;
-    if (_coinStreakForBoost >= kCoinsForBoost) {
-      _coinStreakForBoost = 0;
+    _coinsTowardBoost++;
+    boostCharge.value = _coinsTowardBoost / kCoinsForBoost;
+    if (_coinsTowardBoost >= kCoinsForBoost) {
+      _coinsTowardBoost = 0;
       boostCharge.value = 0;
       startBoost();
     }

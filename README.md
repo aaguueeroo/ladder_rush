@@ -40,7 +40,8 @@ works because it builds only the active architecture.
 - **Fair generation:** a row never blocks all three ladders, and rows are
   always far enough apart to cross two ladders (see `test/spawner_test.dart`).
 - **Pickups:**
-  - coins; every 25 collected in a run fire a rocket boost;
+  - coins; every 25 collected outside a boost fire a rocket boost (the count
+    carries across misses and resets each run);
   - helmet: absorbs one hit;
   - magnet: pulls in nearby coins;
   - rocket: 3 s of fast, invulnerable climbing that smashes obstacles.
