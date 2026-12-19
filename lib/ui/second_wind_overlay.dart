@@ -272,6 +272,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
               const SizedBox(height: 12),
               QuietButton(
                 label: 'No thanks',
+                sound: PressSound.back,
                 onPressed: () => _tap(accept: false),
               ),
             ],

@@ -325,8 +325,17 @@ const int kMovementVoices = 6;
 const int kAmbienceVoices = 4;
 
 /// The power-up warning beeps this many seconds before a rocket or magnet
-/// ends.
+/// ends; never twice within [kPowerUpWarnGap] s (both ending together).
 const double kPowerUpWarnTime = 1.5;
+const double kPowerUpWarnGap = 0.5;
+
+/// The same sound file never starts twice within this many seconds: two
+/// copies at once only sound louder and phasey.
+const double kSameSoundGap = 0.08;
+
+/// Jingles (zone, milestone, mission, trophy...) that arrive together play
+/// one after another, this many seconds apart, the most important first.
+const double kJingleGap = 0.15;
 
 /// The rocket's hum plays at this pitch at the slowest climb, rising to
 /// [kRocketLoopTopPitch] at the fastest rocket.

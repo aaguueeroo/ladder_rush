@@ -69,6 +69,7 @@ class _PauseOverlayState extends State<PauseOverlay>
           ChunkyButton(
             label: 'LEAVE',
             color: Palette.uiInk,
+            sound: PressSound.back,
             onPressed: () => Navigator.of(context).pop(true),
           ),
         ],

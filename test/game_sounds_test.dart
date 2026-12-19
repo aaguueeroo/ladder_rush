@@ -178,4 +178,32 @@ void main() {
       expect(boops, 1);
     });
   });
+
+  testWidgets('one screen swapped for another plays only the open whoosh; '
+      'a plain close still whooshes', (tester) async {
+    final feedback = FakeFeedback();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FeedbackScope(
+          feedback: feedback,
+          child: const Scaffold(body: SizedBox()),
+        ),
+      ),
+    );
+    final home = tester.element(find.byType(Scaffold));
+    Widget dialog(String text) => AppDialog(children: [Text(text)]);
+
+    unawaited(showAppDialog<void>(home, builder: (_) => dialog('A')));
+    await tester.pumpAndSettle();
+    feedback.sounds.clear();
+
+    Navigator.of(home).pop();
+    unawaited(showAppDialog<void>(home, builder: (_) => dialog('B')));
+    await tester.pumpAndSettle();
+    expect(feedback.sounds, [Sfx.sheetOpen]);
+
+    Navigator.of(home).pop();
+    await tester.pumpAndSettle();
+    expect(feedback.sounds, [Sfx.sheetOpen, Sfx.sheetClose]);
+  });
 }

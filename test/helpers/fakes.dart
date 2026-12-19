@@ -73,10 +73,16 @@ class FakeFeedback implements GameFeedback {
 }
 
 /// One sound a [FakeSoundPlayer] played.
-typedef PlayedSound = ({String file, AudioBus bus, double pitch});
+/// [at] is the time [FakeSoundPlayer.clock] gave when it started.
+typedef PlayedSound = ({String file, AudioBus bus, double pitch, double at});
 
 /// Records what a [FeedbackService] sends to the engine.
 class FakeSoundPlayer implements SoundPlayer {
+  FakeSoundPlayer({this.clock});
+
+  /// Stamps each [played] sound; 0 without one.
+  final double Function()? clock;
+
   final played = <PlayedSound>[];
   final busVolumes = <AudioBus, double>{};
 
@@ -96,7 +102,8 @@ class FakeSoundPlayer implements SoundPlayer {
     double pitch = 1,
     double volume = 1,
     double pan = 0,
-  }) => played.add((file: file, bus: bus, pitch: pitch));
+  }) =>
+      played.add((file: file, bus: bus, pitch: pitch, at: clock?.call() ?? 0));
 
   @override
   double lengthOf(String file) => length;

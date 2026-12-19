@@ -2184,15 +2184,28 @@ class SegmentedTabs<T> extends StatelessWidget {
 mixin SheetSounds<T> on ModalRoute<T> {
   GameFeedback? get feedback;
 
+  /// A close whoosh waits for the end of this turn: when a route opens in
+  /// the same turn (one screen swapped for another), only its open plays.
+  static Timer? _pendingClose;
+
   @override
   TickerFuture didPush() {
+    _pendingClose?.cancel();
+    _pendingClose = null;
     feedback?.play(Sfx.sheetOpen);
     return super.didPush();
   }
 
   @override
   bool didPop(T? result) {
-    feedback?.play(Sfx.sheetClose);
+    final feedback = this.feedback;
+    if (feedback != null) {
+      _pendingClose?.cancel();
+      _pendingClose = Timer(Duration.zero, () {
+        _pendingClose = null;
+        feedback.play(Sfx.sheetClose);
+      });
+    }
     return super.didPop(result);
   }
 

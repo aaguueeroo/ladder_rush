@@ -46,10 +46,15 @@ void main() {
       ..play(Sfx.crash)
       ..play(Sfx.uiPress);
     expect(sounds.played, [
-      (file: coinSoundFile, bus: AudioBus.sfx, pitch: 1.0),
-      (file: coinSoundFile, bus: AudioBus.sfx, pitch: semitonePitch(1)),
-      (file: 'crash', bus: AudioBus.sfx, pitch: 1.0),
-      (file: 'ui_press', bus: AudioBus.ui, pitch: 1.0),
+      (file: coinSoundFile, bus: AudioBus.sfx, pitch: 1.0, at: 0.0),
+      (
+        file: coinSoundFile,
+        bus: AudioBus.sfx,
+        pitch: semitonePitch(1),
+        at: 0.0,
+      ),
+      (file: 'crash', bus: AudioBus.sfx, pitch: 1.0, at: 0.0),
+      (file: 'ui_press', bus: AudioBus.ui, pitch: 1.0, at: 0.0),
     ]);
     expect(semitonePitch(12), closeTo(2, 1e-9));
     expect(haptics, hasLength(1));
@@ -160,14 +165,16 @@ void main() {
   });
 
   test('the service drops movement sounds when the voices are busy', () {
+    var now = 0.0;
     final sounds = FakeSoundPlayer()..length = 10;
     final feedback = FeedbackService(
       settings: () => const GameSettings(),
       sounds: sounds,
-      clock: () => 0,
+      clock: () => now,
     );
     for (var i = 0; i < kSfxVoices; i++) {
       feedback.play(Sfx.jump);
+      now += 0.1;
     }
     feedback.play(Sfx.crash);
     final files = [for (final p in sounds.played) p.file];
@@ -240,5 +247,85 @@ void main() {
     for (final f in FeedbackService.allFiles) {
       expect(File('assets/audio/$f.wav').existsSync(), isTrue, reason: f);
     }
+  });
+
+  group('sounds that arrive together', () {
+    late double now;
+    late FakeSoundPlayer sounds;
+    late FeedbackService feedback;
+    late List<({double at, void Function() run})> due;
+
+    void runDue() {
+      due.sort((a, b) => a.at.compareTo(b.at));
+      while (due.isNotEmpty) {
+        final next = due.removeAt(0);
+        now = next.at;
+        next.run();
+        due.sort((a, b) => a.at.compareTo(b.at));
+      }
+    }
+
+    setUp(() {
+      now = 0;
+      due = [];
+      sounds = FakeSoundPlayer(clock: () => now);
+      feedback = FeedbackService(
+        settings: () => const GameSettings(),
+        sounds: sounds,
+        clock: () => now,
+        schedule: (seconds, run) => due.add((at: now + seconds, run: run)),
+      );
+    });
+
+    test('the same file never starts twice within kSameSoundGap', () {
+      feedback.play(Sfx.crash);
+      now = kSameSoundGap / 2;
+      feedback.play(Sfx.crash);
+      now = kSameSoundGap + 0.01;
+      feedback.play(Sfx.crash);
+      expect(sounds.played.map((p) => p.file), ['crash', 'crash']);
+    });
+
+    test('a power-up warning never plays twice within kPowerUpWarnGap', () {
+      feedback.play(Sfx.powerUpEnding);
+      now = 0.167;
+      feedback.play(Sfx.powerUpEnding);
+      now = kPowerUpWarnGap + 0.01;
+      feedback.play(Sfx.powerUpEnding);
+      expect(sounds.played, hasLength(2));
+    });
+
+    test('jingles of one moment play kJingleGap apart, the most important '
+        'first, and coins stay on the beat', () {
+      feedback.play(Sfx.milestone);
+      feedback.play(Sfx.trophy);
+      feedback.play(Sfx.trophy);
+      feedback.play(Sfx.mission);
+      feedback.coin();
+      expect(sounds.played.map((p) => p.file), ['coin']);
+      runDue();
+      expect(sounds.played.map((p) => p.file), [
+        'coin',
+        'trophy',
+        'trophy',
+        'mission',
+        'milestone',
+      ]);
+      final gaps = [
+        for (var i = 2; i < sounds.played.length; i++)
+          sounds.played[i].at - sounds.played[i - 1].at,
+      ];
+      expect(sounds.played[1].at, 0);
+      for (final gap in gaps) {
+        expect(gap, closeTo(kJingleGap, 1e-9));
+      }
+
+      // One that comes a little after still keeps the gap.
+      now += 0.05;
+      feedback.play(Sfx.zone);
+      runDue();
+      expect(sounds.played.last.file, 'zone');
+      expect(sounds.played.last.at, closeTo(4 * kJingleGap, 1e-9));
+    });
   });
 }

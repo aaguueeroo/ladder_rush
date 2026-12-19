@@ -39,7 +39,11 @@ enum Sfx {
   rocketEnd('rocket_end'),
 
   /// A timed power-up ends in [kPowerUpWarnTime] s.
-  powerUpEnding('powerup_ending', priority: SfxPriority.danger),
+  powerUpEnding(
+    'powerup_ending',
+    priority: SfxPriority.danger,
+    gap: kPowerUpWarnGap,
+  ),
   closeCall('close_call'),
   pigeonWarn('pigeon_warn', priority: SfxPriority.danger),
 
@@ -58,22 +62,23 @@ enum Sfx {
   countdown('countdown'),
   go('go'),
   secondWindTick('second_wind_tick'),
-  newBest('new_best'),
-  zone('zone'),
-  milestone('milestone'),
-  mission('mission'),
+  newBest('new_best', jingle: 0),
+  zone('zone', jingle: 3),
+  milestone('milestone', jingle: 6),
+  mission('mission', jingle: 5),
 
   /// A perfect fourth above [mission].
-  trophy('trophy'),
-  rankUp('rank_up', bus: AudioBus.ui),
+  trophy('trophy', jingle: 4),
+  rankUp('rank_up', bus: AudioBus.ui, jingle: 1),
 
   /// Daily reward claimed, rank-up coins, the Supporter Pack.
-  reward('reward', bus: AudioBus.ui),
+  reward('reward', bus: AudioBus.ui, jingle: 2),
   buy('buy', bus: AudioBus.ui),
   cantAfford('cant_afford', bus: AudioBus.ui),
 
-  /// Use [GameFeedback.countTick], which throttles it.
-  countTick('count_tick', bus: AudioBus.ui),
+  /// Use [GameFeedback.countTick], which throttles it (each tick higher,
+  /// so no minimum gap).
+  countTick('count_tick', bus: AudioBus.ui, gap: 0),
   chaChing('cha_ching', bus: AudioBus.ui),
 
   /// Finger down on a button, toggle or row.
@@ -92,12 +97,21 @@ enum Sfx {
     this.bus = AudioBus.sfx,
     this.priority = SfxPriority.reward,
     this.varied = false,
+    this.gap = kSameSoundGap,
+    this.jingle,
   });
 
   final String file;
   final AudioBus bus;
   final SfxPriority priority;
   final bool varied;
+
+  /// One file never starts twice within this many seconds.
+  final double gap;
+
+  /// A jingle's rank, 0 first: jingles arriving together are spaced
+  /// [kJingleGap] apart in this order. Null: plays at once.
+  final int? jingle;
 
   /// Its files: one, or [kSfxVariants] for a [varied] sound.
   List<String> get files =>
@@ -354,9 +368,11 @@ class FeedbackService implements GameFeedback {
     SoundPlayer? sounds,
     double Function()? clock,
     math.Random? random,
+    void Function(double seconds, void Function() run)? schedule,
   }) : _sounds = sounds ?? SoLoudSounds(),
        _clock = clock ?? _monotonicSeconds,
-       _random = random ?? math.Random() {
+       _random = random ?? math.Random(),
+       _schedule = schedule ?? _timer {
     _variants = [
       for (final s in Sfx.values)
         s.varied ? VariantPicker(kSfxVariants, _random) : null,
@@ -371,6 +387,9 @@ class FeedbackService implements GameFeedback {
   final SoundPlayer _sounds;
   final double Function() _clock;
   final math.Random _random;
+
+  /// Runs something [seconds] from now: a [Timer] in the app.
+  final void Function(double seconds, void Function() run) _schedule;
   final _coinChain = CoinPitchChain();
   final _coinHaptic = Throttle(kCoinHapticGap);
   final _countTicks = Throttle(kCountTickGap);
@@ -385,6 +404,21 @@ class FeedbackService implements GameFeedback {
 
   /// Per [Sfx], by index: its files, built once.
   static final _files = [for (final s in Sfx.values) s.files];
+
+  /// When each file last started: [Sfx.index] times [kSfxVariants] plus
+  /// the variant.
+  final _startedAt = Float64List(Sfx.values.length * kSfxVariants)
+    ..fillRange(0, Sfx.values.length * kSfxVariants, double.negativeInfinity);
+
+  /// Jingles waiting their turn, and when the last one started.
+  final _jingles = <({Sfx sound, double pitch, double volume, double pan})>[];
+  bool _jingleDue = false;
+  double _jingleAt = double.negativeInfinity;
+
+  static void _timer(double seconds, void Function() run) => Timer(
+    Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round()),
+    run,
+  );
 
   /// Whether the music bus was last set audible; null before the first
   /// time.
@@ -457,16 +491,51 @@ class FeedbackService implements GameFeedback {
   @override
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
     if (!_sfxOn) return;
+    if (sound.jingle == null) {
+      _playNow(sound, pitch, volume, pan);
+      return;
+    }
+    _jingles.add((sound: sound, pitch: pitch, volume: volume, pan: pan));
+    if (_jingleDue) return;
+    _jingleDue = true;
+    // Even at once it waits for the rest of this frame's jingles, so the
+    // most important one goes first.
+    final wait = math.max(0.0, _jingleAt + kJingleGap - _clock());
+    _schedule(wait, _nextJingle);
+  }
+
+  void _nextJingle() {
+    _jingleDue = false;
+    if (_jingles.isEmpty) return;
+    var first = 0;
+    for (var i = 1; i < _jingles.length; i++) {
+      if (_jingles[i].sound.jingle! < _jingles[first].sound.jingle!) first = i;
+    }
+    final j = _jingles.removeAt(first);
+    _jingleAt = _clock();
+    _playNow(j.sound, j.pitch, j.volume, j.pan);
+    if (_jingles.isEmpty) return;
+    _jingleDue = true;
+    _schedule(kJingleGap, _nextJingle);
+  }
+
+  void _playNow(Sfx sound, double pitch, double volume, double pan) {
+    if (!_sfxOn) return;
     final files = _files[sound.index];
-    var file = files[0];
+    var variant = 0;
     final picker = _variants[sound.index];
     if (picker != null) {
-      file = files[picker.next()];
+      variant = picker.next();
       pitch *= 1 + (_random.nextDouble() * 2 - 1) * kSfxPitchJitter;
       volume *= _decibels((_random.nextDouble() * 2 - 1) * kSfxVolumeJitterDb);
     }
+    final file = files[variant];
+    final now = _clock();
+    final slot = sound.index * kSfxVariants + variant;
+    if (now - _startedAt[slot] < sound.gap) return;
     final length = _sounds.lengthOf(file) / pitch;
-    if (!_voices.admit(sound.priority, _clock(), length)) return;
+    if (!_voices.admit(sound.priority, now, length)) return;
+    _startedAt[slot] = now;
     _sounds.play(file, bus: sound.bus, pitch: pitch, volume: volume, pan: pan);
   }
 
