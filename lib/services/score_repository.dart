@@ -13,6 +13,27 @@ class ScoreEntry {
   final int meters;
   final DateTime date;
 
+  /// The name used when the player hasn't typed one.
+  static const defaultName = 'Climber';
+
+  /// Longest name shown on the leaderboard.
+  static const maxNameLength = 14;
+
+  /// The name to store for what the player typed: trimmed, at most
+  /// [maxNameLength] characters, [defaultName] when empty.
+  static String cleanName(String raw) {
+    final n = raw.trim();
+    if (n.isEmpty) return defaultName;
+    return n.length > maxNameLength ? n.substring(0, maxNameLength) : n;
+  }
+
+  ScoreEntry withName(String name) =>
+      ScoreEntry(name: name, meters: meters, date: date);
+
+  /// Whether [other] is this same run (as stored and read back).
+  bool isSameRun(ScoreEntry other) =>
+      other.date == date && other.meters == meters && other.name == name;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'meters': meters,
@@ -37,6 +58,10 @@ abstract class ScoreRepository {
   /// make the leaderboard.
   Future<int?> submit(ScoreEntry entry);
 
+  /// Renames a run saved with [submit]. Does nothing if it is no longer on
+  /// the leaderboard.
+  Future<void> rename(ScoreEntry entry, String name);
+
   Future<String?> lastName();
   Future<void> saveLastName(String name);
 
@@ -45,12 +70,15 @@ abstract class ScoreRepository {
 }
 
 class LocalScoreRepository implements ScoreRepository {
-  LocalScoreRepository(this._prefs);
+  /// Storage opens in the background, so the app can draw its first frame
+  /// without waiting for it; every call waits for it as needed.
+  LocalScoreRepository([Future<SharedPreferences>? prefs])
+    : _prefsReady = prefs ?? SharedPreferences.getInstance();
 
   static Future<LocalScoreRepository> create() async =>
-      LocalScoreRepository(await SharedPreferences.getInstance());
+      LocalScoreRepository(Future.value(await SharedPreferences.getInstance()));
 
-  final SharedPreferences _prefs;
+  final Future<SharedPreferences> _prefsReady;
 
   static const _kBest = 'best_meters';
   static const _kBoard = 'leaderboard_v1';
@@ -59,11 +87,11 @@ class LocalScoreRepository implements ScoreRepository {
   static const maxEntries = 10;
 
   @override
-  Future<int> bestScore() async => _prefs.getInt(_kBest) ?? 0;
+  Future<int> bestScore() async => (await _prefsReady).getInt(_kBest) ?? 0;
 
   @override
   Future<List<ScoreEntry>> topScores({int limit = maxEntries}) async {
-    final raw = _prefs.getStringList(_kBoard) ?? const [];
+    final raw = (await _prefsReady).getStringList(_kBoard) ?? const [];
     final list = <ScoreEntry>[];
     for (final s in raw) {
       try {
@@ -78,32 +106,48 @@ class LocalScoreRepository implements ScoreRepository {
 
   @override
   Future<int?> submit(ScoreEntry entry) async {
+    final prefs = await _prefsReady;
     if (entry.meters > await bestScore()) {
-      await _prefs.setInt(_kBest, entry.meters);
+      await prefs.setInt(_kBest, entry.meters);
     }
     if (entry.meters <= 0) return null;
     final list = await topScores(limit: 1000)
       ..add(entry)
       ..sort((a, b) => b.meters.compareTo(a.meters));
     final kept = list.take(maxEntries).toList();
-    await _prefs.setStringList(
-      _kBoard,
-      kept.map((e) => jsonEncode(e.toJson())).toList(),
-    );
+    await _saveBoard(kept);
     final rank = kept.indexOf(entry);
     return rank < 0 ? null : rank + 1;
   }
 
   @override
-  Future<String?> lastName() async => _prefs.getString(_kName);
+  Future<void> rename(ScoreEntry entry, String name) async {
+    final list = await topScores(limit: 1000);
+    final i = list.indexWhere(entry.isSameRun);
+    if (i < 0) return;
+    list[i] = entry.withName(name);
+    await _saveBoard(list);
+  }
+
+  Future<void> _saveBoard(List<ScoreEntry> entries) async =>
+      (await _prefsReady).setStringList(
+        _kBoard,
+        entries.map((e) => jsonEncode(e.toJson())).toList(),
+      );
 
   @override
-  Future<void> saveLastName(String name) => _prefs.setString(_kName, name);
+  Future<String?> lastName() async => (await _prefsReady).getString(_kName);
 
   @override
-  Future<int> totalCoins() async => _prefs.getInt(_kCoins) ?? 0;
+  Future<void> saveLastName(String name) async =>
+      (await _prefsReady).setString(_kName, name);
 
   @override
-  Future<void> addCoins(int coins) =>
-      _prefs.setInt(_kCoins, (_prefs.getInt(_kCoins) ?? 0) + coins);
+  Future<int> totalCoins() async => (await _prefsReady).getInt(_kCoins) ?? 0;
+
+  @override
+  Future<void> addCoins(int coins) async {
+    final prefs = await _prefsReady;
+    await prefs.setInt(_kCoins, (prefs.getInt(_kCoins) ?? 0) + coins);
+  }
 }
