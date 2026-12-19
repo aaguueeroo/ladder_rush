@@ -736,8 +736,11 @@ class _TrophyCard extends StatelessWidget {
       label: label,
       child: GestureDetector(
         onTap: () => showTrophyDetail(context, trophy, progress, facts),
+        // The card's own size reaches its content, so it stays centred
+        // whatever its neighbour in the row makes the height.
         child: Stack(
           clipBehavior: Clip.none,
+          fit: StackFit.passthrough,
           children: [
             Positioned.fill(
               child: DecoratedBox(
