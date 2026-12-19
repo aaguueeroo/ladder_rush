@@ -12,6 +12,7 @@ import '../game/tutorial.dart';
 import 'design.dart';
 import 'run_banners.dart';
 import 'slot_toasts.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// Height, coins and the rocket at a glance, around the edges. Each part
@@ -148,6 +149,10 @@ class _HudOverlayState extends State<HudOverlay>
             ),
           ),
         ),
+      if (game.weekly case final w?) ...[
+        const SizedBox(height: 8),
+        WeeklyHudChip(twist: w.twist),
+      ],
       const SizedBox(height: 8),
       RepaintBoundary(child: _ComboChip(game: game)),
     ],

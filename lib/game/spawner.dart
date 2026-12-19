@@ -123,14 +123,16 @@ SpawnKind spawnKindOf(ZoneHazard h) => switch (h) {
 /// With the same seed and rules the rows are the same: power-ups draw from
 /// their own random source, so the upgrades never move the obstacles.
 class Spawner {
-  Spawner({math.Random? random}) : _rng = random ?? math.Random() {
-    _luck = _rng;
-  }
+  Spawner({math.Random? random}) : _random = random ?? math.Random();
 
-  math.Random _rng;
+  /// The source of normal climbs.
+  final math.Random _random;
+
+  /// The layout's source: [_random], or a seeded one in a weekly climb.
+  late math.Random _rng = _random;
 
   /// Power-up luck, apart from the layout in seeded climbs.
-  late math.Random _luck;
+  late math.Random _luck = _random;
 
   SpawnRules rules = SpawnRules.normal;
   double _nextHelmetHeight = double.infinity;
@@ -165,6 +167,8 @@ class Spawner {
     if (seed != null) {
       _rng = math.Random(seed);
       _luck = math.Random(seed ^ 0x5DEECE66);
+    } else {
+      _rng = _luck = _random;
     }
     this.rules = rules;
     final every = rules.helmetEveryMeters;

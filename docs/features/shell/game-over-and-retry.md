@@ -21,6 +21,7 @@ From death to running again takes **one tap**.
 
 ## Design
 
+- **Weekly climb** ([[weekly-climb]]): the weekly strip after a weekly climb, the breakdown part "{n} weekly", and PLAY AGAIN keeps the weekly mode.
 - **Achievements** ([[achievements]]): the breakdown part "{n} trophies"; trophy coins are never doubled.
 - **Zone hazards** ([[zone-hazards]]): five more fall causes.
 

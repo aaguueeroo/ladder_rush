@@ -33,6 +33,7 @@ There are always **3 active missions**, shown with progress bars on the menu, th
 
 ## Design
 
+- **Weekly climb** ([[weekly-climb]]): weekly goal toasts share the toast slot's queue.
 - **Achievements** ([[achievements]]): trophy toasts share the mission toast slot's queue.
 - **Zone hazards** ([[zone-hazards]]): the toast slot also shows hint pills, which go first; two more mission types (gusts, dark neon signs).
 

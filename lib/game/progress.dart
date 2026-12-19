@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'achievements.dart';
 import 'config.dart';
 import 'json_read.dart';
+import 'weekly.dart';
 import 'daily_reward.dart';
 import 'fall_cause.dart';
 import 'missions.dart';
@@ -174,6 +175,7 @@ class Progress {
     this.trophies = const {},
     this.newTrophies = const {},
     this.trophiesBackfilled = false,
+    this.weekly = const WeeklyState(),
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -218,6 +220,9 @@ class Progress {
 
   /// Past progress was checked for trophies once, after the update.
   final bool trophiesBackfilled;
+
+  /// The latest weekly climb and every badge earned.
+  final WeeklyState weekly;
 
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
@@ -270,6 +275,7 @@ class Progress {
     Map<Trophy, DateTime>? trophies,
     Set<Trophy>? newTrophies,
     bool? trophiesBackfilled,
+    WeeklyState? weekly,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -290,6 +296,7 @@ class Progress {
     trophies: trophies ?? this.trophies,
     newTrophies: newTrophies ?? this.newTrophies,
     trophiesBackfilled: trophiesBackfilled ?? this.trophiesBackfilled,
+    weekly: weekly ?? this.weekly,
   );
 
   // ------------------------------------------------------------- rules
@@ -442,6 +449,7 @@ class Progress {
     },
     'newTrophies': [for (final t in newTrophies) t.name],
     'trophiesBackfilled': trophiesBackfilled,
+    'weekly': weekly.toJson(),
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -507,6 +515,7 @@ class Progress {
           if (trophyNames[n] != null) trophyNames[n]!,
       },
       trophiesBackfilled: jsonBool(j['trophiesBackfilled']) ?? false,
+      weekly: WeeklyState.fromJson(obj('weekly')),
     );
   }
 }

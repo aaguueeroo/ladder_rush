@@ -14,6 +14,7 @@ import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'name_dialog.dart';
 import 'reward_button.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// From the fall to climbing again in one tap: how far, what was gained,
@@ -63,6 +64,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   /// What the coins row shows: the climb's coins once counted, doubled by
   /// the ×2, plus the rank-up's once they have flown in.
   bool _coinsCounted = false;
+
+  /// The weekly strip's news (a new weekly best, goals reached) is out:
+  /// after the score, and after its NEW BEST!.
+  bool _weeklyShown = false;
+  static const _weeklyDelay = Duration(milliseconds: 300);
   bool _missionCoinsIn = false;
   _Double _double = _Double.none;
   int get _coinsShown =>
@@ -147,6 +153,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   void _afterScore() {
     if (_newBest && !_celebrated) _celebrate();
     setState(() => _coinsCounted = true);
+    _after(_weeklyDelay, () => setState(() => _weeklyShown = true));
     _after(_coinTime, _showDouble);
     for (var i = 0; i < r.missions.length; i++) {
       _after(_coinTime + _missionGap * i, () => _revealMission(i));
@@ -176,6 +183,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     setState(() {
       _celebrated = _newBest;
       _coinsCounted = true;
+      _weeklyShown = true;
       _missionsShown = r.missions;
     });
     _showDouble();
@@ -292,7 +300,9 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               '${formatCount(total)} coins, doubled with your supporter '
                   'bonus.',
           };
-    return 'Game over. ${r.cause.message}. ${r.meters} meters. $status $coins';
+    final weekly = r.weekly == null ? '' : ' ${WeeklyStrip.spoken(r.weekly!)}';
+    return 'Game over. ${r.cause.message}. ${r.meters} meters. $status $coins'
+        '$weekly';
   }
 
   @override
@@ -369,6 +379,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         child: _coins(),
       ),
       const SizedBox(height: 16),
+      if (r.weekly case final w?) ...[
+        WeeklyStrip(result: w, revealed: _weeklyShown),
+        const SizedBox(height: 16),
+      ],
       MissionsWell(missions: _missionsShown),
       const SizedBox(height: 24),
       SizedBox(
@@ -378,7 +392,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
           semanticLabel: 'Play again',
           icon: Icons.replay_rounded,
           big: true,
-          onPressed: () => _leave(game.startRun),
+          onPressed: () => _leave(game.playAgain),
         ),
       ),
       const SizedBox(height: 16),
@@ -510,6 +524,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
       if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
       if (r.missionCoins > 0) '${formatCount(r.missionCoins)} missions',
+      if (r.weeklyCoins > 0) '${formatCount(r.weeklyCoins)} weekly',
       if (r.trophyCoins > 0) '${formatCount(r.trophyCoins)} trophies',
       if (_double == _Double.video) '${formatCount(r.doubleableCoins)} doubled',
       if (_double == _Double.supporter)

@@ -12,6 +12,7 @@ import 'design.dart';
 import 'hazard_copy.dart';
 import 'mission_copy.dart';
 import 'trophies_screen.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// One pill of the slot.
@@ -100,6 +101,10 @@ class _SlotToastsState extends State<SlotToasts>
       ),
       'Mission complete! ${missionDescription(mission)}',
     ),
+    WeeklyGoalReached(:final goal, :final week) => () {
+      final (pill, spoken) = weeklyGoalToast(goal, week);
+      return _SlotItem(pill, spoken);
+    }(),
     TrophyUnlocked(:final trophy) => _SlotItem(
       trophyPill(trophy),
       trophySpoken(trophy),

@@ -10,6 +10,7 @@ import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import 'design.dart';
 import 'format.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// One banner of the queue.
@@ -104,10 +105,16 @@ class _BannerQueueState extends State<BannerQueue>
         const Duration(milliseconds: 1600),
         "You're ready! $coins coins.",
       ),
+      WeeklyStarted(:final twist) => _Banner(
+        weeklyBanner(twist),
+        const Duration(milliseconds: 1800),
+        weeklyBannerSpoken(twist),
+      ),
       CloseCallMade() ||
       MissionCompleted() ||
       HazardHintShown() ||
-      TrophyUnlocked() => null,
+      TrophyUnlocked() ||
+      WeeklyGoalReached() => null,
     };
     if (banner == null) return;
     if (_waiting.length >= _maxWaiting) _waiting.removeFirst();

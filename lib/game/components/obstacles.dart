@@ -599,6 +599,46 @@ class PotThrower extends Entity {
   );
 }
 
+/// The pigeon facing right, its wing raised by [flap] (-1 to 1).
+void _drawPigeon(Canvas canvas, double flap) {
+  _hazardBase(canvas, _pigeonSilhouette);
+  canvas.drawOval(_pigeonBody, _fill(Palette.pigeon));
+  canvas.drawCircle(const Offset(14, -6), 7, _fill(Palette.pigeonNeck));
+  canvas.drawCircle(const Offset(15, -8), 6, _fill(Palette.pigeon));
+  canvas.drawCircle(const Offset(17, -9), 2.5, _fill(Palette.uiCream));
+  canvas.drawCircle(const Offset(17, -9), 1.6, _fill(Palette.uiInk));
+  canvas.drawPath(_pigeonBeak, _fill(Palette.warning));
+  if (flap != 0) {
+    canvas
+      ..save()
+      ..translate(0, -4)
+      ..scale(1, flap)
+      ..drawPath(_pigeonWing, _fill(Palette.pigeonWing))
+      ..restore();
+  }
+}
+
+/// The game's pigeon (wing up) or flower pot, still, centred in a box of
+/// [size]: the weekly twists' icons.
+void paintHazardGlyph(Canvas canvas, Size size, {required bool pigeon}) {
+  // The drawings' bounds in their own units.
+  final bounds = pigeon
+      ? const Rect.fromLTRB(-17, -23, 28, 10)
+      : const Rect.fromLTRB(-14, -23, 14, 13);
+  final scale = math.min(size.width, size.height) / bounds.longestSide;
+  canvas
+    ..save()
+    ..translate(size.width / 2, size.height / 2)
+    ..scale(scale)
+    ..translate(-bounds.center.dx, -bounds.center.dy);
+  if (pigeon) {
+    _drawPigeon(canvas, 1);
+  } else {
+    _drawPot(canvas, 0, 0);
+  }
+  canvas.restore();
+}
+
 void _drawPot(Canvas canvas, double x, double y, [double angle = 0]) {
   canvas
     ..save()
@@ -751,23 +791,9 @@ class Pigeon extends Entity with Hazard {
         ..drawPath(_flightLine, _flightLinePaint)
         ..restore();
     }
-    final dir = fromLeft ? 1.0 : -1.0;
-    final flap = math.sin(game.elapsed * 22);
     canvas.save();
-    canvas.scale(dir, 1);
-    _hazardBase(canvas, _pigeonSilhouette);
-    canvas.drawOval(_pigeonBody, _fill(Palette.pigeon));
-    canvas.drawCircle(const Offset(14, -6), 7, _fill(Palette.pigeonNeck));
-    canvas.drawCircle(const Offset(15, -8), 6, _fill(Palette.pigeon));
-    canvas.drawCircle(const Offset(17, -9), 2.5, _fill(Palette.uiCream));
-    canvas.drawCircle(const Offset(17, -9), 1.6, _fill(Palette.uiInk));
-    canvas.drawPath(_pigeonBeak, _fill(Palette.warning));
-    if (flap != 0) {
-      canvas
-        ..translate(0, -4)
-        ..scale(1, flap)
-        ..drawPath(_pigeonWing, _fill(Palette.pigeonWing));
-    }
+    canvas.scale(fromLeft ? 1.0 : -1.0, 1);
+    _drawPigeon(canvas, math.sin(game.elapsed * 22));
     canvas.restore();
     // Edge warning before it swoops in.
     if (isWarning) _drawWarning(canvas, fromLeft ? 62 : -62, 0, game.elapsed);

@@ -1,5 +1,6 @@
 import 'achievements.dart';
 import 'missions.dart';
+import 'weekly.dart';
 import 'zone_hazards.dart';
 
 /// Moments of a run the UI shows as banners, toasts or announcements.
@@ -64,4 +65,20 @@ class TrophyUnlocked extends GameEvent {
   const TrophyUnlocked(this.trophy);
 
   final Trophy trophy;
+}
+
+/// A weekly climb began: its twist's banner.
+class WeeklyStarted extends GameEvent {
+  const WeeklyStarted(this.twist);
+
+  final WeeklyTwist twist;
+}
+
+/// A weekly goal reached for the first time this week; its coins are in
+/// the climb's.
+class WeeklyGoalReached extends GameEvent {
+  const WeeklyGoalReached(this.goal, this.week);
+
+  final WeeklyGoal goal;
+  final WeekId week;
 }

@@ -59,7 +59,7 @@ class Sky extends Component with HasGameReference<LadderRushGame> {
 
   @override
   void render(Canvas canvas) {
-    final meters = game.distance / kUnitsPerMeter;
+    final meters = game.skyMeters;
     _updateShader(meters);
     canvas.drawRect(_leftMargin, _paint);
     canvas.drawRect(_rightMargin, _paint);

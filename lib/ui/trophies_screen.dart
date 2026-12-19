@@ -12,6 +12,7 @@ import '../services/feedback.dart';
 import 'design.dart';
 import 'format.dart';
 import 'trophy_copy.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 // ---------------------------------------------------------- medallion
@@ -473,6 +474,14 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
       }
       children.add(const SizedBox(height: 12));
     }
+    children.add(
+      WeeklyBadgesGroup(
+        badges: p.weekly.badges,
+        now: widget.game.progress.clock(),
+        header: (n) =>
+            GroupHeader(name: 'WEEKLY BADGES', count: n, total: null),
+      ),
+    );
     return ListView(
       padding: EdgeInsets.fromLTRB(
         24,

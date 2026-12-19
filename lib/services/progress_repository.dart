@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/achievements.dart';
 import '../game/daily_reward.dart';
+import '../game/weekly.dart';
 import '../game/missions.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
@@ -257,6 +258,29 @@ class ProgressStore extends ChangeNotifier
 
   /// TROPHIES was opened.
   void seeTrophies() => _update((p) => p.seeTrophies());
+
+  // ------------------------------------------------------ weekly climb
+
+  /// This week's climb as the clock sees it now.
+  WeeklyView get weekly => _value.weekly.viewAt(clock());
+
+  /// The weekly dialog was opened: the tile's dot goes.
+  void seeWeekly() =>
+      _update((p) => _weekly(p, p.weekly.see(WeekId.of(clock()))));
+
+  /// Weekly goal [i] reached in a climb of [week]: true once a week, false
+  /// after that or for a week older than one played.
+  bool reachWeeklyGoal(WeekId week, int i) =>
+      _update((p) => _weekly(p, p.weekly.reach(week, i)), waitForLoad: false);
+
+  /// A weekly climb of [week] ended at [meters].
+  void recordWeeklyClimb(WeekId week, int meters) => _update(
+    (p) => _weekly(p, p.weekly.climbed(week, meters)),
+    waitForLoad: false,
+  );
+
+  static Progress? _weekly(Progress p, WeeklyState? w) =>
+      w == null ? null : p.copyWith(weekly: w);
 
   // ---------------------------------------------------------- the daily
 

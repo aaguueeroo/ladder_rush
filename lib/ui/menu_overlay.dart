@@ -17,6 +17,7 @@ import 'settings_sheet.dart';
 import 'shop_screen.dart';
 import 'supporter_pack_dialog.dart';
 import 'trophies_screen.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// The home screen over the idle building: start a climb in one tap. The
@@ -66,6 +67,16 @@ class _MenuOverlayState extends State<MenuOverlay>
   void _celebrate() {
     if (mounted && game.status.value == GameStatus.menu) {
       showDueCelebration(context, game);
+    }
+  }
+
+  /// The square buttons' gap: four 72 tiles fit an iPhone SE's 327.
+  static const _tileGap = 12.0;
+
+  /// The weekly dialog, then maybe a weekly climb.
+  Future<void> _openWeekly() async {
+    if (await showWeeklyDialog(context, game) && mounted) {
+      game.startRun(weekly: true);
     }
   }
 
@@ -359,6 +370,8 @@ class _MenuOverlayState extends State<MenuOverlay>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            WeeklyTile(game: game, onTap: _openWeekly),
+            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.storefront_rounded,
               label: 'SHOP',
@@ -366,7 +379,7 @@ class _MenuOverlayState extends State<MenuOverlay>
               dot: shopDot,
               onTap: _openShop,
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.checklist_rounded,
               label: 'MISSIONS',
@@ -375,16 +388,14 @@ class _MenuOverlayState extends State<MenuOverlay>
                   ? 'Missions, rank up ready'
                   : 'Missions, $done of 3 done',
               dot: rankUp,
-              footer: _MissionPips(
-                done: [for (final m in p.missions) m.isDone],
-              ),
+              footer: GoalPips(done: [for (final m in p.missions) m.isDone]),
               onTap: () => showMissionsPanel(
                 context,
                 progress: game.progress,
                 chip: _coinChip,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.emoji_events_rounded,
               label: 'SCORES',
@@ -397,30 +408,4 @@ class _MenuOverlayState extends State<MenuOverlay>
       ],
     );
   }
-}
-
-/// Three pips under MISSIONS: green for each mission done.
-class _MissionPips extends StatelessWidget {
-  const _MissionPips({required this.done});
-
-  final List<bool> done;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final (i, d) in done.indexed) ...[
-        if (i > 0) const SizedBox(width: 3),
-        Container(
-          width: 14,
-          height: 4,
-          decoration: BoxDecoration(
-            color: d ? Palette.success : Palette.creamDeep,
-            borderRadius: BorderRadius.circular(2),
-            border: d ? null : Border.all(color: Palette.uiInk, width: 1),
-          ),
-        ),
-      ],
-    ],
-  );
 }

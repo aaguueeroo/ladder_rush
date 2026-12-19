@@ -408,6 +408,33 @@ class NotificationDot extends StatelessWidget {
   );
 }
 
+/// Three pips under a square button (MISSIONS, WEEKLY): green for each
+/// goal done.
+class GoalPips extends StatelessWidget {
+  const GoalPips({super.key, required this.done});
+
+  final List<bool> done;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, d) in done.indexed) ...[
+        if (i > 0) const SizedBox(width: 3),
+        Container(
+          width: 14,
+          height: 4,
+          decoration: BoxDecoration(
+            color: d ? Palette.success : Palette.creamDeep,
+            borderRadius: BorderRadius.circular(2),
+            border: d ? null : Border.all(color: Palette.uiInk, width: 1),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 Widget _withDot(Widget child, bool dot) => !dot
     ? child
     : Stack(
@@ -491,18 +518,26 @@ class RoundIconButton extends StatelessWidget {
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.label,
     required this.semanticLabel,
     required this.onTap,
     this.color = Palette.uiCream,
+    this.ink = Palette.uiInk,
     this.dot = false,
     this.footer,
-  });
+  }) : assert((icon == null) != (glyph == null));
 
   static const size = 72.0;
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Drawn instead of [icon], 30 square.
+  final Widget? glyph;
+
+  /// The icon and label colour.
+  final Color ink;
   final String label;
   final String semanticLabel;
   final VoidCallback onTap;
@@ -529,14 +564,14 @@ class SquareIconButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 30, color: Palette.uiInk),
+              glyph ?? Icon(icon, size: 30, color: ink),
               Text(
                 label,
                 maxLines: 1,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
-                  color: Palette.uiInk,
+                  color: ink,
                   height: 1.2,
                 ),
               ),

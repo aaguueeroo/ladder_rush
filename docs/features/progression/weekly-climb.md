@@ -243,3 +243,7 @@ Banner: the name in capitals ("POT LUCK") over the short rule.
 - Pure `lib/game/weekly.dart` (week id, twist, goals); twists are parameters passed to the game and spawner at `startRun`, not special cases scattered in the code.
 - **WEEKLY is a square tile, not a card,** because the menu's bottom group can't grow without covering the climber on an iPhone SE; the twist, days left and best live in the weekly dialog, which is also the twist intro.
 - **PLAY AGAIN keeps the mode** (weekly stays weekly), so retrying a weekly climb stays one tap.
+- **Same building for everyone:** the layout comes only from the week's seed (`WeekId.seed`); power-ups are drawn from a second seeded source, so Lucky Finds levels change which rows become power-ups but never the rest of the building.
+- **Only the latest week is stored** (`WeeklyState`): a clock moved back to an older week can climb it but earns nothing, and never touches the newer week's goals or best.
+- **Weekly goal coins are never doubled** by the game-over ×2, like trophy coins.
+- The weekly leaderboard IDs (`iosWeeklyLeaderboardId`, `androidWeeklyLeaderboardId` in `game_services_config.dart`) are empty: the weekly best stays on the phone until they're set.

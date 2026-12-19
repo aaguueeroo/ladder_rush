@@ -13,6 +13,13 @@ abstract final class GameServicesConfig {
   /// leaderboard name (looks like `CgkI...`).
   static const androidLeaderboardId = '';
 
+  /// Optional: a second leaderboard for the weekly climb's best, set up
+  /// with a weekly reset (Game Center: a recurring leaderboard; Play
+  /// Games: read with the weekly time scope). Empty: the weekly best
+  /// stays on the phone.
+  static const iosWeeklyLeaderboardId = '';
+  static const androidWeeklyLeaderboardId = '';
+
   /// Achievement IDs per trophy (App Store Connect > Game Center >
   /// Achievements; Play Console > Play Games Services > Achievements, the
   /// "in total" ones as incremental with the trophy's goal as steps).

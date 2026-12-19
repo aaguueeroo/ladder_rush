@@ -326,3 +326,11 @@ const int kSupporterCoins = 2000;
 /// `--dart-define=SCREENSHOTS=true`: the store screenshots mode (seeded
 /// progress, staged moments, caption bands; no prices, no videos).
 const bool kScreenshots = bool.fromEnvironment('SCREENSHOTS');
+
+// ---------------------------------------------------------- weekly climb
+
+/// Night Shift: the sky and the building's lights as at this height.
+const double kNightShiftSkyMeters = 1600;
+
+/// The twist banner waits for the start transition (seconds).
+const double kWeeklyBannerDelay = 0.5;
