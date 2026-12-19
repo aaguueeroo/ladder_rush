@@ -15,20 +15,40 @@ import 'widgets.dart';
 
 /// One banner of the queue.
 class _Banner {
-  const _Banner(this.child, this.duration, this.announcement);
+  const _Banner(
+    this.child,
+    this.duration,
+    this.announcement, {
+    this.event,
+    this.coinsKey,
+    this.coinsAfter = Duration.zero,
+  });
 
   final Widget child;
   final Duration duration;
   final String announcement;
+
+  /// A banner with coins: they fly from [coinsKey], [coinsAfter] it starts.
+  final GameEvent? event;
+  final GlobalKey? coinsKey;
+  final Duration coinsAfter;
 }
+
+/// Where a reward's coins fly from, once its banner or toast is ready
+/// (null: it never showed, the coins land at once).
+typedef CoinsShown = void Function(GameEvent reward, Rect? from);
 
 /// Banners in the middle of the climb (zones, NEW BEST!, ROCKET!, the end
 /// of the tutorial): one at a time, first in first out, at most 3 waiting,
 /// centred at 30% of the screen height. Never takes a touch.
 class BannerQueue extends StatefulWidget {
-  const BannerQueue({super.key, required this.game});
+  const BannerQueue({super.key, required this.game, this.onCoins});
 
   final LadderRushGame game;
+
+  /// Zone coins: 500 ms into their banner, once its pop has settled; the
+  /// tutorial's: 1,350 ms in, as it fades.
+  final CoinsShown? onCoins;
 
   @override
   State<BannerQueue> createState() => _BannerQueueState();
@@ -39,12 +59,15 @@ class _BannerQueueState extends State<BannerQueue>
   static const _maxWaiting = 3;
   static const _inTime = Duration(milliseconds: 400);
   static const _outTime = Duration(milliseconds: 250);
+  static const _zoneCoinsAfter = Duration(milliseconds: 500);
+  static const _tutorialCoinsAfter = Duration(milliseconds: 1350);
 
   final _waiting = Queue<_Banner>();
   _Banner? _current;
   late final AnimationController _in;
   late final AnimationController _out;
   Timer? _timer;
+  Timer? _coinsTimer;
   late final StreamSubscription<GameEvent> _events;
 
   @override
@@ -59,14 +82,19 @@ class _BannerQueueState extends State<BannerQueue>
   void dispose() {
     _events.cancel();
     _timer?.cancel();
+    _coinsTimer?.cancel();
     _in.dispose();
     _out.dispose();
     super.dispose();
   }
 
   void _onEvent(GameEvent e) {
+    final coinsKey = e.coinsEarned > 0 ? GlobalKey() : null;
     final banner = switch (e) {
       ZoneReached(:final zone, :final meters, :final coins) => _Banner(
+        event: e,
+        coinsKey: coinsKey,
+        coinsAfter: _zoneCoinsAfter,
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -82,7 +110,7 @@ class _BannerQueueState extends State<BannerQueue>
                   color: Palette.uiGold,
                 ),
                 const SizedBox(width: 6),
-                const CoinIcon(size: 20),
+                CoinIcon(key: coinsKey, size: 20),
               ],
             ),
           ],
@@ -101,7 +129,15 @@ class _BannerQueueState extends State<BannerQueue>
         'Rocket!',
       ),
       TutorialFinished(:final coins) => _Banner(
-        const OutlinedText("You're ready!", size: 48, color: Palette.uiGold),
+        event: e,
+        coinsKey: coinsKey,
+        coinsAfter: _tutorialCoinsAfter,
+        OutlinedText(
+          "You're ready!",
+          key: coinsKey,
+          size: 48,
+          color: Palette.uiGold,
+        ),
         const Duration(milliseconds: 1600),
         "You're ready! $coins coins.",
       ),
@@ -117,7 +153,7 @@ class _BannerQueueState extends State<BannerQueue>
       WeeklyGoalReached() => null,
     };
     if (banner == null) return;
-    if (_waiting.length >= _maxWaiting) _waiting.removeFirst();
+    if (_waiting.length >= _maxWaiting) _coinsOf(_waiting.removeFirst(), null);
     _waiting.add(banner);
     if (_current == null) _next();
   }
@@ -139,11 +175,21 @@ class _BannerQueueState extends State<BannerQueue>
       b.announcement,
       Directionality.of(context),
     );
+    if (b.coinsKey case final key?) {
+      _coinsTimer = Timer(b.coinsAfter, () {
+        if (mounted) _coinsOf(b, rectOf(key));
+      });
+    }
     _timer = Timer(b.duration - _outTime, () async {
       if (!mounted) return;
       await _out.forward(from: 0);
       _next();
     });
+  }
+
+  void _coinsOf(_Banner b, Rect? from) {
+    final e = b.event;
+    if (e != null) widget.onCoins?.call(e, from);
   }
 
   @override

@@ -211,4 +211,5 @@ Second Wind offer with the ring at 5. iPhone 18 Pro, iOS simulator.
 - `game.lastResult` (`RunResult`) carries the breakdown (`coinsPicked`, `closeCallCoins`, `zoneCoins`, `missionCoins`, `totalCoins`), `cause` (a `FallCause`, whose `message` is the cause line), `isNewBest`, `isFirstClimb`, `rankUp` and the missions before and after the climb. The Second Wind cost is already taken out of `coins`.
 - The balance chip straddles the panel's edge instead of getting its own row so the panel doesn't grow on small phones, and sits top right like the HUD's chip, so the wallet is in the same place during and after a climb.
 - The coins row never counts down as its coins fly: it is the climb's result and the breakdown under it explains it.
+- The balance chip's `CoinLedger` reserves the climb's and the rank-up's coins before the first build (they are already saved), so it never shows the new balance and then drops. A supporter's ×2 grows the bank before it flies; a video's ×2 is its own flight.
 - Taps are ignored for 300 ms rather than 0.45 s: with `kDeathDelay` at 0.9 s, 0.45 s would break the "PLAY AGAIN tappable within 1.2 s of impact" test.

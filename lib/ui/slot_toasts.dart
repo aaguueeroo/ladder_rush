@@ -11,16 +11,20 @@ import '../game/palette.dart';
 import 'design.dart';
 import 'hazard_copy.dart';
 import 'mission_copy.dart';
+import 'run_banners.dart';
 import 'trophies_screen.dart';
 import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// One pill of the slot.
 class _SlotItem {
-  const _SlotItem(this.pill, this.spoken, {this.isPast});
+  const _SlotItem(this.pill, this.spoken, {this.isPast, this.coins});
 
   final ToastPill pill;
   final String spoken;
+
+  /// A reward's toast: its event and the key of the coin after its amount.
+  final (GameEvent, GlobalKey)? coins;
 
   /// Hint pills: shown until this is true (at most [kHintMaxHold] s), and
   /// always before the waiting toasts.
@@ -34,10 +38,13 @@ class _SlotItem {
 /// behind a banner. A hint is time-critical: it goes first, and a toast on
 /// screen when one comes is cut short.
 class SlotToasts extends StatefulWidget {
-  const SlotToasts({super.key, required this.events});
+  const SlotToasts({super.key, required this.events, this.onCoins});
 
   /// The climb's events ([LadderRushGame.events]).
   final Stream<GameEvent> events;
+
+  /// A trophy's or weekly goal's coins, once its toast is fully in.
+  final CoinsShown? onCoins;
 
   @override
   State<SlotToasts> createState() => _SlotToastsState();
@@ -110,13 +117,18 @@ class _SlotToastsState extends State<SlotToasts>
       'Mission complete! ${missionDescription(mission)}',
     ),
     WeeklyGoalReached(:final goal, :final week) => () {
-      final (pill, spoken) = weeklyGoalToast(goal, week);
-      return _SlotItem(pill, spoken);
+      final key = GlobalKey();
+      final (pill, spoken) = weeklyGoalToast(goal, week, coinKey: key);
+      return _SlotItem(pill, spoken, coins: goal.isBadge ? null : (e, key));
     }(),
-    TrophyUnlocked(:final trophy) => _SlotItem(
-      trophyPill(trophy),
-      trophySpoken(trophy),
-    ),
+    TrophyUnlocked(:final trophy) => () {
+      final key = GlobalKey();
+      return _SlotItem(
+        trophyPill(trophy, coinKey: key),
+        trophySpoken(trophy),
+        coins: (e, key),
+      );
+    }(),
     _ => null,
   };
 
@@ -164,6 +176,10 @@ class _SlotToastsState extends State<SlotToasts>
         Directionality.of(context),
       );
       await _show.forward(from: 0);
+      if (!mounted) return;
+      if (item.coins case (final e, final key)) {
+        widget.onCoins?.call(e, rectOf(key));
+      }
       await _holdFor(item);
       if (!mounted) return;
       await _show.reverse();

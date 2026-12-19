@@ -154,16 +154,19 @@ class _MenuOverlayState extends State<MenuOverlay>
     if (!p.trophiesBackfilled) {
       final best = await _best;
       if (!mounted) return;
-      // The coins are banked now and fly in on COLLECT.
-      _coinChip.currentState?.hold();
+      // The coins are banked now and fly in on COLLECT; the chip keeps
+      // its old number until they land.
       final earned = game.progress.backfillTrophies(best: best);
-      if (earned.isEmpty) _coinChip.currentState?.release();
       if (earned.isNotEmpty) {
+        final coins = _coinChip.currentState?.ledger.reserve(
+          earned.fold(0, (n, t) => n + t.coins),
+        );
         await showBackfillPopup(
           context,
           game: game,
           trophies: earned,
           chip: _coinChip,
+          coins: coins,
         );
         if (!mounted || game.status.value != GameStatus.menu) return;
       }

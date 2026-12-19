@@ -391,3 +391,4 @@ Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
 - Close-call flights use `easeOutCubic` and bend toward the right edge (other flights `easeInCubic` with an upward bend) so they leave the climber's next floors at once: the player is dodging there.
 - The chip shows the total minus the coins in the air, not a frozen number: a frozen chip would swallow the coins picked up during a flight, and overlapping flights would land on wrong totals.
 - Coins in the air land at once when the climb stops, so the Second Wind dialog's chip and game over start from the true total.
+- The HUD keeps the coins in the air in a `CoinLedger` passed to its `CoinChip`. A reward's coins are reserved in the same turn the game adds them (game events reach listeners before the frame's build); reserved later, the chip would show them and then drop. Banners and toasts call back with the event when its coins may leave (`onCoins`).
