@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
+import '../game/buildings.dart';
 import '../game/components/pickups.dart';
 import '../game/palette.dart';
 import '../services/feedback.dart';
 import 'design.dart';
 import 'format.dart';
+import 'season_copy.dart';
 
 // The shared design system of the menu spec. Screens are built from these
 // pieces only; they don't invent colours, sizes or motion.
@@ -2682,7 +2684,7 @@ class ToastPill extends StatelessWidget {
     super.key,
     required this.leading,
     required this.title,
-    required this.line,
+    this.line = '',
     this.lineAlpha = 0.85,
     this.trailing,
   });
@@ -2697,7 +2699,6 @@ class ToastPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
     return Container(
       constraints: const BoxConstraints(maxWidth: 340),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
@@ -2724,28 +2725,30 @@ class ToastPill extends StatelessWidget {
                     decoration: TextDecoration.none,
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        line,
-                        maxLines: large ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Palette.uiCream.withValues(alpha: lineAlpha),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          decoration: TextDecoration.none,
+                if (line.isNotEmpty || trailing != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          line,
+                          // A mission's description may take two lines.
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Palette.uiCream.withValues(alpha: lineAlpha),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.none,
+                          ),
                         ),
                       ),
-                    ),
-                    if (trailing != null) ...[
-                      const SizedBox(width: 4),
-                      trailing!,
+                      if (trailing != null) ...[
+                        const SizedBox(width: 4),
+                        trailing!,
+                      ],
                     ],
-                  ],
-                ),
+                  ),
               ],
             ),
           ),
@@ -2920,6 +2923,12 @@ class Confetti extends StatefulWidget {
       duration = const Duration(milliseconds: 1600),
       fall = 1.1;
 
+  /// Over the whole screen, for a stage clear.
+  const Confetti.big({super.key})
+    : pieces = 80,
+      duration = const Duration(milliseconds: 2400),
+      fall = 1.1;
+
   final int pieces;
   final Duration duration;
 
@@ -3080,4 +3089,104 @@ class _MagnetPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MagnetPainter old) => false;
+}
+
+/// The season pill (buildings-and-stages spec, Season identity): the
+/// season's icon and "Stage 2 · Autumn" on its chip tint. On the city map
+/// and the stage-clear celebration; it scales its text down to fit.
+class SeasonChip extends StatelessWidget {
+  const SeasonChip({super.key, required this.stage});
+
+  final int stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = seasonLook(Season.of(stage));
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: look.chip,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Palette.uiInk, width: 2),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(look.icon, size: 16, color: Palette.uiInk),
+              const SizedBox(width: 6),
+              Text(
+                stageLine(stage),
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Palette.uiInk,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The unlock burst: 16 gold and cream pieces fly out while the card
+/// bounces (1 → 1.12 → 1).
+class UnlockBurst extends StatelessWidget {
+  const UnlockBurst({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduceMotionOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 400),
+      builder: (_, t, child) => CustomPaint(
+        foregroundPainter: _BurstPainter(t),
+        child: Transform.scale(
+          scale: 1 + 0.12 * math.sin(Curves.elasticOut.transform(t) * math.pi),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.t);
+
+  final double t;
+  final _paint = Paint();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    final c = size.center(Offset.zero);
+    for (var i = 0; i < 16; i++) {
+      final a = i * 2 * math.pi / 16;
+      final d = 20 + 60 * t;
+      _paint.color = (i.isEven ? Palette.uiGold : Palette.uiCream).withValues(
+        alpha: 1 - t,
+      );
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: c + Offset(math.cos(a), math.sin(a)) * d,
+          width: 6,
+          height: 6,
+        ),
+        _paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BurstPainter old) => old.t != t;
 }

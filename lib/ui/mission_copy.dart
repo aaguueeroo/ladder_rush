@@ -1,8 +1,9 @@
 import '../game/config.dart';
 import '../game/missions.dart';
 
-/// The player-facing description of [m], from the missions spec's Copy.
-String missionDescription(Mission m) {
+/// The player-facing description of [m], from the missions spec's Copy;
+/// [building] is the current building's name.
+String missionDescription(Mission m, {required String building}) {
   final n = m.goal;
   String count(String one, String many) => n == 1 ? one : many;
   return switch (m.type) {
@@ -25,5 +26,13 @@ String missionDescription(Mission m) {
     MissionType.gusts => 'Ride out $n ${count('gust', 'gusts')} in one climb',
     MissionType.neonSigns =>
       'Pass $n dark ${count('neon sign', 'neon signs')} in one climb',
+    MissionType.buildings =>
+      'Clear $n ${count('building', 'buildings')} in total',
+    MissionType.threeQuarters =>
+      'Reach $kThreeQuartersPercent% of the $building in one climb',
   };
 }
+
+/// [missionDescription] for the screen reader: no "%".
+String missionSpoken(Mission m, {required String building}) =>
+    missionDescription(m, building: building).replaceAll('%', ' percent');

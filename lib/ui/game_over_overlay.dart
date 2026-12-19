@@ -18,7 +18,9 @@ import 'missions_panel.dart';
 import 'name_dialog.dart';
 import 'reward_button.dart';
 import 'skill_copy.dart';
+import 'season_copy.dart';
 import 'skills_row.dart';
+import 'stage_clear.dart';
 import 'weekly_ui.dart';
 import 'widgets.dart';
 
@@ -62,8 +64,14 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     parent: _score,
     curve: Curves.easeOutCubic,
   );
-  late final _fadeIn = AnimationController(vsync: this, duration: Motion.small)
-    ..forward();
+  late final _fadeIn = AnimationController(vsync: this, duration: Motion.small);
+
+  /// The stage-clear celebration and its reward card come first, after
+  /// the Sky Palace; the panel's sequence starts once it is collected.
+  late bool _stageLayer = r.stageReward != null;
+
+  /// The stage reward's coins, already saved, flown in by COLLECT.
+  late final CoinsInAir _rewardCoins;
 
   /// False for the first [_tapGuard].
   bool _armed = false;
@@ -158,25 +166,38 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     // Already saved: the balance shows them as they land.
     _bank = _inAir.reserve(r.coins);
     _rankUpCoins = _inAir.reserve(r.missionCoins);
+    _rewardCoins = _inAir.reserve(r.stageReward?.coins ?? 0);
     game.trophiesOpen.addListener(_onTrophiesOpen);
     _score.addListener(_onScoreTick);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (reduceMotionOf(context)) {
-        _skip();
-      } else if (r.cleared) {
-        // The title stamps in with the confetti, and the coins count up
-        // from the first frame.
-        setState(() => _celebrated = true);
-        _afterScore();
-      } else {
-        _after(_scoreDelay, _score.forward);
-        _score.addStatusListener((s) {
-          if (s == AnimationStatus.completed) _afterScore();
-        });
-      }
-    });
+    if (!_stageLayer) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    }
     _after(_tapGuard, () => _armed = true);
+  }
+
+  /// The stage reward was collected: the panel comes in.
+  void _onStageCollected() {
+    setState(() => _stageLayer = false);
+    _start();
+  }
+
+  /// The panel comes in and its sequence plays.
+  void _start() {
+    if (!mounted) return;
+    _fadeIn.forward();
+    if (reduceMotionOf(context)) {
+      _skip();
+    } else if (r.cleared) {
+      // The title stamps in with the confetti, and the coins count up
+      // from the first frame.
+      setState(() => _celebrated = true);
+      _afterScore();
+    } else {
+      _after(_scoreDelay, _score.forward);
+      _score.addStatusListener((s) {
+        if (s == AnimationStatus.completed) _afterScore();
+      });
+    }
     _after(_nameDelay, _maybeAskName);
   }
 
@@ -457,10 +478,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       final stage = next == null ? ' Stage ${b.stage.number} cleared!' : '';
       final meters = next == null ? '' : ' ${r.meters} meters.';
       final upNext = next == null
-          ? ''
+          ? ' Up next, ${stageSpoken(b.stage.number + 1)}. $_nextStageLine'
           : ' Up next, the ${next.name}, roof at ${next.roofMeters} meters.';
       return '${b.def.name} cleared!$stage$meters $coins $balance$upNext '
-          '${_skillsLine(b)}';
+          '$_skillsLine';
     }
     final meters = b == null
         ? '${r.meters} meters.'
@@ -478,6 +499,16 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final reward = r.stageReward;
+    if (_stageLayer && reward != null) {
+      return StageClearLayer(
+        game: game,
+        reward: reward,
+        coins: _rewardCoins,
+        ledger: _inAir,
+        onDone: _onStageCollected,
+      );
+    }
     // The panel steps aside while TROPHIES is open over it.
     return ValueListenableBuilder(
       valueListenable: widget.game.trophiesOpen,
@@ -548,7 +579,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         _missionsLine(),
         const SizedBox(height: 16),
       ] else ...[
-        MissionsWell(missions: _missionsShown),
+        MissionsWell(
+          missions: _missionsShown,
+          building: game.progress.value.building.name,
+        ),
         const SizedBox(height: 24),
       ],
       SizedBox(
@@ -663,11 +697,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     ]),
   ];
 
-  /// The skills start again: on the next building, or after the Sky
-  /// Palace on the next climb of it.
-  static String _skillsLine(BuildingClimb b) => b.next == null
-      ? 'Skills start again on your next climb.'
-      : 'Skills start again on the next building.';
+  /// The skills start again on the next building (the next stage's
+  /// first after the Sky Palace).
+  static const _skillsLine = 'Skills start again on the next building.';
+
+  static const _nextStageLine = 'Taller buildings, faster climbs.';
 
   /// The teaser's last row: the skills line, with its icon.
   Widget _skillsLineRow(BuildingClimb b) => Padding(
@@ -682,7 +716,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            _skillsLine(b),
+            _skillsLine,
             maxLines: 2,
             style: TextStyle(
               fontSize: 13,
@@ -695,39 +729,41 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     ),
   );
 
-  /// UP NEXT: the next building's miniature, roof, name and flavour; after
-  /// the last building, the stage lines. Under them, the skills line.
+  /// UP NEXT: the next building's miniature, roof, name and flavour;
+  /// after the Sky Palace, the next stage's Corner House in its season.
+  /// Under them, the skills line.
   Widget _teaser(BuildingClimb b) {
-    final next = b.next;
-    if (next == null) {
-      return Well(
-        child: Column(
-          children: [
-            for (final line in [
-              "You've climbed every building in Stage ${b.stage.number}.",
-              'Climb the ${b.def.name} again for coins.',
-            ])
-              Text(line, textAlign: TextAlign.center, style: bodyTextStyle),
-            _skillsLineRow(b),
-          ],
-        ),
-      );
-    }
     final ink = Palette.uiInk;
+    final next = b.next;
     // The summary reads it ("Up next, the {next}, roof at {n} meters", then
     // the skills line), so it isn't read twice.
     return ExcludeSemantics(
       child: Well(
-        child: Column(children: [_upNext(next, ink), _skillsLineRow(b)]),
+        child: Column(
+          children: [
+            if (next == null)
+              _upNext(
+                stageOf(b.stage.number + 1).buildings.first,
+                ink,
+                name: stageLine(b.stage.number + 1),
+                line: _nextStageLine,
+              )
+            else
+              _upNext(next, ink),
+            _skillsLineRow(b),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _upNext(BuildingDef next, Color ink) {
+  /// [next]'s miniature (in its season) and roof, with [name] and [line]
+  /// (by default its own).
+  Widget _upNext(BuildingDef next, Color ink, {String? name, String? line}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        BuildingMiniature(style: next.style),
+        BuildingMiniature(style: next.style, season: next.season),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -742,16 +778,21 @@ class _GameOverOverlayState extends State<GameOverOverlay>
                   color: ink.withValues(alpha: 0.6),
                 ),
               ),
-              Text(
-                next.name,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  color: Palette.uiInk,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  name ?? next.name,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: Palette.uiInk,
+                  ),
                 ),
               ),
               Text(
-                next.flavour,
+                line ?? next.flavour,
                 maxLines: 2,
                 style: TextStyle(
                   fontSize: 13,
@@ -862,13 +903,14 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     );
   }
 
-  /// NEXT BUILDING, or SEE THE MAP after the last: both open the city map.
+  /// NEXT BUILDING, or NEXT STAGE after the Sky Palace: both open the
+  /// city map (the next stage's, with its welcome).
   Widget _mapButton(BuildingClimb b) {
     final last = b.next == null;
     return ChunkyButton(
-      label: last ? 'SEE THE MAP' : 'NEXT BUILDING',
+      label: last ? 'NEXT STAGE' : 'NEXT BUILDING',
       semanticLabel: last
-          ? 'See the city map'
+          ? 'Next stage, open the city map'
           : 'Next building, open the city map',
       icon: Icons.map_rounded,
       big: true,

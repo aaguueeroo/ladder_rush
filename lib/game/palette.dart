@@ -190,6 +190,51 @@ abstract final class Palette {
   static const cableGlow = Color(0xFF9BE7FF);
   static const junkBody = rocket;
   static const junkPanel = glassDark;
+
+  // Seasons (buildings-and-stages spec, Stage 2 and later).
+  static const autumnTint = Color(0xFFD08A45);
+  static const winterTint = Color(0xFF7F93AD);
+  static const rainTint = Color(0xFF2E3A55);
+
+  /// Each building's sky in the season, in building order: [top, bottom].
+  static const skyAutumn = [
+    [Color(0xFF8EBFD9), Color(0xFFFFD2A1)],
+    [Color(0xFF5FA3D6), Color(0xFFF3DDB8)],
+    [Color(0xFF5389C2), Color(0xFFF7CF8A)],
+    [Color(0xFFF06A45), Color(0xFFFFC46A)],
+    [Color(0xFF2A2152), Color(0xFFD26A62)],
+  ];
+  static const skyWinter = [
+    [Color(0xFF9CC9E8), Color(0xFFEAF0F6)],
+    [Color(0xFF7FB3DE), Color(0xFFE3EEF7)],
+    [Color(0xFF6E9FCF), Color(0xFFEDE6D6)],
+    [Color(0xFFE68A7C), Color(0xFFF6D9C0)],
+    [Color(0xFF232A5E), Color(0xFFA8749A)],
+  ];
+  static const skyRainNight = [Color(0xFF141A2E), Color(0xFF3A4560)];
+
+  /// The rainy night on the city map only: lighter at the bottom, so the
+  /// locked silhouettes keep their contrast.
+  static const skyRainMap = [Color(0xFF2B3556), Color(0xFF7A86A8)];
+  static const leafOrange = Color(0xFFE07B2A);
+  static const leafRust = Color(0xFFB5532A);
+  static const leafGold = Color(0xFFE8B33A);
+  static const snow = Color(0xFFF7FAFF);
+  static const snowShade = Color(0xFFCFDCEB);
+  static const ice = Color(0xFFCDE7F5);
+  static const rainStreak = Color(0xFFB8C8E8);
+  static const rainSheen = Color(0x1FFFFFFF);
+  static const puddle = Color(0xFF2B3A55);
+  static const roadWet = Color(0xFF34343C);
+  static const rainCloud = Color(0xFF4A5478);
+
+  // Season identity in the UI: chip tints and badge colours.
+  static const seasonSummer = Color(0xFFFFE5A7);
+  static const seasonAutumn = Color(0xFFF4CAA0);
+  static const seasonWinter = Color(0xFFCFE2F2);
+  static const seasonRain = Color(0xFFCDD0EA);
+  static const snowBlue = Color(0xFF7FB6E6);
+  static const rainIndigo = Color(0xFF5B6BA8);
 }
 
 /// Every alpha step of one colour, built once, so fades animated every

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../game/buildings.dart';
+
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/online_leaderboard.dart';
@@ -216,6 +218,7 @@ class _LeaderboardState extends State<_Leaderboard> {
               name: list[i].name,
               meters: list[i].meters,
               mine: widget.highlightLocalRank == i + 1,
+              place: ScoreRow.placeOf(list[i].place),
             ),
         ],
       );
@@ -255,16 +258,35 @@ class ScoreRow extends StatelessWidget {
     required this.name,
     required this.meters,
     required this.mine,
+    this.place,
   });
 
   /// The row's height at 1× text; the skeleton rows match it.
   static const height = 40.0;
+
+  /// With the place line under the name.
+  static const placeHeight = 52.0;
   static const gap = 6.0;
 
   final int rank;
   final String name;
   final int meters;
   final bool mine;
+
+  /// Where a MY BEST climb was ("Grand Hotel · Stage 2", "Weekly Climb"),
+  /// on screen and for the screen reader; null: one line, as before.
+  final ({String text, String spoken})? place;
+
+  /// [p]'s line, or null for a climb saved before places existed.
+  static ({String text, String spoken})? placeOf(ScorePlace? p) {
+    if (p == null) return null;
+    if (p.weekly) return (text: 'Weekly Climb', spoken: 'Weekly Climb');
+    final stage = p.stage!;
+    final buildings = stageOf(stage).buildings;
+    if (p.building! >= buildings.length) return null;
+    final name = buildings[p.building!].name;
+    return (text: '$name · Stage $stage', spoken: '$name, Stage $stage');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -276,10 +298,14 @@ class ScoreRow extends StatelessWidget {
       _ => Palette.uiInk.withValues(alpha: 0.15),
     };
     return Semantics(
-      label: '$rank, $name, $meters meters${mine ? ', you' : ''}',
+      label:
+          '$rank, $name, $meters meters'
+          '${place == null ? '' : ', ${place!.spoken}'}${mine ? ', you' : ''}',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minHeight: height),
+        constraints: BoxConstraints(
+          minHeight: place == null ? height : placeHeight,
+        ),
         margin: const EdgeInsets.only(bottom: gap),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
@@ -307,10 +333,27 @@ class ScoreRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: rowTextStyle,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: rowTextStyle,
+                  ),
+                  if (place case final p?)
+                    Text(
+                      p.text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Palette.uiInk.withValues(alpha: 0.6),
+                      ),
+                    ),
+                ],
               ),
             ),
             Text(

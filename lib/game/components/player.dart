@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flutter/animation.dart' show Curves;
 
 import '../config.dart';
 import '../parkour_rush_game.dart';
@@ -35,6 +36,12 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
 
   /// Seconds of the blink after a Second Wind.
   double reviveTime = 0;
+
+  /// Seconds of the blink after a glide (it doesn't hold the grip).
+  double _glideBlink = 0;
+
+  /// Seconds left of the Spare helmet's shine.
+  double _shineLeft = 0;
 
   /// Seconds to leap one column over (Agility), set for each climb.
   double leapTime = kLaneSwitchTime;
@@ -92,6 +99,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     lane = previousLane = 1;
     laneVisual = 1;
     jumpTime = duckTime = boostTime = magnetTime = reviveTime = 0;
+    _glideBlink = _shineLeft = 0;
     lastLaneChangeAt = lastJumpAt = lastDuckAt = double.negativeInfinity;
     hasShield = false;
     _dead = false;
@@ -185,6 +193,17 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     _squashLeft = squash ? kRoofSquashTime : 0;
   }
 
+  /// The Spare helmet went on: one shine across it.
+  void shine() => _shineLeft = _shineTime;
+
+  /// Back on the wall after a glide: a squash, then [blink] seconds of
+  /// blinking.
+  void landGlide({required double blink, required bool squash}) {
+    jumpTime = duckTime = 0;
+    _glideBlink = blink;
+    _squashLeft = squash ? kRoofSquashTime : 0;
+  }
+
   void die() {
     _hanging = holdJump = false;
     _dead = true;
@@ -222,6 +241,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     if (boostTime > 0) boostTime = math.max(0, boostTime - dt);
     if (magnetTime > 0) magnetTime = math.max(0, magnetTime - dt);
     if (reviveTime > 0) reviveTime = math.max(0, reviveTime - dt);
+    if (_glideBlink > 0) _glideBlink = math.max(0, _glideBlink - dt);
   }
 
   @override
@@ -244,6 +264,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     if (_dead) _deadTime += dt;
     if (_hanging) _hangTime += dt;
     if (_squashLeft > 0) _squashLeft = math.max(0, _squashLeft - dt);
+    if (_shineLeft > 0) _shineLeft = math.max(0, _shineLeft - dt);
     position.setValues(centerX, game.playerScreenY);
   }
 
@@ -254,6 +275,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     if (_cheering) return ClimberPose.cheer;
     if (_arriving) return ClimberPose.jump;
     if (_hanging) return ClimberPose.hang;
+    if (_wing > 0) return ClimberPose.glide;
     if (game.elapsed < _leapUntil) return ClimberPose.leap;
     if (jumpTime > 0) return ClimberPose.jump;
     if (duckTime > 0) return ClimberPose.duck;
@@ -262,6 +284,29 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
 
   /// Squash on take-off, stretch through the arc.
   static const _squashTime = 0.08;
+
+  static const _shineTime = 0.3;
+
+  /// How open the Glider's wing is, 0 to 1: it unfolds after the
+  /// hit-stop and folds at the end of the glide.
+  double get _wing {
+    final t = game.glideTime;
+    if (t == null || t < kGlideHitStopTime) return 0;
+    if (t >= kGlideTime) {
+      return 1 - ((t - kGlideTime) / (kGlideFoldTime - kGlideTime)).clamp(0, 1);
+    }
+    final open = ((t - kGlideHitStopTime) / kGlideWingTime).clamp(0.0, 1.0);
+    return Curves.easeOutBack.transform(open);
+  }
+
+  /// The glide's swing out from the wall and back, 0 to 1 to 0.
+  double get _glideSwing {
+    final t = game.glideTime;
+    if (t == null || t < kGlideHitStopTime || t > kGlideTime) return 0;
+    return math.sin(
+      math.pi * (t - kGlideHitStopTime) / (kGlideTime - kGlideHitStopTime),
+    );
+  }
 
   /// Motion lines beside the climber at the start of a duck.
   static const _duckLinesTime = 0.2;
@@ -324,15 +369,24 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
           ..restore();
       }
     }
+    final swing = game.reduceMotion ? 0.0 : _glideSwing;
+    if (swing > 0) {
+      // Off the wall toward the camera and back, swaying.
+      canvas
+        ..rotate(_glideSway * math.sin(swing * 2 * math.pi))
+        ..scale(1 + 0.1 * swing);
+    }
     if (duckTime > kDuckTime - _duckLinesTime) _drawDuckLines(canvas);
     canvas.scale(scale * sx, scale * sy * (1 - 0.35 * duckK));
+    final wing = _wing;
+    if (wing > 0) _drawWing(canvas, wing);
 
     if (boostTime > 0) _drawFlames(canvas);
     if (jumpK > 0) _drawShadow(canvas, jumpK);
     if (magnetTime > 0) _drawMagnetAura(canvas);
-    // Blinks at 2.5 Hz after a Second Wind.
-    final blink =
-        reviveTime > 0 && math.sin(reviveTime * 2.5 * 2 * math.pi) < 0;
+    // Blinks at 2.5 Hz after a Second Wind or a glide.
+    final blinkTime = math.max(reviveTime, _glideBlink);
+    final blink = blinkTime > 0 && math.sin(blinkTime * 2.5 * 2 * math.pi) < 0;
     if (blink) canvas.saveLayer(null, _blinkPaint);
     _art.draw(
       canvas,
@@ -344,8 +398,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
       handShake: _handShake,
     );
     if (blink) canvas.restore();
+    if (_shineLeft > 0) _drawShine(canvas);
     if (hasShield) _drawShield(canvas, Palette.shieldRing);
-    if (reviveTime > 0) _drawShield(canvas, Palette.uiCream);
+    if (blinkTime > 0) _drawShield(canvas, Palette.uiCream);
     if (_dead) _drawStars(canvas);
     canvas.restore();
   }
@@ -391,6 +446,62 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   }();
 
   static const _hangSwing = 6 * math.pi / 180;
+  static const _glideSway = 6 * math.pi / 180;
+
+  /// The Glider's wing over the climber's hands: a flat triangle 72 wide
+  /// and 20 tall with two stripes, unfolding sideways.
+  static final _wingPath = Path()
+    ..moveTo(-36, -40)
+    ..lineTo(0, -60)
+    ..lineTo(36, -40)
+    ..close();
+  static final _wingStripes = Path()
+    ..moveTo(-4, -58)
+    ..lineTo(-14, -40)
+    ..moveTo(4, -58)
+    ..lineTo(14, -40);
+  static final _wingFill = Paint()..color = Palette.uiAccent;
+  static final _wingInk = Paint()
+    ..color = Palette.uiInk
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.5
+    ..strokeJoin = StrokeJoin.round;
+  static final _wingStripe = Paint()
+    ..color = Palette.uiCream
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3;
+
+  void _drawWing(Canvas canvas, double open) {
+    canvas
+      ..save()
+      ..scale(open, 1)
+      ..drawPath(_wingPath, _wingInk)
+      ..drawPath(_wingPath, _wingFill)
+      ..drawPath(_wingStripes, _wingStripe)
+      ..restore();
+  }
+
+  /// The Spare helmet's shine: a cream arc sweeping across the helmet.
+  static final _shinePaint = Paint()
+    ..color = Palette.uiCream.withAlpha(115)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3
+    ..strokeCap = StrokeCap.round;
+  static final _shineRect = Rect.fromCircle(
+    center: const Offset(0, -23),
+    radius: 8,
+  );
+
+  void _drawShine(Canvas canvas) {
+    final t = 1 - _shineLeft / _shineTime;
+    canvas.drawArc(
+      _shineRect,
+      math.pi + t * math.pi * 0.7,
+      0.9,
+      false,
+      _shinePaint,
+    );
+  }
 
   /// Low grip: the hands shake ±1.5 at 12 Hz; not with reduce motion.
   double get _handShake => game.gripLow && !_dead && !game.reduceMotion

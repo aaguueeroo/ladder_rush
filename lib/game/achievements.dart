@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 
+import 'buildings.dart';
 import 'config.dart';
 import 'missions.dart';
 import 'progress.dart';
 import 'shop.dart';
 
-/// The four groups of the TROPHIES screen, in its order.
-enum TrophyGroup { height, zones, skill, dedication }
+/// The five groups of the TROPHIES screen, in its order.
+enum TrophyGroup { height, buildings, zones, skill, dedication }
 
 /// What the trophies are judged on outside a climb: lifetime numbers from
 /// the progress and the best height from the scores. A climb adds its own
@@ -23,6 +24,8 @@ class TrophyFacts {
     this.coinClimbers = 1,
     this.coinsEarned = 0,
     this.maxUpgrade = 0,
+    this.stage = 1,
+    this.buildingsCleared = 0,
   });
 
   /// The facts of [p] with the best height [best].
@@ -40,7 +43,9 @@ class TrophyFacts {
           .where((c) => !c.supporterOnly && p.owns(c.id))
           .length,
       coinsEarned: s.coinsEarned,
-      maxUpgrade: UpgradeTrack.values.map(p.upgradeLevel).fold(0, math.max),
+      maxUpgrade: p.maxGearLevel,
+      stage: p.stage,
+      buildingsCleared: p.buildingsCleared,
     );
   }
 
@@ -53,8 +58,22 @@ class TrophyFacts {
   final int rank;
   final int coinClimbers;
   final int coinsEarned;
+
+  /// The highest gear level, as a share of [kMaxUpgradeLevel].
   final int maxUpgrade;
+
+  /// The stage climbed and its buildings cleared.
+  final int stage;
+  final int buildingsCleared;
+
+  /// The highest building number (1 to 5) cleared in any stage.
+  int get highestBuilding => stage > 1 ? kStage1.length : buildingsCleared;
 }
+
+/// The number of trophies ([Trophy.values]), and how many there were
+/// before the Buildings group.
+const int kTrophyCount = 32;
+const int kTrophiesBeforeStages = 24;
 
 /// How a trophy's goal is counted.
 enum TrophyMeasure {
@@ -71,7 +90,13 @@ enum TrophyMeasure {
   rank,
   coinClimbers,
   coinsEarned,
-  maxUpgrade;
+  maxUpgrade,
+
+  /// A building (its number, 1 to 5) cleared in any stage.
+  building,
+
+  /// A stage cleared.
+  stage;
 
   /// Reset every climb: no progress bar (a "best ever" bar would look
   /// like kept progress).
@@ -83,7 +108,7 @@ enum TrophyMeasure {
 
   /// A climb can move it: checked as the climb goes.
   bool get countsInClimb => switch (this) {
-    best || zone || pigeons || gaps => true,
+    best || zone || pigeons || gaps || building || stage => true,
     _ => oneClimb,
   };
 
@@ -101,6 +126,8 @@ enum TrophyMeasure {
     coinClimbers => f.coinClimbers,
     coinsEarned => f.coinsEarned,
     maxUpgrade => f.maxUpgrade,
+    building => f.highestBuilding,
+    stage => f.stage - 1,
   };
 
   /// Its value mid-climb: [base], the facts when the climb started, plus
@@ -114,11 +141,13 @@ enum TrophyMeasure {
     withoutPowerUp => run.powerUpsPicked == 0 ? run.meters : 0,
     pigeons => base.pigeonsDucked + run.pigeonsDucked,
     gaps => base.gapsJumped + run.gapsJumped,
+    building => math.max(base.highestBuilding, run.clearedBuilding),
+    stage => math.max(base.stage - 1, run.clearedStage),
     _ => valueIn(base),
   };
 }
 
-/// The 24 trophies (achievements spec), in the order of the list. The name
+/// The 32 trophies (achievements spec), in the order of the list. The name
 /// is stored with the unlock dates: never rename one.
 enum Trophy {
   firstSteps(TrophyGroup.height, 50, TrophyMeasure.best, 100),
@@ -127,6 +156,14 @@ enum Trophy {
   kilometreClub(TrophyGroup.height, 400, TrophyMeasure.best, 1000),
   cloudHopper(TrophyGroup.height, 800, TrophyMeasure.best, 2000),
   skysNoLimit(TrophyGroup.height, 1500, TrophyMeasure.best, 3000),
+  housewarming(TrophyGroup.buildings, 50, TrophyMeasure.building, 1),
+  blockParty(TrophyGroup.buildings, 100, TrophyMeasure.building, 2),
+  promotedToTheRoof(TrophyGroup.buildings, 200, TrophyMeasure.building, 3),
+  penthouseSuite(TrophyGroup.buildings, 400, TrophyMeasure.building, 4),
+  topOfTheCity(TrophyGroup.buildings, 800, TrophyMeasure.building, 5),
+  summerInTheCity(TrophyGroup.buildings, 1000, TrophyMeasure.stage, 1),
+  sweaterWeather(TrophyGroup.buildings, 2000, TrophyMeasure.stage, 2),
+  snowProblem(TrophyGroup.buildings, 3000, TrophyMeasure.stage, 3),
   citySlicker(TrophyGroup.zones, 50, TrophyMeasure.zone, 1),
   skylineSpotter(TrophyGroup.zones, 100, TrophyMeasure.zone, 2),
   goldenHour(TrophyGroup.zones, 200, TrophyMeasure.zone, 3),
@@ -165,11 +202,17 @@ enum Trophy {
   bool isMet(TrophyFacts f) => measure.valueIn(f) >= goal;
 
   /// How far along it is, for the progress bar: null for one-climb goals.
-  /// Zones count 0 or 1.
+  /// Zones and buildings count 0 or 1; a stage, the buildings cleared in
+  /// it (all of them once past it).
   ({int value, int goal})? progressIn(TrophyFacts f) {
     if (measure.oneClimb) return null;
-    if (measure == TrophyMeasure.zone) {
+    if (measure == TrophyMeasure.zone || measure == TrophyMeasure.building) {
       return (value: isMet(f) ? 1 : 0, goal: 1);
+    }
+    if (measure == TrophyMeasure.stage) {
+      final n = kStage1.length;
+      final cleared = isMet(f) ? n : (f.stage == goal ? f.buildingsCleared : 0);
+      return (value: cleared, goal: n);
     }
     return (value: math.min(measure.valueIn(f), goal), goal: goal);
   }

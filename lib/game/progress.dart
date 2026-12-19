@@ -202,12 +202,19 @@ class Progress {
     this.trophies = const {},
     this.newTrophies = const {},
     this.trophiesBackfilled = false,
+    this.backfilledTrophies = kTrophyCount,
     this.weekly = const WeeklyState(),
     this.stage = 1,
     this.buildingBest = const [],
     this.buildingsCleared = 0,
     this.mapClearsSeen = 0,
     this.skills = SkillLevels.zero,
+    this.stageRewardsClaimed = 0,
+    this.earlierBests = const {},
+    this.stageBadges = const {},
+    this.gearSeen = 0,
+    this.mapStageSeen = 1,
+    this.spareHelmetTold = false,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -253,6 +260,14 @@ class Progress {
   /// Past progress was checked for trophies once, after the update.
   final bool trophiesBackfilled;
 
+  /// How many trophies there were when it was: trophies added since are
+  /// checked once more.
+  final int backfilledTrophies;
+
+  /// Past progress has trophies to be checked for (the backfill popup).
+  bool get needsBackfill =>
+      !trophiesBackfilled || backfilledTrophies < kTrophyCount;
+
   /// The latest weekly climb and every badge earned.
   final WeeklyState weekly;
 
@@ -274,15 +289,31 @@ class Progress {
   /// cleared.
   final SkillLevels skills;
 
-  StageDef get stageDef => kStages[(stage - 1).clamp(0, kStages.length - 1)];
+  /// Stages whose reward was paid: each is paid once.
+  final int stageRewardsClaimed;
 
-  /// The building climbed now: the first not cleared, or the last once
-  /// the stage is done (climbed again for coins).
+  /// The bests on each building of the stages before [stage], by stage.
+  final Map<int, List<int>> earlierBests;
+
+  /// The stage badges (Stage 4 and later) and when they were earned.
+  final Map<int, DateTime> stageBadges;
+
+  /// The gear the shop has shown as new: unlocked by the stages up to
+  /// this one.
+  final int gearSeen;
+
+  /// The stage whose city map has been opened: below [stage] while the
+  /// new stage's welcome waits (the MAP tag's dot).
+  final int mapStageSeen;
+
+  /// The one-time "You start with a helmet now" toast was shown.
+  final bool spareHelmetTold;
+
+  StageDef get stageDef => stageOf(stage);
+
+  /// The building climbed now: the first of the stage not cleared.
   int get buildingIndex => math.min(buildingsCleared, stageDef.length - 1);
   BuildingDef get building => stageDef.buildings[buildingIndex];
-
-  /// Every building of the stage is cleared.
-  bool get stageCleared => buildingsCleared >= stageDef.length;
 
   bool isCleared(int building) => building < buildingsCleared;
 
@@ -291,6 +322,47 @@ class Progress {
 
   /// A clear the city map hasn't animated yet.
   bool get mapClearPending => mapClearsSeen < buildingsCleared;
+
+  /// A new stage whose map hasn't been opened yet: its welcome waits.
+  bool get mapWelcomePending => mapStageSeen < stage;
+
+  /// Every stage before the current one is cleared.
+  int get stagesCleared => stage - 1;
+
+  /// Buildings cleared in every stage: the "Buildings Cleared" board.
+  int get buildingsClearedEver =>
+      stagesCleared * kStage1.length + buildingsCleared;
+
+  /// The gear unlocked, kept for ever.
+  Set<Gear> get gear => {
+    for (final g in Gear.values)
+      if (has(g)) g,
+  };
+
+  bool has(Gear g) => stagesCleared >= g.stage;
+
+  /// Gear unlocked that the shop hasn't shown yet (the SHOP dot, NEW).
+  Set<Gear> get newGear => {
+    for (final g in gear)
+      if (g.stage > gearSeen) g,
+  };
+
+  /// [track] can be bought: the gear it needs is unlocked.
+  bool canLevel(UpgradeTrack track) => track.needs == null || has(track.needs!);
+
+  /// The Glider's level: glides a climb (0 while locked).
+  int get gliderLevel =>
+      has(Gear.glider) ? 1 + upgradeLevel(UpgradeTrack.glider) : 0;
+
+  /// The highest gear level as a share of five, for "Max out any gear"
+  /// (the Glider's 2 of 2 counts as 5 of 5).
+  int get maxGearLevel => math.max(
+    [
+      for (final t in UpgradeTrack.values)
+        if (t != UpgradeTrack.glider) upgradeLevel(t),
+    ].fold(0, math.max),
+    gliderLevel * kMaxUpgradeLevel ~/ kGliderMaxLevel,
+  );
 
   /// The missions, with a height goal above the current building's cap
   /// (a save from before buildings) brought down to it, progress kept;
@@ -310,13 +382,28 @@ class Progress {
     );
   }
 
-  /// The city map showed the latest clear.
-  Progress? seeMapClear() =>
-      mapClearPending ? copyWith(mapClearsSeen: buildingsCleared) : null;
+  /// The city map showed the latest clear and the stage's welcome.
+  Progress? seeMapClear() => mapClearPending || mapWelcomePending
+      ? copyWith(mapClearsSeen: buildingsCleared, mapStageSeen: stage)
+      : null;
+
+  /// The shop's GEAR tab showed the new gear.
+  Progress? seeGear() =>
+      newGear.isEmpty ? null : copyWith(gearSeen: stagesCleared);
+
+  /// The Spare helmet's one-time toast was shown.
+  Progress? tellSpareHelmet() =>
+      spareHelmetTold ? null : copyWith(spareHelmetTold: true);
 
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
-  RunTuning get tuning => RunTuning.forLevels(upgrades);
+  /// What the gear gives a building climb.
+  RunTuning get tuning => tuningFor(weekly: false);
+
+  /// What the gear gives a climb; in a Weekly Climb the rocket works even
+  /// while it is locked.
+  RunTuning tuningFor({required bool weekly}) =>
+      RunTuning.forLevels(upgrades, gear: gear, weekly: weekly);
 
   Climber get climber => climberById(selectedClimber);
 
@@ -325,15 +412,17 @@ class Progress {
   /// The prices of everything still for sale: each track's next level and
   /// each climber not owned.
   Iterable<int> get _prices => [
-    for (final t in UpgradeTrack.values) ?upgradeCost(upgradeLevel(t)),
+    for (final t in UpgradeTrack.values)
+      if (canLevel(t)) ?t.costAt(upgradeLevel(t)),
     for (final c in kClimbers)
       if (!owns(c.id) && !c.supporterOnly) c.price,
   ];
 
-  /// The SHOP dot: a climber was unlocked for free, or something became
-  /// affordable since the shop was last opened.
+  /// The SHOP dot: a climber was unlocked for free, new gear, or
+  /// something became affordable since the shop was last opened.
   bool get shopHasNews =>
       newUnlocks.isNotEmpty ||
+      newGear.isNotEmpty ||
       _prices.any((price) => price <= coins && price > shopSeenCoins);
 
   /// The shop was opened: its news are seen.
@@ -365,12 +454,19 @@ class Progress {
     Map<Trophy, DateTime>? trophies,
     Set<Trophy>? newTrophies,
     bool? trophiesBackfilled,
+    int? backfilledTrophies,
     WeeklyState? weekly,
     int? stage,
     List<int>? buildingBest,
     int? buildingsCleared,
     int? mapClearsSeen,
     SkillLevels? skills,
+    int? stageRewardsClaimed,
+    Map<int, List<int>>? earlierBests,
+    Map<int, DateTime>? stageBadges,
+    int? gearSeen,
+    int? mapStageSeen,
+    bool? spareHelmetTold,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -391,12 +487,19 @@ class Progress {
     trophies: trophies ?? this.trophies,
     newTrophies: newTrophies ?? this.newTrophies,
     trophiesBackfilled: trophiesBackfilled ?? this.trophiesBackfilled,
+    backfilledTrophies: backfilledTrophies ?? this.backfilledTrophies,
     weekly: weekly ?? this.weekly,
     stage: stage ?? this.stage,
     buildingBest: buildingBest ?? this.buildingBest,
     buildingsCleared: buildingsCleared ?? this.buildingsCleared,
     mapClearsSeen: mapClearsSeen ?? this.mapClearsSeen,
     skills: skills ?? this.skills,
+    stageRewardsClaimed: stageRewardsClaimed ?? this.stageRewardsClaimed,
+    earlierBests: earlierBests ?? this.earlierBests,
+    stageBadges: stageBadges ?? this.stageBadges,
+    gearSeen: gearSeen ?? this.gearSeen,
+    mapStageSeen: mapStageSeen ?? this.mapStageSeen,
+    spareHelmetTold: spareHelmetTold ?? this.spareHelmetTold,
   );
 
   // ------------------------------------------------------------- rules
@@ -410,14 +513,15 @@ class Progress {
   /// One level more on [track], or null when maxed out or too expensive.
   Progress? buyUpgrade(UpgradeTrack track) {
     final level = upgradeLevel(track);
-    final cost = upgradeCost(level);
-    if (cost == null) return null;
+    final cost = track.costAt(level);
+    if (cost == null || !canLevel(track)) return null;
     return spend(cost)?.copyWith(upgrades: {...upgrades, track: level + 1});
   }
 
   /// The price of [skill]'s next level on the current building, or null
   /// at the top level.
-  int? skillPriceOf(Skill skill) => skillPrice(skills[skill], buildingIndex);
+  int? skillPriceOf(Skill skill) =>
+      skillPrice(skills[skill], buildingIndex, stage: stage);
 
   /// One level more on [skill], or null when maxed out or too expensive.
   Progress? buySkill(Skill skill) {
@@ -443,8 +547,7 @@ class Progress {
   /// The building progress after a climb on building [i] that reached
   /// [meters] (and its roof when [cleared]): its best kept, the next
   /// building opened when it was the current one, and the skills started
-  /// again when the current one was cleared (the last one of a stage stays
-  /// current: they start again for its next climb).
+  /// again when the current one was cleared.
   ({List<int> best, int cleared, SkillLevels? skills}) _buildingAfter(
     int i,
     int meters, {
@@ -454,7 +557,7 @@ class Progress {
       for (var b = 0; b < math.max(buildingBest.length, i + 1); b++)
         b == i ? math.max(bestOn(b), meters) : bestOn(b),
     ];
-    final opens = cleared && i == buildingsCleared && !stageCleared;
+    final opens = cleared && i == buildingsCleared;
     final restart = cleared && i == buildingIndex;
     return (
       best: best,
@@ -463,9 +566,39 @@ class Progress {
     );
   }
 
+  /// The stage reward a climb that cleared building [i] earns: clearing
+  /// the stage's last building clears the stage; null when it doesn't, or
+  /// it was already paid.
+  StageReward? stageRewardFor(int i) =>
+      i == stageDef.length - 1 && stageRewardsClaimed < stage
+      ? StageReward(stage)
+      : null;
+
   /// Banks a climb: coins, missions, stats, free unlocks and, on a
-  /// building, its best and whether it was cleared.
-  Progress withRun(RunRecord run) {
+  /// building, its best and whether it was cleared. Clearing the stage's
+  /// last building moves on to the next stage's first (its bests kept,
+  /// the stage reward paid once, a badge dated [now]).
+  Progress withRun(RunRecord run, {DateTime? now}) {
+    final next = _withClimb(run);
+    final i = run.building;
+    if (i == null || !run.cleared || i != stageDef.length - 1) return next;
+    final reward = stageRewardFor(i);
+    return next.copyWith(
+      stage: stage + 1,
+      buildingsCleared: 0,
+      buildingBest: const [],
+      mapClearsSeen: 0,
+      skills: SkillLevels.zero,
+      earlierBests: {...earlierBests, stage: next.buildingBest},
+      coins: reward == null ? null : next.coins + reward.coins,
+      stageRewardsClaimed: reward == null ? null : stage,
+      stageBadges: reward != null && reward.gear == null
+          ? {...stageBadges, stage: now ?? DateTime.now()}
+          : null,
+    );
+  }
+
+  Progress _withClimb(RunRecord run) {
     final i = run.building;
     final after = i == null
         ? null
@@ -536,11 +669,29 @@ class Progress {
           rank: reward.newRank,
           bestZone: stats.bestZone,
           roofMeters: building.roofMeters,
+          rocket: has(Gear.rocket),
         ),
       ),
       reward,
     );
   }
+
+  /// Debug builds (`STAGE`): on stage [n] as if every stage before it was
+  /// cleared, their rewards claimed (no coins) and badges dated [now].
+  Progress atStage(int n, DateTime now) => n == stage
+      ? this
+      : copyWith(
+          stage: n,
+          buildingsCleared: 0,
+          buildingBest: const [],
+          mapClearsSeen: 0,
+          skills: SkillLevels.zero,
+          stageRewardsClaimed: n - 1,
+          stageBadges: {
+            for (var s = 1; s < n; s++)
+              if (StageReward(s).gear == null) s: stageBadges[s] ?? now,
+          },
+        );
 
   /// Today's daily reward at [now], or null when already claimed.
   DailyOffer? dailyOffer(DateTime now) => dailyOfferFor(daily, now);
@@ -593,12 +744,22 @@ class Progress {
     },
     'newTrophies': [for (final t in newTrophies) t.name],
     'trophiesBackfilled': trophiesBackfilled,
+    'backfilledTrophies': backfilledTrophies,
     'weekly': weekly.toJson(),
     'stage': stage,
     'buildingBest': buildingBest,
     'buildingsCleared': buildingsCleared,
     'mapClearsSeen': mapClearsSeen,
     'skills': skills.toJson(),
+    'stageRewardsClaimed': stageRewardsClaimed,
+    'earlierBests': {for (final e in earlierBests.entries) '${e.key}': e.value},
+    'stageBadges': {
+      for (final e in stageBadges.entries)
+        '${e.key}': e.value.millisecondsSinceEpoch,
+    },
+    'gearSeen': gearSeen,
+    'mapStageSeen': mapStageSeen,
+    'spareHelmetTold': spareHelmetTold,
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -613,7 +774,7 @@ class Progress {
     final upgrades = <UpgradeTrack, int>{
       for (final e in obj('upgrades').entries)
         if (tracks[e.key] != null && jsonInt(e.value) != null)
-          tracks[e.key]!: jsonInt(e.value)!.clamp(0, kMaxUpgradeLevel),
+          tracks[e.key]!: jsonInt(e.value)!.clamp(0, tracks[e.key]!.maxLevel),
     };
     final owned = {
       kDefaultClimberId,
@@ -624,8 +785,9 @@ class Progress {
     final trophyNames = Trophy.values.asNameMap();
     final selected = j['selectedClimber'];
     // A save from before buildings has none of these: the Corner House.
-    final stage = (jsonInt(j['stage']) ?? 1).clamp(1, kStages.length);
-    final buildings = kStages[stage - 1].length;
+    // From before stages: Stage 1, no gear.
+    final stage = math.max(1, jsonInt(j['stage']) ?? 1);
+    final buildings = kStage1.length;
     final cleared = (jsonInt(j['buildingsCleared']) ?? 0).clamp(0, buildings);
     return Progress(
       coins: math.max(0, jsonInt(j['coins']) ?? 0),
@@ -668,6 +830,9 @@ class Progress {
           if (trophyNames[n] != null) trophyNames[n]!,
       },
       trophiesBackfilled: jsonBool(j['trophiesBackfilled']) ?? false,
+      // Backfilled before the Buildings trophies: those are checked too.
+      backfilledTrophies:
+          jsonInt(j['backfilledTrophies']) ?? kTrophiesBeforeStages,
       weekly: WeeklyState.fromJson(obj('weekly')),
       stage: stage,
       buildingBest: [
@@ -678,6 +843,26 @@ class Progress {
       mapClearsSeen: (jsonInt(j['mapClearsSeen']) ?? cleared).clamp(0, cleared),
       // A save from before skills: all 0.
       skills: SkillLevels.fromJson(obj('skills')),
+      stageRewardsClaimed: (jsonInt(j['stageRewardsClaimed']) ?? 0).clamp(
+        0,
+        stage - 1,
+      ),
+      earlierBests: {
+        for (final e in obj('earlierBests').entries)
+          if (int.tryParse(e.key) case final s? when e.value is List)
+            s: [for (final m in e.value as List) math.max(0, jsonInt(m) ?? 0)],
+      },
+      stageBadges: {
+        for (final e in obj('stageBadges').entries)
+          if ((int.tryParse(e.key), jsonInt(e.value)) case (
+            final s?,
+            final at?,
+          ))
+            s: DateTime.fromMillisecondsSinceEpoch(at),
+      },
+      gearSeen: math.max(0, jsonInt(j['gearSeen']) ?? 0),
+      mapStageSeen: (jsonInt(j['mapStageSeen']) ?? stage).clamp(1, stage),
+      spareHelmetTold: jsonBool(j['spareHelmetTold']) ?? false,
     );
   }
 }

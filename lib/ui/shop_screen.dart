@@ -15,8 +15,10 @@ import '../services/purchase_service.dart';
 import 'climber_preview.dart';
 import 'design.dart';
 import 'format.dart';
+import 'gear_copy.dart';
 import 'skill_copy.dart';
 import 'skills_row.dart';
+import 'trophies_screen.dart' show NewRibbon;
 import 'supporter_pack_dialog.dart';
 import 'widgets.dart';
 
@@ -52,7 +54,16 @@ class _ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<_ShopScreen> {
   final _chip = GlobalKey<CoinChipState>();
-  late var _tab = widget.showcase ? _Tab.climbers : _Tab.skills;
+
+  /// The gear new when the shop opened: the shop opens on GEAR this once.
+  late final _fresh = widget.showcase
+      ? const <Gear>{}
+      : game.progress.value.newGear;
+  late var _tab = widget.showcase
+      ? _Tab.climbers
+      : _fresh.isNotEmpty
+      ? _Tab.gear
+      : _Tab.skills;
 
   ParkourRushGame get game => widget.game;
 
@@ -66,7 +77,16 @@ class _ShopScreenState extends State<_ShopScreen> {
   @override
   void dispose() {
     game.pack?.celebrationDue.removeListener(_celebrate);
+    // Leaving the GEAR tab (or the shop) clears the new gear's dot.
+    if (_fresh.isNotEmpty) game.progress.markGearSeen();
     super.dispose();
+  }
+
+  void _select(_Tab t) {
+    if (_tab == _Tab.gear && t != _Tab.gear && _fresh.isNotEmpty) {
+      game.progress.markGearSeen();
+    }
+    setState(() => _tab = t);
   }
 
   void _celebrate() {
@@ -110,7 +130,7 @@ class _ShopScreenState extends State<_ShopScreen> {
               child: SegmentedTabs(
                 background: Palette.uiCream,
                 selected: _tab,
-                onChanged: (t) => setState(() => _tab = t),
+                onChanged: _select,
                 tabs: const [
                   SegmentedTab(
                     value: _Tab.skills,
@@ -143,10 +163,11 @@ class _ShopScreenState extends State<_ShopScreen> {
                     game: game,
                     progress: p,
                   ),
-                  _Tab.gear => _UpgradesTab(
+                  _Tab.gear => _GearTab(
                     key: const ValueKey(_Tab.gear),
                     game: game,
                     progress: p,
+                    fresh: _fresh,
                   ),
                   _Tab.climbers => _ClimbersTab(
                     key: const ValueKey(_Tab.climbers),
@@ -317,7 +338,7 @@ class _SkillCardState extends State<_SkillCard> {
       ),
     );
     final Widget action = price == null
-        ? const _MaxChip()
+        ? const _StatusChip('MAX')
         : ChunkyButton(
             label: '',
             coins: price,
@@ -368,7 +389,7 @@ class _SkillCardState extends State<_SkillCard> {
 
 // ------------------------------------------------------------ upgrades
 
-/// What an upgrade track shows: its name, icon tile and values.
+/// What a gear track shows: its name, icon tile and values.
 class _TrackInfo {
   const _TrackInfo(this.name, this.icon, this.tint);
 
@@ -386,12 +407,12 @@ class _TrackInfo {
     ),
     UpgradeTrack.rocketTime => _TrackInfo(
       'Rocket time',
-      Icons.rocket_launch_rounded,
+      Icons.timer_rounded,
       Palette.flame.withValues(alpha: 0.25),
     ),
     UpgradeTrack.rocketFuel => _TrackInfo(
-      'Rocket fuel',
-      Icons.local_gas_station_rounded,
+      'Rocket recharge',
+      Icons.battery_charging_full_rounded,
       Palette.uiGold.withValues(alpha: 0.35),
     ),
     UpgradeTrack.lucky => _TrackInfo(
@@ -399,9 +420,24 @@ class _TrackInfo {
       Icons.auto_awesome_rounded,
       Palette.success.withValues(alpha: 0.25),
     ),
+    UpgradeTrack.glider => _gear(Gear.glider),
   };
 
-  /// The value at [level], on screen and for the screen reader.
+  static _TrackInfo _gear(Gear g) {
+    final look = gearLook(g);
+    return _TrackInfo(look.name, look.icon, look.tint);
+  }
+
+  /// The level shown on [t]'s card for [level] bought: the Glider starts
+  /// at level 1 when it unlocks.
+  static int shownLevel(UpgradeTrack t, int level) =>
+      t == UpgradeTrack.glider ? level + 1 : level;
+
+  /// The level count on [t]'s card.
+  static int maxOf(UpgradeTrack t) =>
+      t == UpgradeTrack.glider ? kGliderMaxLevel : kMaxUpgradeLevel;
+
+  /// The value at [level] bought, on screen and for the screen reader.
   static ({String text, String spoken}) value(UpgradeTrack t, int level) {
     String secs(double s) =>
         s == s.roundToDouble() ? '${s.round()}' : s.toStringAsFixed(1);
@@ -424,59 +460,228 @@ class _TrackInfo {
             '${(kPowerUpChances[level] * 100).round()} percent chance of '
             'power-ups',
       ),
+      UpgradeTrack.glider => (
+        text: '${level + 1} glides a climb',
+        spoken: '${level + 1} ${level == 0 ? 'glide' : 'glides'} a climb',
+      ),
     };
   }
 
-  /// "10 s → 12 s", "25 → 23 coins", "25% → 28%".
+  /// "10 s → 12 s", "25 → 23 coins", "25% → 28%", "1 → 2 glides a climb".
   static String step(UpgradeTrack t, int level) {
     final now = value(t, level).text;
     final next = value(t, level + 1).text;
     return switch (t) {
       UpgradeTrack.rocketFuel =>
         '${kCoinsForBoost[level]} → ${kCoinsForBoost[level + 1]} coins',
+      UpgradeTrack.glider => '${level + 1} → ${level + 2} glides a climb',
       _ => '$now → $next',
     };
   }
 }
 
-class _UpgradesTab extends StatelessWidget {
-  const _UpgradesTab({super.key, required this.game, required this.progress});
+/// The GEAR tab: what can be bought now first, what's coming at the
+/// bottom (shop spec). [fresh] is the gear new when the shop opened: its
+/// cards wear the NEW ribbon, and the first is scrolled into view.
+class _GearTab extends StatefulWidget {
+  const _GearTab({
+    super.key,
+    required this.game,
+    required this.progress,
+    required this.fresh,
+  });
 
   final ParkourRushGame game;
   final Progress progress;
+  final Set<Gear> fresh;
+
+  @override
+  State<_GearTab> createState() => _GearTabState();
+}
+
+class _GearTabState extends State<_GearTab> {
+  final _firstNew = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.fresh.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _firstNew.currentContext;
+      if (c != null && c.mounted) {
+        Scrollable.ensureVisible(c, alignment: 0.5, duration: Motion.small);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    // The "Need N more" line is kept on every card only while one of them
-    // shows it, so the cards stay equal without an empty line on each.
+    final p = widget.progress;
+    final game = widget.game;
+    // The "Need N more" line is kept on every levelled card only while
+    // one of them shows it, so the cards stay equal without an empty line
+    // on each.
     final anyShort = UpgradeTrack.values.any((t) {
-      final price = upgradeCost(progress.upgradeLevel(t));
-      return price != null && price > progress.coins;
+      if (!p.canLevel(t)) return false;
+      final price = t.costAt(p.upgradeLevel(t));
+      return price != null && price > p.coins;
     });
+    Widget levelled(UpgradeTrack t, {bool fresh = false}) => _UpgradeCard(
+      key: fresh && widget.fresh.contains(t.needs) ? _firstNew : null,
+      game: game,
+      track: t,
+      progress: p,
+      reserveCaption: anyShort,
+      fresh: fresh,
+    );
+    Widget gear(Gear g) {
+      final fresh = widget.fresh.contains(g);
+      final key = fresh && g == _firstFresh ? _firstNew : null;
+      if (!p.has(g)) {
+        return _LockedGearCard(key: key, game: game, gear: g, progress: p);
+      }
+      if (g == Gear.glider) return levelled(UpgradeTrack.glider, fresh: fresh);
+      return _OwnedGearCard(key: key, gear: g, fresh: fresh);
+    }
+
+    final cards = [
+      levelled(UpgradeTrack.magnet),
+      levelled(UpgradeTrack.lucky),
+      gear(Gear.rocket),
+      if (p.has(Gear.rocket)) ...[
+        levelled(UpgradeTrack.rocketTime),
+        levelled(UpgradeTrack.rocketFuel),
+      ],
+      gear(Gear.spareHelmet),
+      gear(Gear.glider),
+    ];
     return ListView(
       padding: _listPadding(context),
       children: [
         const _TabLine('Yours for good, on every building.'),
-        for (final (i, t) in UpgradeTrack.values.indexed) ...[
-          if (i > 0) const SizedBox(height: 12),
-          _UpgradeCard(
-            game: game,
-            track: t,
-            progress: progress,
-            reserveCaption: anyShort,
-          ),
+        for (final (i, c) in cards.indexed) ...[
+          // Room for a NEW ribbon over the card's top edge.
+          SizedBox(height: i == 0 ? 0 : 12),
+          c,
         ],
+      ],
+    );
+  }
+
+  Gear? get _firstFresh => widget.fresh.isEmpty
+      ? null
+      : (widget.fresh.toList()..sort((a, b) => a.stage - b.stage)).first;
+}
+
+/// The card shell every gear card shares (shop spec): an icon tile, a
+/// text column and a 120-wide slot on the right; [locked] cards are
+/// creamDeep without depth; [fresh] ones wear the NEW ribbon.
+class _CardShell extends StatelessWidget {
+  const _CardShell({
+    required this.icon,
+    required this.details,
+    required this.action,
+    this.borderColor = Palette.uiInk,
+    this.locked = false,
+    this.fresh = false,
+  });
+
+  final Widget icon;
+  final Widget details;
+  final Widget action;
+  final Color borderColor;
+  final bool locked;
+  final bool fresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = AnimatedContainer(
+      duration: Motion.small,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: locked ? Palette.creamDeep : Palette.uiCream,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor, width: 3),
+      ),
+      child: _large(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: 12),
+                    Expanded(child: details),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Align(alignment: Alignment.centerRight, child: action),
+              ],
+            )
+          : Row(
+              children: [
+                icon,
+                const SizedBox(width: 12),
+                Expanded(child: details),
+                const SizedBox(width: 12),
+                // One width for every price and chip, so cards line up.
+                SizedBox(width: _actionWidth, child: action),
+              ],
+            ),
+    );
+    if (!fresh) return card;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        card,
+        const Positioned(
+          top: -10,
+          left: 16,
+          child: NewRibbon(delay: Duration.zero),
+        ),
       ],
     );
   }
 }
 
+/// A 52 icon tile: the track's tint and icon, with an optional [badge].
+class _IconTile extends StatelessWidget {
+  const _IconTile({required this.info, this.locked = false, this.badge});
+
+  final _TrackInfo info;
+  final bool locked;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = locked ? Palette.uiInk.withValues(alpha: 0.3) : Palette.uiInk;
+    final tile = Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: locked
+            ? Palette.creamDeep
+            : Color.alphaBlend(info.tint, Palette.uiCream),
+        shape: BoxShape.circle,
+        border: Border.all(color: Palette.uiInk, width: 2),
+      ),
+      child: info.icon == null
+          ? const Center(child: MagnetIcon(size: 28))
+          : Icon(info.icon, size: 28, color: ink),
+    );
+    if (badge == null) return tile;
+    return Stack(clipBehavior: Clip.none, children: [tile, badge!]);
+  }
+}
+
 class _UpgradeCard extends StatefulWidget {
   const _UpgradeCard({
+    super.key,
     required this.game,
     required this.track,
     required this.progress,
     required this.reserveCaption,
+    this.fresh = false,
   });
 
   final ParkourRushGame game;
@@ -485,6 +690,7 @@ class _UpgradeCard extends StatefulWidget {
 
   /// Keeps the "Need N more" line's room even when this card hides it.
   final bool reserveCaption;
+  final bool fresh;
 
   @override
   State<_UpgradeCard> createState() => _UpgradeCardState();
@@ -501,10 +707,11 @@ class _UpgradeCardState extends State<_UpgradeCard> {
     g.feedback
       ..play(Sfx.buy)
       ..haptic(HapticLevel.medium);
-    final level = g.progress.value.upgradeLevel(widget.track);
+    final t = widget.track;
+    final level = _TrackInfo.shownLevel(t, g.progress.value.upgradeLevel(t));
     SemanticsService.sendAnnouncement(
       View.of(context),
-      '${_TrackInfo.of(widget.track).name}, level $level',
+      '${_TrackInfo.of(t).name}, level $level',
       Directionality.of(context),
     );
     setState(() => _flashing = true);
@@ -517,72 +724,64 @@ class _UpgradeCardState extends State<_UpgradeCard> {
   Widget build(BuildContext context) {
     final t = widget.track;
     final info = _TrackInfo.of(t);
-    final level = widget.progress.upgradeLevel(t);
-    final price = upgradeCost(level);
+    final bought = widget.progress.upgradeLevel(t);
+    final level = _TrackInfo.shownLevel(t, bought);
+    final max = _TrackInfo.maxOf(t);
+    final price = t.costAt(bought);
     final short = price == null ? 0 : price - widget.progress.coins;
     final affordable = price != null && short <= 0;
     final String spoken;
     final String line;
     if (price == null) {
-      final v = _TrackInfo.value(t, level);
+      final v = _TrackInfo.value(t, bought);
       line = v.text;
-      spoken =
-          '${info.name}, level $level of $kMaxUpgradeLevel, ${v.spoken}, '
-          'maxed out';
+      spoken = '${info.name}, level $level of $max, ${v.spoken}, maxed out';
     } else {
-      line = _TrackInfo.step(t, level);
+      line = _TrackInfo.step(t, bought);
       spoken =
-          '${info.name}, level $level of $kMaxUpgradeLevel, next '
-          '${_TrackInfo.value(t, level + 1).spoken}, buy for '
+          '${info.name}, level $level of $max, next '
+          '${_TrackInfo.value(t, bought + 1).spoken}, buy for '
           '${formatCount(price)} coins'
           '${affordable ? '' : ', dimmed, need ${formatCount(short)} more'}';
     }
-    final icon = Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(info.tint, Palette.uiCream),
-        shape: BoxShape.circle,
-        border: Border.all(color: Palette.uiInk, width: 2),
-      ),
-      child: info.icon == null
-          ? const Center(child: MagnetIcon(size: 28))
-          : Icon(info.icon, size: 28, color: Palette.uiInk),
+    final faint = bodyTextStyle.copyWith(
+      color: Palette.uiInk.withValues(alpha: 0.7),
     );
-    final details = Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          info.name,
+          style: rowTextStyle.copyWith(fontWeight: FontWeight.w900),
+        ),
+        if (t == UpgradeTrack.glider) ...[
+          const SizedBox(height: 4),
           Text(
-            info.name,
-            style: rowTextStyle.copyWith(fontWeight: FontWeight.w900),
+            gearLine(Gear.glider, gliderLevel: level),
+            maxLines: 2,
+            style: _smallLine,
           ),
-          const SizedBox(height: 6),
-          _LevelDots(level: level),
-          const SizedBox(height: 6),
-          Text(
-            line,
-            style: bodyTextStyle.copyWith(
-              color: Palette.uiInk.withValues(alpha: 0.7),
-            ),
-          ),
-          if (widget.reserveCaption)
-            Visibility.maintain(
-              visible: price != null && !affordable,
-              child: Text(
-                'Need ${formatCount(short)} more',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: Palette.uiInk.withValues(alpha: 0.6),
-                ),
+        ],
+        const SizedBox(height: 6),
+        _LevelDots(level: level, count: max),
+        const SizedBox(height: 6),
+        Text(line, style: faint),
+        if (widget.reserveCaption)
+          Visibility.maintain(
+            visible: price != null && !affordable,
+            child: Text(
+              'Need ${formatCount(short)} more',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: Palette.uiInk.withValues(alpha: 0.6),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
     final Widget action = price == null
-        ? const _MaxChip()
+        ? const _StatusChip('MAX')
         : ChunkyButton(
             label: '',
             coins: price,
@@ -594,42 +793,221 @@ class _UpgradeCardState extends State<_UpgradeCard> {
     return Semantics(
       button: price != null,
       enabled: affordable,
-      label: spoken,
+      label: widget.fresh ? 'New. $spoken' : spoken,
       excludeSemantics: true,
       onTap: affordable ? _buy : null,
-      child: AnimatedContainer(
-        duration: Motion.small,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Palette.uiCream,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: _flashing ? Palette.uiGold : Palette.uiInk,
-            width: 3,
-          ),
-        ),
-        child: _large(context)
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(children: [icon, const SizedBox(width: 12), details]),
-                  const SizedBox(height: 12),
-                  Align(alignment: Alignment.centerRight, child: action),
-                ],
-              )
-            : Row(
-                children: [
-                  icon,
-                  const SizedBox(width: 12),
-                  details,
-                  const SizedBox(width: 12),
-                  // One width for every price and MAX, so cards line up.
-                  SizedBox(width: _actionWidth, child: action),
-                ],
-              ),
+      child: _CardShell(
+        icon: _IconTile(info: info),
+        details: details,
+        action: action,
+        borderColor: _flashing ? Palette.uiGold : Palette.uiInk,
+        fresh: widget.fresh,
       ),
     );
   }
+}
+
+final _smallLine = TextStyle(
+  fontSize: 13,
+  fontWeight: FontWeight.w800,
+  color: Palette.uiInk.withValues(alpha: 0.7),
+);
+
+/// The Rocket or the Spare helmet, unlocked: OWNED.
+class _OwnedGearCard extends StatelessWidget {
+  const _OwnedGearCard({super.key, required this.gear, required this.fresh});
+
+  final Gear gear;
+  final bool fresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _TrackInfo._gear(gear);
+    final line = gearLine(gear);
+    return Semantics(
+      label: '${fresh ? 'New. ' : ''}${info.name}, owned. $line',
+      excludeSemantics: true,
+      child: _CardShell(
+        icon: _IconTile(
+          info: info,
+          badge: const Positioned(top: -4, right: -4, child: _Badge.check()),
+        ),
+        details: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              info.name,
+              style: rowTextStyle.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            Text(line, maxLines: 2, style: _smallLine),
+          ],
+        ),
+        action: const _StatusChip('OWNED'),
+        fresh: fresh,
+      ),
+    );
+  }
+}
+
+/// Gear before its stage is cleared: what opens it, with the stage's
+/// progress on the next one to open. A tap shakes the padlock.
+class _LockedGearCard extends StatefulWidget {
+  const _LockedGearCard({
+    super.key,
+    required this.game,
+    required this.gear,
+    required this.progress,
+  });
+
+  final ParkourRushGame game;
+  final Gear gear;
+  final Progress progress;
+
+  @override
+  State<_LockedGearCard> createState() => _LockedGearCardState();
+}
+
+class _LockedGearCardState extends State<_LockedGearCard>
+    with SingleTickerProviderStateMixin {
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (!reduceMotionOf(context)) _shake.forward(from: 0);
+    widget.game.feedback.haptic(HapticLevel.light);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.gear;
+    final p = widget.progress;
+    final info = _TrackInfo._gear(g);
+    final unlock = 'Clear Stage ${g.stage} to unlock';
+    final weekly = g == Gear.rocket ? 'Already yours in Weekly Climbs.' : null;
+    // Only the next gear to open shows the stage's progress.
+    final next = g.stage == p.stage;
+    final total = p.stageDef.length;
+    final faint = Palette.uiInk.withValues(alpha: 0.6);
+    final badge = Positioned(
+      bottom: -4,
+      right: -4,
+      child: AnimatedBuilder(
+        animation: _shake,
+        builder: (_, child) => Transform.rotate(
+          angle: _shake.isAnimating
+              ? math.sin(_shake.value * 4 * math.pi) * 8 * math.pi / 180
+              : 0,
+          child: child,
+        ),
+        child: const _Badge.lock(),
+      ),
+    );
+    return Semantics(
+      label:
+          '${info.name}, locked. $unlock.${weekly == null ? '' : ' $weekly'}',
+      excludeSemantics: true,
+      onTap: _tap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _tap,
+        child: _CardShell(
+          locked: true,
+          icon: _IconTile(info: info, locked: true, badge: badge),
+          details: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                info.name,
+                style: rowTextStyle.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: faint,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.lock_rounded,
+                    size: 14,
+                    color: Palette.uiInk,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      unlock,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: Palette.uiInk,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (next) ...[
+                const SizedBox(height: 4),
+                ProgressBar(
+                  value: p.buildingsCleared / total,
+                  compact: true,
+                  count: '${p.buildingsCleared}/$total',
+                ),
+              ],
+              if (weekly != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  weekly,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: faint,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          action: _StatusChip(
+            'STAGE ${g.stage}',
+            color: Palette.locked,
+            icon: Icons.lock_rounded,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The 20 badge on an icon tile: a success check or a padlock.
+class _Badge extends StatelessWidget {
+  const _Badge.check() : _lock = false;
+  const _Badge.lock() : _lock = true;
+
+  final bool _lock;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 20,
+    height: 20,
+    decoration: BoxDecoration(
+      color: _lock ? Palette.locked : Palette.success,
+      shape: BoxShape.circle,
+      border: Border.all(color: Palette.uiInk, width: 2),
+    ),
+    child: Icon(
+      _lock ? Icons.lock_rounded : Icons.check_rounded,
+      size: 12,
+      color: Palette.uiInk,
+    ),
+  );
 }
 
 /// The buy button's width beside an upgrade's text; a longer price scales
@@ -641,16 +1019,17 @@ bool _large(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(10) > 13;
 
 class _LevelDots extends StatelessWidget {
-  const _LevelDots({required this.level});
+  const _LevelDots({required this.level, required this.count});
 
   final int level;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final reduce = reduceMotionOf(context);
     return Row(
       children: [
-        for (var i = 0; i < kMaxUpgradeLevel; i++) ...[
+        for (var i = 0; i < count; i++) ...[
           if (i > 0) const SizedBox(width: 6),
           // The newest owned dot pops when it is bought.
           TweenAnimationBuilder<double>(
@@ -675,30 +1054,47 @@ class _LevelDots extends StatelessWidget {
   }
 }
 
-class _MaxChip extends StatelessWidget {
-  const _MaxChip();
+/// A flat chip in a card's right slot: MAX and OWNED (success), or the
+/// locked gear's stage.
+class _StatusChip extends StatelessWidget {
+  const _StatusChip(this.label, {this.color = Palette.success, this.icon});
+
+  final String label;
+  final Color color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: BoxDecoration(
-      color: Palette.success,
+      color: color,
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: Palette.uiInk, width: 2),
     ),
-    child: const Text(
-      'MAX',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w900,
-        color: Palette.uiInk,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: Palette.uiInk),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: icon == null ? 15 : 13,
+              fontWeight: FontWeight.w900,
+              color: Palette.uiInk,
+            ),
+          ),
+        ],
       ),
     ),
   );
 }
-
-// ------------------------------------------------------------ climbers
 
 class _ClimbersTab extends StatefulWidget {
   const _ClimbersTab({
@@ -1083,7 +1479,7 @@ class _ClimberCard extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Positioned.fill(child: burst ? _UnlockBurst(child: card) : card),
+            Positioned.fill(child: burst ? UnlockBurst(child: card) : card),
             Positioned(
               top: -6,
               right: -6,
@@ -1267,60 +1663,4 @@ class _PriceChip extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// The unlock burst: 16 gold and cream pieces fly out while the card
-/// bounces (1 → 1.12 → 1).
-class _UnlockBurst extends StatelessWidget {
-  const _UnlockBurst({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (reduceMotionOf(context)) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 400),
-      builder: (_, t, child) => CustomPaint(
-        foregroundPainter: _BurstPainter(t),
-        child: Transform.scale(
-          scale: 1 + 0.12 * math.sin(Curves.elasticOut.transform(t) * math.pi),
-          child: child,
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _BurstPainter extends CustomPainter {
-  _BurstPainter(this.t);
-
-  final double t;
-  final _paint = Paint();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (t >= 1) return;
-    final c = size.center(Offset.zero);
-    for (var i = 0; i < 16; i++) {
-      final a = i * 2 * math.pi / 16;
-      final d = 20 + 60 * t;
-      _paint.color = (i.isEven ? Palette.uiGold : Palette.uiCream).withValues(
-        alpha: 1 - t,
-      );
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: c + Offset(math.cos(a), math.sin(a)) * d,
-          width: 6,
-          height: 6,
-        ),
-        _paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BurstPainter old) => old.t != t;
 }

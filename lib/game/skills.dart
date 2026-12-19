@@ -48,14 +48,15 @@ class SkillLevels {
 }
 
 /// The price of [skill]'s level after [level] on building [building] (an
-/// index in its stage), or null at [kMaxSkillLevel]. The same for every
-/// skill: each level and each building costs more.
-int? skillPrice(int level, int building) {
+/// index in its stage) of [stage], or null at [kMaxSkillLevel]. The same
+/// for every skill: each level, each building and each stage costs more.
+int? skillPrice(int level, int building, {int stage = 1}) {
   if (level >= kMaxSkillLevel) return null;
   final raw =
       kSkillBaseCost *
       math.pow(kSkillCostGrowth, level) *
-      (1 + kSkillBuildingStep * building);
+      (1 + kSkillBuildingStep * building) *
+      (1 + kStageSkillPriceStep * (stage - 1));
   return niceRound(raw);
 }
 

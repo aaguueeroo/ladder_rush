@@ -296,8 +296,11 @@ class _HudOverlayState extends State<HudOverlay>
         ],
       ),
       const SizedBox(height: 8),
-      RepaintBoundary(child: _BoostMeter(game: game)),
-      const SizedBox(height: 8),
+      // No boost meter while the Rocket is locked: the badges move up.
+      if (game.tuning.rocket) ...[
+        RepaintBoundary(child: _BoostMeter(game: game)),
+        const SizedBox(height: 8),
+      ],
       Align(
         alignment: Alignment.centerRight,
         child: RepaintBoundary(child: _PowerUps(game: game)),
@@ -676,9 +679,19 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
   );
 }
 
-class _PowerUps extends StatelessWidget {
+class _PowerUps extends StatefulWidget {
   const _PowerUps({required this.game});
   final ParkourRushGame game;
+
+  @override
+  State<_PowerUps> createState() => _PowerUpsState();
+}
+
+class _PowerUpsState extends State<_PowerUps> {
+  ParkourRushGame get game => widget.game;
+
+  /// The Spare helmet's badge pops in once, at the climb's start.
+  late bool _helmetPop = game.tuning.spareHelmet;
 
   @override
   Widget build(BuildContext context) {
@@ -687,17 +700,26 @@ class _PowerUps extends StatelessWidget {
       children: [
         ValueListenableBuilder(
           valueListenable: game.hasShield,
-          builder: (_, on, _) => on
-              ? const _Badge(
-                  icon: Icon(
-                    Icons.shield_rounded,
-                    size: 18,
-                    color: Palette.helmet,
-                  ),
-                  color: Palette.helmet,
-                  label: 'Helmet on',
-                )
-              : const SizedBox.shrink(),
+          builder: (context, on, _) {
+            if (!on) return const SizedBox.shrink();
+            const badge = _Badge(
+              icon: Icon(Icons.shield_rounded, size: 18, color: Palette.helmet),
+              color: Palette.helmet,
+              label: 'Helmet on',
+            );
+            if (!_helmetPop) return badge;
+            _helmetPop = false;
+            final reduce = reduceMotionOf(context);
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 300),
+              curve: reduce ? Curves.linear : Curves.elasticOut,
+              builder: (_, k, child) => reduce
+                  ? Opacity(opacity: k.clamp(0.0, 1.0), child: child)
+                  : Transform.scale(scale: k, child: child),
+              child: badge,
+            );
+          },
         ),
         ValueListenableBuilder(
           valueListenable: game.magnetLeft,
@@ -710,6 +732,50 @@ class _PowerUps extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
+        if (game.tuning.glides > 0)
+          ValueListenableBuilder(
+            valueListenable: game.glidesLeft,
+            builder: (_, left, _) => AnimatedScale(
+              scale: left > 0 ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: _Badge(
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(
+                      Icons.paragliding_rounded,
+                      size: 18,
+                      color: Palette.uiAccent,
+                    ),
+                    if (left > 1)
+                      Positioned(
+                        right: -10,
+                        bottom: -10,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Palette.uiInk,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '$left',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: Palette.uiCream,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                color: Palette.uiAccent,
+                label: 'Glider ready, $left left',
+              ),
+            ),
+          ),
       ],
     );
   }

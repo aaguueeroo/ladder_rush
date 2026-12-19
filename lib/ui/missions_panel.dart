@@ -42,21 +42,34 @@ import 'widgets.dart';
     tint: Palette.uiAccent,
     icon: Icons.lightbulb_outline_rounded,
   ),
+  MissionType.buildings || MissionType.threeQuarters => (
+    tint: Palette.curtainA,
+    icon: Icons.apartment_rounded,
+  ),
 };
 
 /// One mission with its progress: [compact] inside the pause and
 /// game-over wells, full in the missions panel.
 class MissionRow extends StatelessWidget {
-  const MissionRow({super.key, required this.mission, this.compact = false});
+  const MissionRow({
+    super.key,
+    required this.mission,
+    required this.building,
+    this.compact = false,
+  });
 
   final Mission mission;
+
+  /// The current building's name.
+  final String building;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final m = mission;
     final done = m.isDone;
-    final text = missionDescription(m);
+    final text = missionDescription(m, building: building);
+    final spoken = missionSpoken(m, building: building);
     final count = done ? 'Done!' : '${m.progress} / ${m.goal}';
     final bar = ProgressBar(
       value: m.progress / m.goal,
@@ -76,7 +89,7 @@ class MissionRow extends StatelessWidget {
       ),
     );
     return Semantics(
-      label: done ? '$text, done' : '$text, ${m.progress} of ${m.goal}',
+      label: done ? '$spoken, done' : '$spoken, ${m.progress} of ${m.goal}',
       excludeSemantics: true,
       child: AnimatedContainer(
         duration: Motion.small,
@@ -186,15 +199,23 @@ class _IconTile extends StatelessWidget {
 
 /// The three missions in a well, compact (pause and game over).
 class MissionsWell extends StatelessWidget {
-  const MissionsWell({super.key, required this.missions});
+  const MissionsWell({
+    super.key,
+    required this.missions,
+    required this.building,
+  });
 
   final List<Mission> missions;
+
+  /// The current building's name.
+  final String building;
 
   @override
   Widget build(BuildContext context) => Well(
     child: Column(
       children: [
-        for (final m in missions) MissionRow(mission: m, compact: true),
+        for (final m in missions)
+          MissionRow(mission: m, building: building, compact: true),
       ],
     ),
   );
@@ -261,7 +282,7 @@ class _MissionsPanel extends StatelessWidget {
           const SizedBox(height: 16),
           for (final (i, m) in p.missions.indexed) ...[
             if (i > 0) const SizedBox(height: 10),
-            MissionRow(mission: m),
+            MissionRow(mission: m, building: p.building.name),
           ],
           const SizedBox(height: 16),
           if (ready)

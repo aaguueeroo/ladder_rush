@@ -205,7 +205,7 @@ class SkillsRowState extends State<SkillsRow> {
     final from = widget.rollFrom;
     final level = _rolling.contains(s) && from != null ? from[s] : p.skills[s];
     final price = _rolling.contains(s) && from != null
-        ? skillPrice(level, p.buildingIndex)
+        ? skillPrice(level, p.buildingIndex, stage: p.stage)
         : p.skillPriceOf(s);
     final state = price == null
         ? SkillTileState.max

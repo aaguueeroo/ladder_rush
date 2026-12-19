@@ -127,14 +127,14 @@ class _SlotToastsState extends State<SlotToasts>
         isPast: isPast,
       );
     }(),
-    MissionCompleted(:final mission) => _SlotItem(
+    MissionCompleted(:final mission, :final building) => _SlotItem(
       ToastPill(
         leading: const _CheckTile(),
         title: 'Mission complete!',
-        line: missionDescription(mission),
+        line: missionDescription(mission, building: building),
         lineAlpha: 0.8,
       ),
-      'Mission complete! ${missionDescription(mission)}',
+      'Mission complete! ${missionSpoken(mission, building: building)}',
     ),
     WeeklyGoalReached(:final goal, :final week) => () {
       final key = GlobalKey();
@@ -149,8 +149,14 @@ class _SlotToastsState extends State<SlotToasts>
         coins: (e, key),
       );
     }(),
+    SpareHelmetOn(firstTime: true) => const _SlotItem(
+      ToastPill(leading: _HelmetTile(), title: _spareHelmetLine),
+      _spareHelmetLine,
+    ),
     _ => null,
   };
+
+  static const _spareHelmetLine = 'You start with a helmet now';
 
   void _endHold() {
     final h = _holding;
@@ -243,6 +249,22 @@ class _CheckTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
     ),
     child: const Icon(Icons.check_rounded, size: 18, color: Palette.uiInk),
+  );
+}
+
+/// The Spare helmet toast's 24 helmet tile with the shield icon.
+class _HelmetTile extends StatelessWidget {
+  const _HelmetTile();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    decoration: BoxDecoration(
+      color: Palette.helmet,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: const Icon(Icons.shield_rounded, size: 16, color: Palette.uiInk),
   );
 }
 

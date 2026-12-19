@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/achievements.dart';
+import '../game/buildings.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../services/feedback.dart';
 import 'design.dart';
 import 'format.dart';
+import 'season_copy.dart';
+import 'stage_badges.dart';
 import 'trophy_copy.dart';
 import 'weekly_ui.dart';
 import 'widgets.dart';
@@ -21,6 +24,10 @@ import 'widgets.dart';
 /// flag = height" means the same in both places.
 ({Color tint, IconData icon}) trophyLook(TrophyGroup g) => switch (g) {
   TrophyGroup.height => (tint: Palette.skyDayTop, icon: Icons.flag_rounded),
+  TrophyGroup.buildings => (
+    tint: Palette.curtainA,
+    icon: Icons.apartment_rounded,
+  ),
   TrophyGroup.zones => (tint: Palette.curtainB, icon: Icons.landscape_rounded),
   TrophyGroup.skill => (tint: Palette.uiAccent, icon: Icons.bolt_rounded),
   TrophyGroup.dedication => (
@@ -47,6 +54,10 @@ class Medallion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = trophyLook(trophy.group);
+    // The stage trophies wear their season's icon.
+    final icon = trophy.measure == TrophyMeasure.stage
+        ? seasonLook(Season.of(trophy.goal)).icon
+        : look.icon;
     final circle = CustomPaint(
       size: Size.square(size),
       painter: _MedallionPainter(
@@ -57,7 +68,7 @@ class Medallion extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: Icon(
-          look.icon,
+          icon,
           size: size / 2,
           color: locked ? Palette.uiInk.withValues(alpha: 0.3) : Palette.uiInk,
         ),
@@ -289,6 +300,7 @@ Future<void> showTrophies(
 
 const _groupNames = {
   TrophyGroup.height: 'HEIGHT',
+  TrophyGroup.buildings: 'BUILDINGS',
   TrophyGroup.zones: 'ZONES',
   TrophyGroup.skill: 'SKILL',
   TrophyGroup.dedication: 'DEDICATION',
@@ -462,6 +474,16 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
             GroupHeader(name: 'WEEKLY BADGES', count: n, total: null),
       ),
     );
+    if (p.stageBadges.isNotEmpty) {
+      children.addAll([
+        const SizedBox(height: 24),
+        StageBadgesGroup(
+          progress: p,
+          header: (n) =>
+              GroupHeader(name: 'STAGE BADGES', count: n, total: null),
+        ),
+      ]);
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         24,

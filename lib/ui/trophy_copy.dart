@@ -11,6 +11,17 @@ import 'format.dart';
     Trophy.kilometreClub => ('Kilometre Club', 'Reach 1,000m in one climb'),
     Trophy.cloudHopper => ('Cloud Hopper', 'Reach 2,000m in one climb'),
     Trophy.skysNoLimit => ("Sky's No Limit", 'Reach 3,000m in one climb'),
+    Trophy.housewarming => ('Housewarming', 'Clear the Corner House'),
+    Trophy.blockParty => ('Block Party', 'Clear the Apartment Block'),
+    Trophy.promotedToTheRoof => (
+      'Promoted to the Roof',
+      'Clear the Office Tower',
+    ),
+    Trophy.penthouseSuite => ('Penthouse Suite', 'Clear the Grand Hotel'),
+    Trophy.topOfTheCity => ('Top of the City', 'Clear the Sky Palace'),
+    Trophy.summerInTheCity => ('Summer in the City', 'Clear Stage 1'),
+    Trophy.sweaterWeather => ('Sweater Weather', 'Clear Stage 2'),
+    Trophy.snowProblem => ('Snow Problem', 'Clear Stage 3'),
     Trophy.citySlicker => ('City Slicker', 'Reach DOWNTOWN in a Weekly Climb'),
     Trophy.skylineSpotter => (
       'Skyline Spotter',
@@ -52,7 +63,7 @@ import 'format.dart';
       'Own every climber you can buy with coins',
     ),
     Trophy.coinCollector => ('Coin Collector', 'Collect 10,000 coins in total'),
-    Trophy.maxedOut => ('Maxed Out', 'Max out any upgrade'),
+    Trophy.maxedOut => ('Maxed Out', 'Max out any gear'),
   };
   return (name: name, goal: goal, spokenGoal: _spoken(goal));
 }

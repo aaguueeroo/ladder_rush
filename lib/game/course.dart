@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'buildings.dart';
 import 'config.dart';
 import 'zone_hazards.dart';
@@ -72,11 +74,20 @@ class BuildingCourse extends ClimbCourse {
   /// Its number in its stage, from 1: what its coins are counted by.
   int get number => index + 1;
 
+  /// The roof bonus and each milestone's coins, before Income: by the
+  /// building's number and its stage.
+  int get roofCoins => kRoofCoinsPerBuilding * number * building.stage;
+  int get milestoneCoins =>
+      kMilestoneCoinsPerBuilding * number * building.stage;
+
   @override
   double difficultyAt(double meters) => building.difficultyAt(meters);
 
   @override
-  double speedAt(double meters) => climbSpeedAt(difficultyAt(meters));
+  double speedAt(double meters) => math.min(
+    climbSpeedAt(difficultyAt(meters)) * building.speedFactor,
+    kMaxClimbSpeed,
+  );
 
   @override
   List<ZoneHazard> zoneHazardsAt(

@@ -315,7 +315,12 @@ void main() {
         'over', (tester) async {
       final progress = fakeProgress(
         // On the Sky Palace: the fall at 100m is below its roof.
-        const Progress(tutorialDone: true, coins: 300, buildingsCleared: 4),
+        const Progress(
+          tutorialDone: true,
+          coins: 300,
+          buildingsCleared: 4,
+          trophiesBackfilled: true,
+        ),
       );
       final game = await pumpApp(
         tester,

@@ -47,6 +47,10 @@ abstract class OnlineLeaderboard {
   /// Sends a weekly climb to the weekly leaderboard, when one is set up.
   Future<void> submitWeekly(int meters);
 
+  /// Submits every building cleared, across all stages, to the optional
+  /// "Buildings Cleared" board; nothing while its ID is empty.
+  Future<void> submitBuildingsCleared(int buildings);
+
   /// Top scores worldwide, all time: empty when there are none yet, null
   /// when they can't be loaded (signed out, no network).
   Future<List<OnlineScore>?> topScores({int limit = 10});
@@ -121,10 +125,30 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
   }
 
   @override
-  Future<void> submitWeekly(int meters) async {
-    final ios = GameServicesConfig.iosWeeklyLeaderboardId;
-    final android = GameServicesConfig.androidWeeklyLeaderboardId;
-    if (!_ready || meters <= 0 || (Platform.isIOS ? ios : android).isEmpty) {
+  Future<void> submitWeekly(int meters) => _submitOptional(
+    ios: GameServicesConfig.iosWeeklyLeaderboardId,
+    android: GameServicesConfig.androidWeeklyLeaderboardId,
+    value: meters,
+    what: 'Weekly score',
+  );
+
+  @override
+  Future<void> submitBuildingsCleared(int buildings) => _submitOptional(
+    ios: GameServicesConfig.iosBuildingsLeaderboardId,
+    android: GameServicesConfig.androidBuildingsLeaderboardId,
+    value: buildings,
+    what: 'Buildings cleared',
+  );
+
+  /// Submits [value] to an optional board; nothing while its ID on this
+  /// platform is empty.
+  Future<void> _submitOptional({
+    required String ios,
+    required String android,
+    required int value,
+    required String what,
+  }) async {
+    if (!_ready || value <= 0 || (Platform.isIOS ? ios : android).isEmpty) {
       return;
     }
     try {
@@ -132,11 +156,11 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
         score: Score(
           iOSLeaderboardID: ios,
           androidLeaderboardID: android,
-          value: meters,
+          value: value,
         ),
       );
     } catch (e) {
-      _log('Weekly score submit failed: $e');
+      _log('$what submit failed: $e');
     }
   }
 
@@ -222,6 +246,9 @@ class OfflineLeaderboard implements OnlineLeaderboard {
   Future<void> submit(int meters) async {}
   @override
   Future<void> submitWeekly(int meters) async {}
+
+  @override
+  Future<void> submitBuildingsCleared(int buildings) async {}
   @override
   Future<List<OnlineScore>?> topScores({int limit = 10}) async => null;
   @override

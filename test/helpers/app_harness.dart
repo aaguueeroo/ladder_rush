@@ -71,6 +71,13 @@ class FakeOnlineLeaderboard implements OnlineLeaderboard {
   @override
   Future<void> submitWeekly(int meters) async {}
 
+  /// What was sent to the "Buildings Cleared" board.
+  final buildingsCleared = <int>[];
+
+  @override
+  Future<void> submitBuildingsCleared(int buildings) async =>
+      buildingsCleared.add(buildings);
+
   /// The world's top scores; null: they can't be loaded.
   List<OnlineScore>? world = const [
     OnlineScore(rank: 1, name: 'Zed', meters: 900),

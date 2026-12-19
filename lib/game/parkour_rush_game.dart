@@ -20,6 +20,7 @@ import 'buildings.dart';
 import 'close_call.dart';
 import 'components/building.dart';
 import 'components/building_looks.dart';
+import 'components/weather.dart';
 import 'components/effects.dart';
 import 'components/entity.dart';
 import 'components/grip_bar.dart';
@@ -90,6 +91,7 @@ class RunResult {
     this.rankUp,
     this.missionsBefore = const [],
     this.missions = const [],
+    this.stageReward,
   });
 
   final int meters;
@@ -140,6 +142,13 @@ class RunResult {
   /// any rank-up replaced them), for the game-over bars.
   final List<Mission> missionsBefore;
   final List<Mission> missions;
+
+  /// Paid by clearing the stage's last building, already in the balance;
+  /// null on any other climb (and when it was paid before).
+  final StageReward? stageReward;
+
+  /// The climb cleared its stage: the stage-clear celebration comes first.
+  bool get stageCleared => cleared && building?.next == null;
 
   int get missionCoins => rankUp?.coins ?? 0;
   int get totalCoins => coins + missionCoins;
@@ -273,6 +282,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   final boostLeft = ValueNotifier(0.0);
   final passedBest = ValueNotifier(false);
 
+  /// Glides the Glider has left this climb.
+  final glidesLeft = ValueNotifier(0);
+
   /// The close-call combo: 0 when none, the chip shows from 2.
   final combo = ValueNotifier(0);
 
@@ -329,7 +341,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// Nothing drains the grip now: the tutorial, the rocket, Second Wind's
   /// invulnerability (the 3-2-1 holds the climb still).
-  bool get gripFrozen => inTutorial || isBoosting || player.reviveTime > 0;
+  bool get gripFrozen =>
+      inTutorial || isBoosting || player.reviveTime > 0 || gliding;
 
   /// The slip when the grip ran out: seconds into it, or null.
   double? slipTime;
@@ -370,7 +383,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// How the building looks; null on the endless building (zone facades).
   BuildingLook? get look => switch (buildingCourse) {
-    final c? => BuildingLook.of(c.building.style),
+    final c? => SeasonalLook.of(c.building.style, c.building.season),
     null => null,
   };
 
@@ -400,6 +413,14 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   double _dyingTimer = 0;
   double _invulnerable = 0;
+
+  /// Seconds (real time) since the hit the Glider turned into a glide,
+  /// until the climber holds the wall again; null when not gliding.
+  double? glideTime;
+  bool get gliding => glideTime != null;
+
+  /// The Spare helmet goes on once the start transition is over.
+  bool _spareHelmetDue = false;
 
   /// Tests: nothing hurts the climber for [seconds].
   @visibleForTesting
@@ -565,6 +586,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     world.addAll([
       Sky(),
       Building(),
+      // Under every hazard, pickup and pop (added after it at its
+      // priority, so it draws over the wall).
+      Weather(),
       markers = HeightMarkers(),
       player = Player(),
       effects = Effects(),
@@ -572,7 +596,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       GripBar(),
       _flash = ScreenFlash(),
     ]);
-    player.look = progress.value.climber.look;
+    _dressMenuClimber();
     course = _currentBuilding();
     // Records load in the background: the first frame doesn't wait.
     unawaited(_refreshRecords());
@@ -607,7 +631,19 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _onProgress() {
     if (status.value.isLive) return;
     player.look = progress.value.climber.look;
-    if (status.value == GameStatus.menu) course = _currentBuilding();
+    if (status.value == GameStatus.menu) {
+      course = _currentBuilding();
+      _dressMenuClimber();
+    }
+  }
+
+  /// The climber on the menu: the selected look, and the Spare helmet
+  /// once it is unlocked.
+  void _dressMenuClimber() {
+    final p = progress.value;
+    player
+      ..look = p.climber.look
+      ..hasShield = p.has(Gear.spareHelmet);
   }
 
   /// The building the player climbs now; in debug builds `BUILDING` may
@@ -714,7 +750,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     // The markers of what is climbed: the building's best, or the records.
     unawaited(_loadMarkers());
     final twist = w?.twist;
-    tuning = p.tuning.withCoinsForBoost(twist?.coinsForBoost);
+    tuning = p
+        .tuningFor(weekly: w != null)
+        .withCoinsForBoost(twist?.coinsForBoost);
     skills = building == null ? SkillTuning.weekly : SkillTuning.of(p.skills);
     _gripCapacity = building == null
         ? double.infinity
@@ -726,7 +764,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     player
       ..leapTime = skills.leapTime
       ..reset()
-      ..look = p.climber.look;
+      ..look = p.climber.look
+      ..hasShield = tuning.spareHelmet;
+    _spareHelmetDue = tuning.spareHelmet;
+    glideTime = null;
+    glidesLeft.value = tuning.glides;
     _tutorial = p.tutorialDone || w != null ? null : Tutorial();
     _tutorialRowH.fillRange(0, _tutorialRowH.length, null);
     _tutorialEntity.fillRange(0, _tutorialEntity.length, null);
@@ -748,7 +790,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         course: course,
       )
       ..powerUpRows = tuning.powerUpRows
-      ..powerUpChance = tuning.powerUpChance;
+      ..powerUpChance = tuning.powerUpChance
+      ..rockets = tuning.rocket;
     distance = start;
     speed = course.speedAt(start / kUnitsPerMeter);
     elapsed = 0;
@@ -902,9 +945,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     tutorialPrompt.value = null;
     countdown.value = 0;
     distance = 0;
-    player
-      ..reset()
-      ..look = progress.value.climber.look;
+    glideTime = null;
+    player.reset();
+    _dressMenuClimber();
     status.value = GameStatus.menu;
     overlays.add(overlayMenu);
     _startIdle();
@@ -1129,6 +1172,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
           _weeklyBannerDue = false;
           _events.add(WeeklyStarted(_weekly!.twist));
         }
+        if (_spareHelmetDue && _runSeconds >= kWeeklyBannerDelay) {
+          _wearSpareHelmet();
+        }
+        _updateGlide(realDt);
       case GameStatus.countdown:
         _updateCountdown(realDt);
       case GameStatus.rooftop:
@@ -1175,7 +1222,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
           (1 - Curves.easeOut.transform((t / kGripSlipTime).clamp(0, 1)));
     } else {
       final m = distance / kUnitsPerMeter;
-      var s = course.speedAt(m);
+      var s = course.speedAt(m) * _glideSpeedShare;
       if (player.isAirborne) s *= skills.jumpSpeedFactor;
       if (isBoosting) s *= kBoostSpeedFactor;
       // Smooth speed changes so boosts ease in and out.
@@ -1269,7 +1316,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     if (!force && _hudClock < 1 / kHudUpdatesPerSecond) return;
     _hudClock = 0;
     meters.value = climbedMeters;
-    hasShield.value = player.hasShield;
+    // The Spare helmet shows in the HUD when it pops in.
+    hasShield.value = player.hasShield && !_spareHelmetDue;
     magnetLeft.value = player.magnetTime;
     boostLeft.value = player.boostTime;
     gripPercent.value = hasGrip && !inTutorial ? (grip * 100).floor() : null;
@@ -1365,6 +1413,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       }
       if (player.hasShield) {
         _breakShield(e);
+        continue;
+      }
+      if (glidesLeft.value > 0) {
+        _glide(e);
         continue;
       }
       _die(hazard.cause);
@@ -1616,6 +1668,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _onMeters(int m) {
     stats.meters = m;
     final building = buildingCourse;
+    if (building != null) stats.roofPercent = building.building.percentOf(m);
     final zone = building == null ? zoneIndexFor(m.toDouble()) : 0;
     final milestone = building == null ? null : _milestoneAt(building, m);
     if (milestone != null) {
@@ -1653,7 +1706,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   void _payMilestone(BuildingCourse c, int i, int m) {
     _milestonesPassed = i + 1;
-    final reward = _withIncome(kMilestoneCoinsPerBuilding * c.number);
+    final reward = _withIncome(c.milestoneCoins);
     _milestoneCoins += reward;
     _addCoins(reward);
     // It stands in for a "100m" pop on the same meter.
@@ -1722,9 +1775,12 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _land() {
     _roofLanded = true;
     player.cheer(squash: !reduceMotion);
-    final reward = _withIncome(kRoofCoinsPerBuilding * buildingCourse!.number);
+    final reward = _withIncome(buildingCourse!.roofCoins);
     _roofCoins = reward;
     _addCoins(reward);
+    final c = buildingCourse!;
+    stats.clearedBuilding = c.number;
+    if (c.number == kStage1.length) stats.clearedStage = c.building.stage;
     _events.add(RoofReached(reward));
     feedback
       ..play(Sfx.zone)
@@ -1763,7 +1819,12 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     if (tracker == null) return;
     final done = tracker.check(stats);
     for (var i = 0; i < done.length; i++) {
-      _events.add(MissionCompleted(done[i]));
+      _events.add(
+        MissionCompleted(
+          done[i],
+          building: building?.name ?? progress.value.building.name,
+        ),
+      );
       feedback
         ..play(Sfx.mission)
         ..haptic(HapticLevel.medium);
@@ -1809,7 +1870,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// Coins collected (and close-call coins) charge the rocket.
   void _chargeBoost(int n) {
-    if (isBoosting) return;
+    if (isBoosting || !tuning.rocket) return;
     _coinsTowardBoost += n;
     boostCharge.value = math.min(1, _coinsTowardBoost / tuning.coinsForBoost);
     if (_coinsTowardBoost >= tuning.coinsForBoost) {
@@ -1841,6 +1902,65 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     feedback
       ..play(Sfx.magnet)
       ..haptic(HapticLevel.medium);
+  }
+
+  // ----------------------------------------------------------------- gear
+
+  /// The Spare helmet's pop-in, once the start transition is over.
+  void _wearSpareHelmet() {
+    _spareHelmetDue = false;
+    player.shine();
+    final first = !progress.value.spareHelmetTold;
+    if (first) progress.markSpareHelmetTold();
+    _events.add(SpareHelmetOn(firstTime: first));
+    _publishHud(force: true);
+    feedback
+      ..play(Sfx.helmetGet)
+      ..haptic(HapticLevel.light);
+  }
+
+  /// The Glider turns the hit by [hazard] into a glide back to the wall:
+  /// the hazard bursts, GLIDE!, then a while of invulnerability.
+  void _glide(Entity hazard) {
+    glidesLeft.value--;
+    _smash(hazard);
+    _warp.hitStop(kGlideHitStopTime);
+    glideTime = 0;
+    _bigJump = null;
+    player.holdJump = false;
+    // Game time stops for the hit-stop: the rest of the glide, then the
+    // blink.
+    _invulnerable = math.max(
+      _invulnerable,
+      kGlideFoldTime - kGlideHitStopTime + kGlideInvulnerableTime,
+    );
+    pops.show('GLIDE!', color: Palette.helmetWhite, size: 26);
+    _events.add(Glided(glidesLeft.value));
+    feedback
+      ..play(Sfx.swipe)
+      ..haptic(HapticLevel.medium);
+  }
+
+  void _updateGlide(double realDt) {
+    final t = glideTime;
+    if (t == null) return;
+    final next = t + realDt;
+    if (next >= kGlideFoldTime) {
+      glideTime = null;
+      player.landGlide(blink: kGlideInvulnerableTime, squash: !reduceMotion);
+    } else {
+      glideTime = next;
+    }
+  }
+
+  /// The share of its speed the climb keeps while gliding: down to
+  /// [kGlideSlowShare] and back between the wing opening and folding.
+  double get _glideSpeedShare {
+    final t = glideTime;
+    if (t == null || t < kGlideHitStopTime || t > kGlideTime) return 1;
+    final u = (t - kGlideHitStopTime) / (kGlideTime - kGlideHitStopTime);
+    final there = Curves.easeInOut.transform(u < 0.5 ? 2 * u : 2 - 2 * u);
+    return 1 - (1 - kGlideSlowShare) * there;
   }
 
   // --------------------------------------------------------------- death
@@ -2004,11 +2124,20 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       ..finished = true
       ..meters = meters;
     final missions = _tracker?.onRunEnd(stats);
+    // Taken before the bank, which pays it and moves on to the next stage.
+    final stageReward = cleared
+        ? progress.value.stageRewardFor(building!.index)
+        : null;
     _bank(
       cause: cleared ? null : deathCause,
       cleared: cleared,
       missions: missions,
     );
+    if (cleared) {
+      unawaited(
+        online.submitBuildingsCleared(progress.value.buildingsClearedEver),
+      );
+    }
     final rankUp = progress.claimRankUp();
     final result = RunResult(
       meters: meters,
@@ -2029,12 +2158,13 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
           : BuildingClimb(
               def: building.building,
               index: building.index,
-              stage: progress.value.stageDef,
+              stage: stageOf(building.building.stage),
             ),
       firstClimbEver: _recordBest == 0,
       rankUp: rankUp,
       missionsBefore: _missionsAtStart,
       missions: missions ?? _missionsAtStart,
+      stageReward: stageReward,
     );
     lastResult = result;
     // The skills start again: the next menu shows them rolling down.
@@ -2126,10 +2256,16 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     try {
       await progress.ready;
       final name = progress.value.playerName ?? ScoreEntry.defaultName;
+      final b = result.building;
       final entry = ScoreEntry(
         name: name,
         meters: result.meters,
         date: DateTime.now(),
+        place: b != null
+            ? ScorePlace.building(b.index, b.stage.number)
+            : result.weekly != null
+            ? const ScorePlace.weekly()
+            : null,
       );
       await scores.submit(entry);
       await _refreshRecords();

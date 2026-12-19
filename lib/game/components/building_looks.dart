@@ -171,6 +171,11 @@ final _joints = () {
   return path;
 }();
 
+/// The road's colour while a street picture is recorded: wet on a rainy
+/// night ([SeasonalLook] sets it around the base look's recording, which
+/// runs synchronously).
+Color _road = Palette.road;
+
 /// The sidewalk and the road, with the centre dashes or a plaza's joints.
 void _pavement(Canvas c, {bool dashes = true, bool joints = false}) {
   _fill(
@@ -178,7 +183,7 @@ void _pavement(Canvas c, {bool dashes = true, bool joints = false}) {
     const Rect.fromLTRB(-20, 0, kDesignWidth + 20, 36),
     Palette.sidewalk,
   );
-  _fill(c, const Rect.fromLTRB(-20, 36, kDesignWidth + 20, 2000), Palette.road);
+  _fill(c, const Rect.fromLTRB(-20, 36, kDesignWidth + 20, 2000), _road);
   if (joints) {
     _p.color = Palette.brickLine;
     c.drawPath(_joints, _p);
@@ -1241,5 +1246,306 @@ class _SkyPalace extends BuildingLook {
       ..color = Palette.uiCream
       ..strokeWidth = 2;
     c.drawPath(_surface, _stroke);
+  }
+}
+
+// ------------------------------------------------------------ seasons
+
+/// A [Season] laid over a building's look (buildings-and-stages spec,
+/// Seasons): the shapes, ground floor, rooftop and props stay; the wall's
+/// colour, the sky, the night and the season's decoration change. The
+/// holds, the cornice and the hazards are never touched. Summer is the
+/// look itself.
+class SeasonalLook extends BuildingLook {
+  SeasonalLook._(this.base, this.season, this._index)
+    : facade = _seasonFacade(base, season);
+
+  /// [style]'s look in [season]: one instance each, kept for the app's
+  /// life (its pictures are recorded once).
+  static BuildingLook of(BuildingStyle style, Season season) {
+    final base = BuildingLook.of(style);
+    if (season == Season.summer) return base;
+    return _looks.putIfAbsent((
+      style,
+      season,
+    ), () => SeasonalLook._(base, season, style.index));
+  }
+
+  static final _looks = <(BuildingStyle, Season), SeasonalLook>{};
+
+  final BuildingLook base;
+  final Season season;
+
+  /// The building's place in the stage, for its season sky.
+  final int _index;
+
+  @override
+  final FacadeStyle facade;
+
+  static bool _isLast(int index) => index == BuildingStyle.values.length - 1;
+
+  @override
+  List<Color> get sky => switch (season) {
+    Season.summer => base.sky,
+    Season.autumn => Palette.skyAutumn[_index],
+    Season.winter => Palette.skyWinter[_index],
+    Season.rainyNight => Palette.skyRainNight,
+  };
+
+  @override
+  double get night => season == Season.rainyNight
+      ? (_isLast(_index) ? _rainNightLast : _rainNight)
+      : base.night;
+  static const _rainNight = 0.6;
+  static const _rainNightLast = 0.8;
+
+  @override
+  bool get stars => season != Season.rainyNight && base.stars;
+
+  @override
+  List<double> get standHeights => base.standHeights;
+
+  /// The wall's colour lerped toward the season's tint; a pillar colour
+  /// of the look's own (steel, marble) is kept.
+  static FacadeColors _wall(FacadeColors c, Season s) {
+    final (tint, share) = switch (s) {
+      Season.summer => (Palette.uiInk, 0.0),
+      Season.autumn => (Palette.autumnTint, 0.12),
+      Season.winter => (Palette.winterTint, 0.15),
+      Season.rainyNight => (Palette.rainTint, 0.25),
+    };
+    final facade = Color.lerp(c.facade, tint, share)!;
+    final derived = FacadeColors.of(c.facade);
+    final ownPillar = c.pillar != derived.pillar ? c.pillar : null;
+    return FacadeColors.of(facade, pillar: ownPillar);
+  }
+
+  static FacadeStyle _seasonFacade(BuildingLook base, Season s) {
+    final f = base.facade;
+    final glass = base is _OfficeTower || base is _SkyPalace;
+    final box = f.flowerBox;
+    return f.inSeason(
+      colors: _wall(f.colors, s),
+      sideDecor: switch (s) {
+        Season.autumn => glass ? _caughtLeaf : _ivy,
+        Season.winter => _icicles,
+        _ => _sheen,
+      },
+      sideDecorEvery: switch (s) {
+        Season.autumn => glass ? 4 : 3,
+        _ => 2,
+      },
+      flowerBox: box == null
+          ? null
+          : switch (s) {
+              Season.autumn => (c, o) {
+                box(c, o);
+                _plants(c, o, _leafColours);
+              },
+              Season.winter => (c, o) {
+                box(c, o);
+                _plants(c, o, const [Palette.plantDark]);
+                _circle(c, o.dx - 6, o.dy - 2, 1.5, Palette.hotelRed);
+                _circle(c, o.dx + 8, o.dy - 1, 1.5, Palette.hotelRed);
+              },
+              _ => box,
+            },
+    );
+  }
+
+  static const _leafColours = [
+    Palette.leafOrange,
+    Palette.leafRust,
+    Palette.leafGold,
+  ];
+
+  /// The season's plants over a flower box's, in the same circles.
+  static void _plants(Canvas c, Offset o, List<Color> colours) {
+    var i = 0;
+    for (
+      var x = -FacadeArt.boxWidth / 2 + 6;
+      x < FacadeArt.boxWidth / 2;
+      x += 12, i++
+    ) {
+      _circle(c, o.dx + x, o.dy, 6.5, colours[i % colours.length]);
+    }
+  }
+
+  /// The leaf: an almond 7 × 4, centred on the origin.
+  static final leaf = Path()
+    ..moveTo(-3.5, 0)
+    ..quadraticBezierTo(0, -4, 3.5, 0)
+    ..quadraticBezierTo(0, 4, -3.5, 0)
+    ..close();
+
+  static void _leafAt(Canvas c, double x, double y, double turn, Color colour) {
+    _p.color = colour;
+    c
+      ..save()
+      ..translate(x, y)
+      ..rotate(turn)
+      ..drawPath(leaf, _p)
+      ..restore();
+  }
+
+  /// Autumn: ivy up the span's middle, six leaves on a stem.
+  static void _ivy(Canvas c, Rect span) {
+    final x = span.center.dx;
+    _fill(
+      c,
+      Rect.fromLTRB(x - 0.75, span.top + 20, x + 0.75, span.bottom),
+      Palette.woodTrim,
+    );
+    for (var i = 0; i < 6; i++) {
+      final y = span.bottom - 8 - i * 14;
+      final side = i.isEven ? -1.0 : 1.0;
+      _leafAt(
+        c,
+        x + side * 4,
+        y,
+        side * 0.6,
+        i.isEven ? Palette.leafRust : Palette.leafOrange,
+      );
+    }
+  }
+
+  /// Autumn on glass walls: a leaf caught on the wall's edge.
+  static void _caughtLeaf(Canvas c, Rect span) =>
+      _leafAt(c, span.center.dx, span.top + 60, 0.5, Palette.leafOrange);
+
+  /// Winter: three icicles under the cornice, centred in the span.
+  static void _icicles(Canvas c, Rect span) {
+    _p.color = Palette.ice.withAlpha(204);
+    final x = span.center.dx;
+    final top = span.top + 4;
+    for (final (dx, length) in const [(-5.0, 6.0), (0.0, 12.0), (5.0, 8.0)]) {
+      c.drawPath(
+        Path()
+          ..moveTo(x + dx - 1.5, top)
+          ..lineTo(x + dx + 1.5, top)
+          ..lineTo(x + dx, top + length)
+          ..close(),
+        _p,
+      );
+    }
+  }
+
+  /// Rainy night: two wet streaks and three drops under the cornice.
+  static void _sheen(Canvas c, Rect span) {
+    final x = span.center.dx;
+    _fill(c, Rect.fromLTWH(x - 6, span.top + 20, 1.5, 40), Palette.rainSheen);
+    _fill(c, Rect.fromLTWH(x + 4, span.top + 12, 1, 64), Palette.rainSheen);
+    final drop = Palette.rainStreak.withAlpha(153);
+    for (final dx in const [-6.0, 0.0, 6.0]) {
+      _circle(c, x + dx, span.top + 6, 1.5, drop);
+    }
+  }
+
+  @override
+  void drawStreet(Canvas c) {
+    _road = season == Season.rainyNight ? Palette.roadWet : Palette.road;
+    try {
+      base.drawStreet(c);
+    } finally {
+      _road = Palette.road;
+    }
+    switch (season) {
+      case Season.autumn:
+        for (final x in const [30.0, 150.0, 262.0, 368.0]) {
+          _drift(c, x, 34);
+        }
+        for (final (x, y) in const [
+          (60.0, 52.0),
+          (210.0, 96.0),
+          (330.0, 70.0),
+        ]) {
+          _leafAt(c, x, y, 0.4, Palette.leafRust);
+        }
+      case Season.winter:
+        _snowBand(c, -20, kDesignWidth + 20, 0);
+      case Season.rainyNight:
+        _puddle(c, 90, 22, 50);
+        _puddle(c, 300, 26, 64);
+      case Season.summer:
+        break;
+    }
+  }
+
+  @override
+  void moveStreet(Canvas c, double t, {required bool still}) =>
+      base.moveStreet(c, t, still: still);
+
+  @override
+  void drawFrieze(Canvas c, double height) => base.drawFrieze(c, height);
+
+  @override
+  void drawSkyline(Canvas c) => base.drawSkyline(c);
+
+  @override
+  void drawRooftopBehind(Canvas c) => base.drawRooftopBehind(c);
+
+  @override
+  void moveRooftopBehind(Canvas c, double t, {required bool still}) =>
+      base.moveRooftopBehind(c, t, still: still);
+
+  @override
+  void drawRooftop(Canvas c) {
+    base.drawRooftop(c);
+    // On every column's standing surface.
+    for (var l = 0; l < kLaneCount; l++) {
+      final x = laneX(l.toDouble());
+      final y = -standHeight(l);
+      switch (season) {
+        case Season.autumn:
+          _drift(c, x - 20, y);
+          _leafAt(c, x + 22, y - 2, -0.5, Palette.leafGold);
+        case Season.winter:
+          _snowBand(c, x - 56, x + 56, y - 6);
+        case Season.rainyNight:
+          _puddle(c, x + 10, y - 3, 44);
+        case Season.summer:
+          break;
+      }
+    }
+  }
+
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) =>
+      base.moveRooftop(c, t, still: still);
+
+  /// Five leaves in a low heap, 24 wide, 6 tall, standing on [y].
+  static void _drift(Canvas c, double x, double y) {
+    for (var i = 0; i < 5; i++) {
+      _leafAt(
+        c,
+        x - 10 + i * 5,
+        y - 2 - (i == 2 ? 2 : 0),
+        (i - 2) * 0.4,
+        _leafColours[i % 3],
+      );
+    }
+  }
+
+  /// A band of snow about 6 tall from [y], its back edge a soft
+  /// scallop, with its shade line under it.
+  static void _snowBand(Canvas c, double from, double to, double y) {
+    _fill(c, Rect.fromLTRB(from, y + 3, to, y + 6), Palette.snow);
+    for (var x = from + 4; x < to; x += 8) {
+      _circle(c, x, y + 3, 3, Palette.snow);
+    }
+    _fill(c, Rect.fromLTRB(from, y + 6, to, y + 8), Palette.snowShade);
+  }
+
+  /// A flat puddle [width] wide centred on ([x], [y]), with a sheen across
+  /// its back third.
+  static void _puddle(Canvas c, double x, double y, double width) {
+    final r = Rect.fromCenter(center: Offset(x, y), width: width, height: 6);
+    _p.color = Palette.puddle;
+    c.drawOval(r, _p);
+    _fill(
+      c,
+      Rect.fromLTWH(r.left + width * 0.25, r.top + 1, width * 0.5, 1),
+      Palette.rainSheen,
+    );
   }
 }

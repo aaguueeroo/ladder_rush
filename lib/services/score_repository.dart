@@ -2,16 +2,55 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Where a climb was: a building of a stage, or the Weekly Climb.
+class ScorePlace {
+  const ScorePlace.building(int this.building, int this.stage) : weekly = false;
+  const ScorePlace.weekly() : building = null, stage = null, weekly = true;
+
+  /// The building's index in its stage, and the stage, or null.
+  final int? building;
+  final int? stage;
+  final bool weekly;
+
+  Map<String, dynamic> toJson() =>
+      weekly ? {'weekly': true} : {'building': building, 'stage': stage};
+
+  /// Null for a climb saved before places existed, or an unreadable one.
+  static ScorePlace? fromJson(Object? json) {
+    if (json is! Map) return null;
+    if (json['weekly'] == true) return const ScorePlace.weekly();
+    final b = json['building'];
+    final s = json['stage'];
+    return b is int && s is int && b >= 0 && s >= 1
+        ? ScorePlace.building(b, s)
+        : null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScorePlace &&
+      other.building == building &&
+      other.stage == stage &&
+      other.weekly == weekly;
+
+  @override
+  int get hashCode => Object.hash(building, stage, weekly);
+}
+
 class ScoreEntry {
   const ScoreEntry({
     required this.name,
     required this.meters,
     required this.date,
+    this.place,
   });
 
   final String name;
   final int meters;
   final DateTime date;
+
+  /// Where it was climbed; null for a climb saved before places existed.
+  final ScorePlace? place;
 
   /// The name used when the player hasn't typed one.
   static const defaultName = 'Climber';
@@ -28,7 +67,7 @@ class ScoreEntry {
   }
 
   ScoreEntry withName(String name) =>
-      ScoreEntry(name: name, meters: meters, date: date);
+      ScoreEntry(name: name, meters: meters, date: date, place: place);
 
   /// Whether [other] is this same run (as stored and read back).
   bool isSameRun(ScoreEntry other) =>
@@ -38,12 +77,14 @@ class ScoreEntry {
     'name': name,
     'meters': meters,
     'date': date.toIso8601String(),
+    if (place != null) 'place': place!.toJson(),
   };
 
   factory ScoreEntry.fromJson(Map<String, dynamic> json) => ScoreEntry(
     name: json['name'] as String,
     meters: json['meters'] as int,
     date: DateTime.parse(json['date'] as String),
+    place: ScorePlace.fromJson(json['place']),
   );
 }
 
