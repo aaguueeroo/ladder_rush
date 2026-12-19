@@ -2237,9 +2237,9 @@ class ChunkyToggle extends StatelessWidget {
 }
 
 /// A settings row with a [ChunkyToggle]; the whole row is the tap target
-/// and one control for the screen reader ("Sound, on"). A change plays
-/// `ui_tap` and a haptic (after it is saved, so turning sound on is its
-/// own preview).
+/// and one control for the screen reader ("Sound effects, on"). A change
+/// plays `ui_tap` and a haptic (after it is saved, so turning sound effects
+/// on is its own preview).
 class ToggleRow extends StatelessWidget {
   const ToggleRow({
     super.key,

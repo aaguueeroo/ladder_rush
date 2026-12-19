@@ -228,6 +228,42 @@ void main() {
       expect(again.value.missions.first.goal, cap);
     });
 
+    testWidgets('an old save, saved by the first launch, still climbs the '
+        'Corner House on the next launch', (tester) async {
+      final old = const Progress(
+        coins: 4215,
+        tutorialDone: true,
+        stats: PlayStats(bestZone: 5),
+      ).toJson();
+      for (final k in [
+        'stage',
+        'buildingBest',
+        'buildingsCleared',
+        'mapClearsSeen',
+      ]) {
+        old.remove(k);
+      }
+      SharedPreferences.setMockInitialValues({
+        LocalProgressRepository.key: jsonEncode(old),
+      });
+      for (var launch = 0; launch < 2; launch++) {
+        final progress = ProgressStore(LocalProgressRepository());
+        await tester.runAsync(() => progress.ready);
+        // The first launch saves the migrated blob (new missions).
+        progress.addCoins(1);
+        final game = await pumpGame(tester, progress: progress);
+        expect(game.building?.name, 'Corner House', reason: 'menu, $launch');
+        game.startRun();
+        expect(game.building?.name, 'Corner House', reason: 'climb, $launch');
+        expect(game.course.roofHeight, isNotNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+      final saved = (await SharedPreferences.getInstance()).getString(
+        LocalProgressRepository.key,
+      )!;
+      expect(jsonDecode(saved), containsPair('buildingsCleared', 0));
+    });
+
     test('a save from a newer stage table is held in range', () {
       final json = const Progress().toJson()
         ..['buildingsCleared'] = 9

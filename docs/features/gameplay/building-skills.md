@@ -40,8 +40,8 @@ On each building the climber trains from zero: four **skills**, bought with coin
 
 **Prices.** Each level costs more, and each building costs more than the one before: price(level k → k+1, building b) = round to a nice number of `kSkillBaseCost × kSkillCostGrowth^k × (1 + kSkillBuildingStep × b)`. The numbers are tuned with a pacing simulation (`tool/pacing_sim.dart`, a dart script that plays average climbs: average coins per metre and fall chance per metre from the current game, the skills' effects, buying the cheapest useful skill after each climb) to these targets:
 - The first roof (Corner House) on the 3rd to 5th climb.
-- Building b's roof in about 3 + 2b climbs after arriving on it.
-- Stage 1 in about 2 hours of play (about 60–80 climbs).
+- Building b's roof (b = 1 to 5) in about 3 + 2b climbs after arriving on it: 5, 7, 9, 11, 13.
+- Stage 1 in about 45 climbs (about 35 minutes of play): stages repeat endlessly from Phase 3, so the stage itself stays short.
 The simulation's result table goes into this spec's Context.
 
 **Where to buy.**
@@ -473,10 +473,10 @@ Inside the teaser well, under its row, full width:
   | 3. Office Tower | 70 → 1450 | 9.1 | ≈ 9 | 7 |
   | 4. Grand Hotel | 100 → 2050 | 9.5 | ≈ 11 | 8 |
   | 5. Sky Palace | 130 → 2700 | 14.3 | ≈ 13 | 12 |
-  | Stage 1 | | 45 | 60–80 | 33 |
+  | Stage 1 | | 45 | ≈ 45 | 33 |
 
   The simulation's player: picks up half the coins the spawner lays, falls on a hazard row with a chance of 1.2% on the Corner House rising to 3.5% on the Sky Palace (pigeons less with Agility's dodge, leaps less with its quicker leap), gets 0.4 close calls a row (wider with Agility), buys the cheapest useful skill after each climb (Strength only where long gaps are, Agility only where pigeons are), and spends 25 s between climbs. It plays after the tutorial. These are guesses until real play data exists: retune from analytics, not from the table.
-- **The targets don't add up:** 3 + 2b climbs per building (b the building's number, 1 to 5) is 45 climbs, not 60–80, and climbs of 10–55 s make about 35 minutes, not 2 hours. The numbers follow the per-building targets; the stage total and the 2 hours need longer buildings or more climbs per building, a product decision.
+- **Stage 1 is short on purpose:** about 45 climbs and 35 minutes, the sum of the per-building targets; stages repeat endlessly from Phase 3, so the long game comes from repeating, not from one long stage.
 - **A coin gives the grip of 1 m, not 1% of the bar:** 1% grew with the building (the bar is a share of its height), and on the Grand Hotel and the Sky Palace the coins alone kept the grip full at Stamina 0. Keep the refill in metres.
 - **The long jump is held, not physical:** the climb's speed and the jump's arc don't change with Strength beyond the speed bonus; the jump waits at the top of its arc until the gap is past (`_BigJump` in the game). A jump too far isn't held: it comes down on the gap's bare wall after its first floor.
 - **The Weekly Climb's seeded layouts must not change:** long gaps draw nothing from the spawner's random numbers when the course allows 1 floor only, and skill rolls (Agility's dodge) use no random numbers at level 0. Don't add draws on the Weekly path.

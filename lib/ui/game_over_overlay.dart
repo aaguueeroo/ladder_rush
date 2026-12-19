@@ -51,9 +51,12 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   static const _bankDelay = Duration(milliseconds: 200);
 
   late final RunResult r = widget.game.lastResult!;
+  // A clear shows the roof's height at once: there is nothing to count
+  // toward.
   late final _score = AnimationController(
     vsync: this,
     duration: Motion.countUp,
+    value: r.cleared ? 1 : 0,
   );
   late final _scoreCurve = CurvedAnimation(
     parent: _score,
@@ -161,12 +164,13 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       if (!mounted) return;
       if (reduceMotionOf(context)) {
         _skip();
+      } else if (r.cleared) {
+        // The title stamps in with the confetti, and the coins count up
+        // from the first frame.
+        setState(() => _celebrated = true);
+        _afterScore();
       } else {
-        _after(_scoreDelay, () {
-          // A clear's title stamps in with the confetti as it counts.
-          if (r.cleared) setState(() => _celebrated = true);
-          _score.forward();
-        });
+        _after(_scoreDelay, _score.forward);
         _score.addStatusListener((s) {
           if (s == AnimationStatus.completed) _afterScore();
         });
@@ -710,8 +714,12 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       );
     }
     final ink = Palette.uiInk;
-    return Well(
-      child: Column(children: [_upNext(next, ink), _skillsLineRow(b)]),
+    // The summary reads it ("Up next, the {next}, roof at {n} meters", then
+    // the skills line), so it isn't read twice.
+    return ExcludeSemantics(
+      child: Well(
+        child: Column(children: [_upNext(next, ink), _skillsLineRow(b)]),
+      ),
     );
   }
 

@@ -38,6 +38,9 @@ class _Banner {
 /// (null: it never showed, the coins land at once).
 typedef CoinsShown = void Function(GameEvent reward, Rect? from);
 
+/// How long ROOFTOP! stays up; the toasts wait for it.
+const rooftopBannerTime = Duration(milliseconds: 2000);
+
 /// Banners in the middle of the climb (zones, milestones, ROOFTOP!,
 /// NEW BEST!, ROCKET!, the end of the tutorial): one at a time, first in first out, at most 3 waiting,
 /// centred at 30% of the screen height. Never takes a touch.
@@ -122,7 +125,7 @@ class _BannerQueueState extends State<BannerQueue>
           size: 48,
           color: Palette.uiGold,
         ),
-        const Duration(milliseconds: 2000),
+        rooftopBannerTime,
         'Rooftop! Roof bonus, $coins coins',
       ),
       NewBestReached() => const _Banner(
@@ -253,32 +256,35 @@ class _BannerQueueState extends State<BannerQueue>
   Widget build(BuildContext context) {
     final b = _current;
     final reduce = reduceMotionOf(context);
+    // Announced as it shows; its texts (with their "·") are never read.
     return IgnorePointer(
-      child: Align(
-        alignment: const Alignment(0, -0.4), // 30% of the height
-        child: b == null
-            ? const SizedBox.shrink()
-            : AnimatedBuilder(
-                animation: Listenable.merge([_in, _out]),
-                child: KeyedSubtree(key: ObjectKey(b), child: b.child),
-                builder: (_, child) {
-                  final enter = reduce
-                      ? _in.value
-                      : Curves.elasticOut.transform(_in.value);
-                  return Opacity(
-                    opacity:
-                        (1 - _out.value) *
-                        (reduce ? _in.value : _in.value.clamp(0, 1)),
-                    child: Transform.translate(
-                      offset: Offset(0, reduce ? 0 : -40 * _out.value),
-                      child: Transform.scale(
-                        scale: reduce ? 1 : enter,
-                        child: child,
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: const Alignment(0, -0.4), // 30% of the height
+          child: b == null
+              ? const SizedBox.shrink()
+              : AnimatedBuilder(
+                  animation: Listenable.merge([_in, _out]),
+                  child: KeyedSubtree(key: ObjectKey(b), child: b.child),
+                  builder: (_, child) {
+                    final enter = reduce
+                        ? _in.value
+                        : Curves.elasticOut.transform(_in.value);
+                    return Opacity(
+                      opacity:
+                          (1 - _out.value) *
+                          (reduce ? _in.value : _in.value.clamp(0, 1)),
+                      child: Transform.translate(
+                        offset: Offset(0, reduce ? 0 : -40 * _out.value),
+                        child: Transform.scale(
+                          scale: reduce ? 1 : enter,
+                          child: child,
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
+                    );
+                  },
+                ),
+        ),
       ),
     );
   }

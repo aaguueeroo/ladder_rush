@@ -123,11 +123,19 @@ class _PauseOverlayState extends State<PauseOverlay>
                     ),
                     const SizedBox(height: 20),
                     ToggleRow(
-                      icon: Icons.volume_up_rounded,
-                      label: 'Sound',
-                      value: p.settings.sound,
+                      icon: Icons.music_note_rounded,
+                      label: 'Music',
+                      value: p.settings.music,
                       onChanged: (v) => game.progress.updateSettings(
-                        (s) => s.copyWith(sound: v),
+                        (s) => s.copyWith(music: v),
+                      ),
+                    ),
+                    ToggleRow(
+                      icon: Icons.volume_up_rounded,
+                      label: 'Sound effects',
+                      value: p.settings.sfx,
+                      onChanged: (v) => game.progress.updateSettings(
+                        (s) => s.copyWith(sfx: v),
                       ),
                     ),
                     ToggleRow(

@@ -168,6 +168,10 @@ const List<int> kStage1LongestGap = [1, 2, 3, 4, 4];
 /// Coins for clearing a long gap: this times its floors.
 const int kBigJumpCoinsPerFloor = 3;
 
+/// Agility's dodge plays the swipe this loud: softly, the player did
+/// nothing.
+const double kAutoDodgeSwipeVolume = 0.5;
+
 // --------------------------------------------------------------- zones
 
 class Zone {

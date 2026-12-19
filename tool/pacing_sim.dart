@@ -194,8 +194,8 @@ void main() {
     );
   }
   out.writeln(
-    '| Stage 1 | | ${climbs.toStringAsFixed(0)} | 60–80 '
-    '| ${minutes.toStringAsFixed(0)} (target ≈ 120) |',
+    '| Stage 1 | | ${climbs.toStringAsFixed(0)} | ≈ 45 '
+    '| ${minutes.toStringAsFixed(0)} (target ≈ 35) |',
   );
   // ignore: avoid_print
   print(out);

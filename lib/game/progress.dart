@@ -15,35 +15,51 @@ import 'zone_hazards.dart';
 /// The player's switches. Saved the moment they change.
 class GameSettings {
   const GameSettings({
-    this.sound = true,
+    this.music = true,
+    this.sfx = true,
     this.haptics = true,
     this.reduceMotion = false,
   });
 
-  final bool sound;
+  final bool music;
+
+  /// Sound effects: gameplay and UI sounds.
+  final bool sfx;
   final bool haptics;
 
   /// The player's own toggle; the system setting applies as well.
   final bool reduceMotion;
 
-  GameSettings copyWith({bool? sound, bool? haptics, bool? reduceMotion}) =>
-      GameSettings(
-        sound: sound ?? this.sound,
-        haptics: haptics ?? this.haptics,
-        reduceMotion: reduceMotion ?? this.reduceMotion,
-      );
+  GameSettings copyWith({
+    bool? music,
+    bool? sfx,
+    bool? haptics,
+    bool? reduceMotion,
+  }) => GameSettings(
+    music: music ?? this.music,
+    sfx: sfx ?? this.sfx,
+    haptics: haptics ?? this.haptics,
+    reduceMotion: reduceMotion ?? this.reduceMotion,
+  );
 
   Map<String, dynamic> toJson() => {
-    'sound': sound,
+    'music': music,
+    'sfx': sfx,
     'haptics': haptics,
     'reduceMotion': reduceMotion,
   };
 
-  factory GameSettings.fromJson(Map<String, dynamic> j) => GameSettings(
-    sound: jsonBool(j['sound']) ?? true,
-    haptics: jsonBool(j['haptics']) ?? true,
-    reduceMotion: jsonBool(j['reduceMotion']) ?? false,
-  );
+  /// Saves from before the Music toggle have one `sound` switch: it seeds
+  /// both.
+  factory GameSettings.fromJson(Map<String, dynamic> j) {
+    final sound = jsonBool(j['sound']) ?? true;
+    return GameSettings(
+      music: jsonBool(j['music']) ?? sound,
+      sfx: jsonBool(j['sfx']) ?? sound,
+      haptics: jsonBool(j['haptics']) ?? true,
+      reduceMotion: jsonBool(j['reduceMotion']) ?? false,
+    );
+  }
 }
 
 /// Lifetime numbers for the settings sheet. The best height lives with

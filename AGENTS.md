@@ -19,7 +19,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 
 ## Tech
 
-- **Stack:** Flutter 3.44, Dart 3.12, Flame 1.38. iOS and Android, portrait only. No backend; world leaderboard via Game Center / Google Play Games (`games_services`); rewarded videos via AdMob + UMP consent (`google_mobile_ads`), currently switched off; the Supporter Pack via `in_app_purchase`.
+- **Stack:** Flutter 3.44, Dart 3.12, Flame 1.38, audio via `flutter_soloud`. iOS and Android, portrait only. No backend; world leaderboard via Game Center / Google Play Games (`games_services`); rewarded videos via AdMob + UMP consent (`google_mobile_ads`), currently switched off; the Supporter Pack via `in_app_purchase`.
 - **Architecture:** `lib/game/` the Flame game (`config.dart` holds every tuning number, `spawner.dart` the pure-Dart generation rules, `components/` the world); `lib/services/` storage and platform services behind interfaces; `lib/ui/` the Flutter overlays and screens. Game logic never imports `lib/ui/`.
 - **Monetization IDs:** Google's test ad IDs and a local StoreKit file until Julia does `docs/MONETIZATION_SETUP.md`. Never put real ad IDs anywhere else than the four places it lists.
 - **Setup:** `flutter pub get`
@@ -30,7 +30,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 ## Testing
 
 - **Build side effects:** `ios/Runner.xcodeproj/project.pbxproj` and `ios/Podfile.lock` can change on iOS builds; restore them unless a feature changed them on purpose.
-- **iOS builds:** run with `export LANG=en_US.UTF-8` (CocoaPods fails without UTF-8). Simulator builds are arm64 only (`ARCHS[sdk=iphonesimulator*] = arm64`). Minimum iOS 15.
+- **iOS builds:** run with `export LANG=en_US.UTF-8` (CocoaPods fails without UTF-8) and need CMake (`brew install cmake`) for the `flutter_soloud` audio engine. Simulator builds are arm64 only (`ARCHS[sdk=iphonesimulator*] = arm64`). Minimum iOS 15.
 - **Bundle / application id:** iOS `es.aaguueeroo.parkourRush`, Android `es.aaguueeroo.parkour_rush`.
 - **Installing on a real iPhone:** `flutter build ios --release`, then `xcrun devicectl device install app --device <udid> build/ios/iphoneos/Runner.app`. Not `flutter install`: it uninstalls first, which deletes the player's progress.
 - **Android:** `adb` and `emulator` are in `~/Library/Android/sdk/`.

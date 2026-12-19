@@ -64,6 +64,9 @@ class _SlotToastsState extends State<SlotToasts>
   /// A hint came while the toast on screen was still sliding in: it
   /// leaves as soon as it is in.
   bool _cutShort = false;
+
+  /// ROOFTOP! is up: the toasts wait under it, so none covers it.
+  Timer? _roofHold;
   late final AnimationController _show;
   late final CurvedAnimation _curve;
   late final StreamSubscription<GameEvent> _events;
@@ -80,11 +83,26 @@ class _SlotToastsState extends State<SlotToasts>
   void dispose() {
     _events.cancel();
     _holdTimer?.cancel();
+    _roofHold?.cancel();
     _show.dispose();
     super.dispose();
   }
 
   void _onEvent(GameEvent e) {
+    if (e is RoofReached) {
+      // The toast on screen makes way, and the others wait for the
+      // banner to go.
+      if (_current?.isHint == false) {
+        _cutShort = true;
+        _endHold();
+      }
+      _roofHold?.cancel();
+      _roofHold = Timer(rooftopBannerTime, () {
+        _roofHold = null;
+        if (mounted && _current == null) _next();
+      });
+      return;
+    }
     final item = _itemFor(e);
     if (item == null) return;
     if (item.isHint) {
@@ -97,7 +115,7 @@ class _SlotToastsState extends State<SlotToasts>
     } else {
       _waiting.add(item);
     }
-    if (_current == null) _next();
+    if (_current == null && _roofHold == null) _next();
   }
 
   static _SlotItem? _itemFor(GameEvent e) => switch (e) {
@@ -155,7 +173,8 @@ class _SlotToastsState extends State<SlotToasts>
       }
     } else {
       final maxChecks = (kHintMaxHold * 1000) ~/ _hintCheck.inMilliseconds;
-      Timer.periodic(_hintCheck, (t) {
+      // Kept in [_holdTimer], so leaving the screen stops it too.
+      _holdTimer = Timer.periodic(_hintCheck, (t) {
         if (!mounted || isPast() || t.tick >= maxChecks || done.isCompleted) {
           t.cancel();
           finish();
@@ -167,7 +186,7 @@ class _SlotToastsState extends State<SlotToasts>
 
   /// One pill after the other: in, hold, out.
   Future<void> _next() async {
-    while (_waiting.isNotEmpty) {
+    while (_waiting.isNotEmpty && _roofHold == null) {
       if (!mounted) return;
       final item = _waiting.removeFirst();
       _cutShort = false;

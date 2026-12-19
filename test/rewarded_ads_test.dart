@@ -104,9 +104,12 @@ void main() {
       expect(game.status.value, GameStatus.secondWind);
       expect(mutedDuringVideo, isTrue);
 
+      final wakes = feedback.wakes;
       video.complete(VideoResult.earned);
       await wait(tester, 1000);
       expect(feedback.muted, isFalse);
+      // Sound comes back even if the video's player took the session.
+      expect(feedback.wakes, wakes + 1);
       expect(game.status.value, isNot(GameStatus.gameOver));
       expect(game.status.value, isNot(GameStatus.secondWind));
       expect(progress.value.coins, 120);

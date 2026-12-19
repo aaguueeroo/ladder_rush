@@ -138,10 +138,11 @@ void main() {
 
     await tapLabel(tester, 'Settings');
     await wait(tester);
-    await tester.tap(find.text('Sound'));
+    await tester.tap(find.text('Music'));
     await tester.tap(find.text('Reduce motion'));
     await tester.pump();
-    expect(repository.saved!.settings.sound, isFalse);
+    expect(repository.saved!.settings.music, isFalse);
+    expect(repository.saved!.settings.sfx, isTrue);
     expect(repository.saved!.settings.haptics, isTrue);
     expect(repository.saved!.settings.reduceMotion, isTrue);
   });
