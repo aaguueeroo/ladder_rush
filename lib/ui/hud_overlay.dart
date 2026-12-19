@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../game/config.dart';
 import '../game/game_events.dart';
@@ -276,11 +277,15 @@ class _BoostMeterState extends State<_BoostMeter>
                       clipBehavior: Clip.none,
                       children: [
                         if (glow)
-                          Positioned.fill(
+                          // 4 outside the track on every side.
+                          Positioned(
+                            left: -4,
+                            top: -4,
+                            right: -4,
+                            bottom: -4,
                             child: FadeTransition(
                               opacity: _wave,
-                              child: Container(
-                                margin: const EdgeInsets.all(-4),
+                              child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(13),
                                   border: Border.all(
@@ -327,8 +332,8 @@ class _BoostMeterState extends State<_BoostMeter>
                                       fontSize: 13,
                                       height: 1,
                                       fontWeight: FontWeight.w900,
-                                      color: Palette.uiInk.withValues(
-                                        alpha: 0.5,
+                                      color: Palette.uiCream.withValues(
+                                        alpha: 0.8,
                                       ),
                                     ),
                                   ),
@@ -374,7 +379,10 @@ class _ComboChip extends StatefulWidget {
 }
 
 class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
+  /// The combo window left, read from the game's clock each frame, so a
+  /// pause or a 3-2-1 freezes it.
   late final AnimationController _drain;
+  late final Ticker _clock;
   late final AnimationController _pop;
   int _shown = 0;
 
@@ -383,9 +391,10 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _drain = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: (kComboWindow * 1000) ~/ 1),
+    _drain = AnimationController(vsync: this);
+    _clock = createTicker(
+      (_) => _drain.value =
+          game.comboTimeLeft.clamp(0.0, kComboWindow) / kComboWindow,
     );
     _pop = AnimationController(
       vsync: this,
@@ -397,6 +406,7 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
   @override
   void dispose() {
     game.combo.removeListener(_onCombo);
+    _clock.dispose();
     _drain.dispose();
     _pop.dispose();
     super.dispose();
@@ -405,16 +415,11 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
   void _onCombo() {
     final c = game.combo.value;
     if (c >= 2) {
-      final left = game.comboTimeLeft.clamp(0.0, kComboWindow);
-      _drain.value = left / kComboWindow;
-      _drain.animateTo(
-        0,
-        duration: Duration(milliseconds: (left * 1000).round()),
-      );
+      if (!_clock.isActive) _clock.start();
       if (c > _shown && !reduceMotionOf(context)) _pop.forward(from: 0);
       setState(() => _shown = c);
     } else if (_shown >= 2) {
-      _drain.stop();
+      _clock.stop();
       setState(() => _shown = 0);
     }
   }

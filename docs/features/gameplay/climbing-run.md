@@ -73,7 +73,7 @@ Left column                                   Right column
 - **Boost meter:**
   - 18 tall, radius 9, ink at 60% track, 2 px ink border;
   - fill `uiGold`, or `flame` while boosting;
-  - a "ROCKET" label (13 w900, ink at 50%) inside the track, on the left;
+  - a "ROCKET" label (13 w900, cream at 80%) inside the track, on the left;
   - the rocket icon (18) sits at its left.
   - Above 80% charge: the fill pulses (alpha 0.7↔1.0, 1.2 s) and the icon wiggles ±6°.
 - **Combo chip:**
