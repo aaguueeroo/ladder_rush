@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-19
 ---
 
@@ -610,6 +610,48 @@ New `Palette` entries (every one used above):
 - **`CityMapPainter`** in `lib/ui/`: the map scene and the miniature used by the teaser well.
 - **Building button** on the menu, from existing tokens (described above).
 - **Cheer** pose in `ClimberArt`.
+
+## Screens
+
+![Menu on the Apartment Block](buildings-and-stages-screens/01-menu-apartment-block.png)
+
+Menu on the Apartment Block. iPhone 17 Pro Max, iOS simulator.
+
+![City map, first visit](buildings-and-stages-screens/02-city-map-fresh.png)
+
+City map, first visit. iPhone 17 Pro Max, iOS simulator.
+
+![Rooftop arrival, Corner House](buildings-and-stages-screens/03-rooftop-corner-house.png)
+
+Rooftop arrival, Corner House. iPhone 17 Pro Max, iOS simulator.
+
+![Building cleared](buildings-and-stages-screens/04-building-cleared.png)
+
+Building cleared. iPhone 17 Pro Max, iOS simulator.
+
+![City map after a clear](buildings-and-stages-screens/05-city-map-after-clear.png)
+
+City map after a clear. iPhone 17 Pro Max, iOS simulator.
+
+![Office Tower rooftop](buildings-and-stages-screens/06-rooftop-office-tower.png)
+
+Office Tower rooftop. iPhone 17 Pro Max, iOS simulator.
+
+![Grand Hotel rooftop](buildings-and-stages-screens/07-rooftop-grand-hotel.png)
+
+Grand Hotel rooftop. iPhone 17 Pro Max, iOS simulator.
+
+![Sky Palace rooftop](buildings-and-stages-screens/08-rooftop-sky-palace.png)
+
+Sky Palace rooftop. iPhone 17 Pro Max, iOS simulator.
+
+![Stage 1 cleared](buildings-and-stages-screens/09-stage-cleared-sky-palace.png)
+
+Stage 1 cleared. iPhone 17 Pro Max, iOS simulator.
+
+![Game over after a fall](buildings-and-stages-screens/10-game-over-fall.png)
+
+Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 
 ## How to test
 

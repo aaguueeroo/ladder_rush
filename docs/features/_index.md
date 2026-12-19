@@ -12,7 +12,7 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 ## gameplay
 
 - [[zone-hazards]]: one new hazard per altitude zone · `shipped`
-- [[buildings-and-stages]]: Stage 1, five buildings with a roof, their looks, the city map · `in-progress`
+- [[buildings-and-stages]]: Stage 1, five buildings with a roof, their looks, the city map · `shipped`
 - [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `needs-review`
 
 ## progression
