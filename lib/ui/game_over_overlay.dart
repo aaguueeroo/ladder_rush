@@ -41,7 +41,6 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   static const _nameDelay = Duration(milliseconds: 800);
   static const _metersPerTick = 50;
   static const _maxTicks = 12;
-  static const _doubleCoinSounds = 6;
 
   /// The bank flies this long after the coins row has its value.
   static const _bankDelay = Duration(milliseconds: 200);
@@ -311,13 +310,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     _after(Motion.countUp + _bankDelay, _flyBank);
   }
 
-  /// The count goes from +46 to +92 with the coin chain and a haptic.
+  /// The count goes from +46 to +92, ticking, with a haptic.
   void _countDouble(_Double how) {
     setState(() => _double = how);
     game.feedback.haptic(HapticLevel.medium);
-    for (var i = 0; i < _doubleCoinSounds; i++) {
-      _after(Motion.countUp * (i / _doubleCoinSounds), game.feedback.coin);
-    }
     if (how == _Double.video) {
       SemanticsService.sendAnnouncement(
         View.of(context),
@@ -515,6 +511,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
                 semanticLabel: 'Play again',
                 icon: Icons.replay_rounded,
                 big: true,
+                sound: PressSound.primary,
                 onPressed: () => _leave(game.playAgain),
               ),
       ),
@@ -716,6 +713,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
           : 'Next building, open the city map',
       icon: Icons.map_rounded,
       big: true,
+      sound: PressSound.primary,
       onPressed: () => _leave(() => game.goToMenu(openMap: true)),
     );
   }
@@ -878,6 +876,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
                   key: _coinsRow,
                   coins: _coinsShown,
                   gainTime: _double.doubled ? Motion.countUp : _coinTime,
+                  countSound: true,
                 ),
               ),
               if (_doubleShown) _doubleSlot(),

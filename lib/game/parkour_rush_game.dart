@@ -792,6 +792,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     countdown.value = 0;
     status.value = GameStatus.paused;
     overlays.add(overlayPause);
+    // The engine stops: no frame will turn the hums off.
+    _syncLoops();
     pauseEngine();
   }
 
@@ -1000,7 +1002,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     if (!player.shiftLane(dir)) return;
     effects.puff(laneX(from), distance);
     feedback
-      ..play(Sfx.swipe)
+      ..play(Sfx.leap)
       ..haptic(HapticLevel.light);
     _tutorialMove(TutorialMove.lane);
   }
@@ -1065,7 +1067,12 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       case GameStatus.rooftop:
         _updateRooftop(realDt);
       case GameStatus.dying:
+        final before = _dyingTimer;
         _dyingTimer += realDt;
+        // After the hit-stop's bonk, the whistle over the slow motion.
+        if (before < kHitStopTime && _dyingTimer >= kHitStopTime) {
+          feedback.play(Sfx.fallWhistle);
+        }
         if (_dyingTimer >= kSecondWindDelay && _canOfferSecondWind) {
           _offerSecondWind();
         } else if (_dyingTimer >= kDeathDelay) {
@@ -1080,7 +1087,21 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
     _updateFraming(realDt);
     _updateCamera(realDt);
+    _syncLoops();
     super.update(gameDt);
+  }
+
+  /// The rocket and magnet hum while they last, in a climb that moves; the
+  /// rocket's pitch follows the climb's speed.
+  void _syncLoops() {
+    final moving = status.value == GameStatus.playing;
+    feedback
+      ..loop(
+        SfxLoop.rocket,
+        on: moving && isBoosting,
+        pitch: rocketLoopPitch(speed),
+      )
+      ..loop(SfxLoop.magnet, on: moving && player.magnetTime > 0);
   }
 
   /// Eases the climber between the menu and climb positions; jumps with
@@ -1129,14 +1150,37 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     }
 
     _spawnAhead();
-    final wasBoosting = isBoosting;
+    final boostBefore = player.boostTime;
+    final magnetBefore = player.magnetTime;
+    final wasSliding = player.isSliding;
+    final wasJumping = player.jumpTime > 0;
     player.tick(dt);
-    if (wasBoosting && !isBoosting) {
+    _powerUpSounds(boostBefore, magnetBefore);
+    // A leap ends on the wall only if not in the air (a leap mid-jump
+    // lands with the jump).
+    final landed =
+        wasSliding && !player.isSliding && !player.isAirborne ||
+        wasJumping && player.jumpTime == 0;
+    if (landed && !isBoosting) feedback.play(Sfx.grab);
+    if (boostBefore > 0 && !isBoosting) {
       _invulnerable = math.max(_invulnerable, kBoostGraceTime);
     }
     _hudClock += dt;
     _publishHud();
     _checkCollisions(dt);
+  }
+
+  /// The warning [kPowerUpWarnTime] s before the rocket or the magnet ends,
+  /// and their end, from what was left before this step.
+  void _powerUpSounds(double boostBefore, double magnetBefore) {
+    final boost = player.boostTime;
+    final magnet = player.magnetTime;
+    if (boostBefore > kPowerUpWarnTime && boost <= kPowerUpWarnTime ||
+        magnetBefore > kPowerUpWarnTime && magnet <= kPowerUpWarnTime) {
+      feedback.play(Sfx.powerUpEnding);
+    }
+    if (boostBefore > 0 && boost == 0) feedback.play(Sfx.rocketEnd);
+    if (magnetBefore > 0 && magnet == 0) feedback.play(Sfx.magnetEnd);
   }
 
   /// Copies the run's state to the HUD, at most [kHudUpdatesPerSecond]
@@ -1524,8 +1568,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _roofCoins = reward;
     _addCoins(reward);
     _events.add(RoofReached(reward));
+    // The climb is won: the biggest fanfare.
     feedback
-      ..play(Sfx.zone)
+      ..play(Sfx.newBest)
       ..haptic(HapticLevel.heavy);
     _checkMissions();
   }
@@ -1760,6 +1805,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     if (beat <= 0) {
       countdown.value = 0;
       status.value = GameStatus.playing;
+      feedback.play(Sfx.go);
     } else if (beat != countdown.value) {
       _beat(beat);
     }

@@ -7,6 +7,7 @@ import '../config.dart';
 import '../parkour_rush_game.dart';
 import '../palette.dart';
 import '../shop.dart';
+import '../../services/feedback.dart';
 import 'climber_art.dart';
 
 /// The climber. Game logic lives in [tick] (only called while playing);
@@ -67,6 +68,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
 
   bool get isAirborne => jumpTime > 0 || boostTime > 0;
   bool get isDucking => duckTime > 0;
+
+  /// Between columns: a leap or a gust's push.
+  bool get isSliding => laneVisual != lane;
 
   double get centerX => laneX(laneVisual);
 
@@ -197,8 +201,14 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     super.update(dt);
     final playing = game.status.value == GameStatus.playing;
     if (playing) {
-      // Limbs cycle faster the faster we climb.
+      // Limbs cycle faster the faster we climb, a pat on the sill each
+      // hand-over-hand cycle (2 of phase), so the speed is heard; none in
+      // the air (a jump, the rocket).
+      final cycle = (_climbPhase / 2).floor();
       _climbPhase += dt * game.speed / 26;
+      if ((_climbPhase / 2).floor() != cycle && !isAirborne && !_dead) {
+        game.feedback.play(Sfx.climbTap);
+      }
     } else if (!_dead) {
       _climbPhase += dt * 1.5; // idle sway
     }

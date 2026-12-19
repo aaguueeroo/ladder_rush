@@ -293,6 +293,7 @@ class _MissionsPanel extends StatelessWidget {
               child: ChunkyButton(
                 label: 'RANK UP!',
                 big: true,
+                sound: PressSound.primary,
                 onPressed: () => Navigator.of(context).pop(true),
               ),
             )
@@ -300,6 +301,7 @@ class _MissionsPanel extends StatelessWidget {
             ChunkyButton(
               label: 'CLOSE',
               color: Palette.uiInk,
+              sound: PressSound.back,
               onPressed: () => Navigator.of(context).pop(),
             ),
         ],
@@ -361,6 +363,7 @@ class _RankUpPopupState extends State<_RankUpPopup> {
   void _finish() {
     if (_done) return;
     _done = true;
+    FeedbackScope.of(context)?.play(Sfx.reward);
     widget.onNice(rectOf(_coinsRow));
   }
 
@@ -432,6 +435,7 @@ class _RankUpPopupState extends State<_RankUpPopup> {
               ChunkyButton(
                 label: 'NICE!',
                 big: true,
+                sound: PressSound.primary,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
