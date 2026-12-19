@@ -221,7 +221,22 @@ Screen reader as in [[settings-and-sound]]: "{cause}, 1 fall / {cause}, {n} fall
 
 ## Screens
 
-(QA adds the screens as built.)
+![Window cradle on its ropes with its hint pill (DOWNTOWN)](screens/zone-hazards-01-cradle.png)
+
+Window cradle on its ropes with its hint pill (DOWNTOWN). iPhone 18 Pro, iOS simulator.
+
+![Neon sign lit, with its hint pill (SUNSET HEIGHTS)](screens/zone-hazards-02-neon-sign.png)
+
+Neon sign lit, with its hint pill (SUNSET HEIGHTS). iPhone 18 Pro, iOS simulator.
+
+![Gust warning from the right: marker, chevrons, streaks and hint pill (STRATOSPHERE start)](screens/zone-hazards-03-gust.png)
+
+Gust warning from the right: marker, chevrons, streaks and hint pill (STRATOSPHERE start). iPhone 18 Pro, iOS simulator.
+
+![Space junk falling toward its landing ring, with its hint pill (STRATOSPHERE)](screens/zone-hazards-04-space-junk.png)
+
+Space junk falling toward its landing ring, with its hint pill (STRATOSPHERE). iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

@@ -272,7 +272,22 @@ Screen readers read "×5" as "times 5": the goal "Reach a ×5 combo" is spoken a
 
 ## Screens
 
-(QA adds the screens as built.)
+![TROPHIES, HEIGHT group with NEW ribbons and a locked card](screens/achievements-01-trophies.png)
+
+TROPHIES, HEIGHT group with NEW ribbons and a locked card. iPhone 18 Pro, iOS simulator.
+
+![Trophy detail of a locked trophy](screens/achievements-02-detail.png)
+
+Trophy detail of a locked trophy. iPhone 18 Pro, iOS simulator.
+
+![Backfill popup on the first launch after the update](screens/achievements-03-backfill.png)
+
+Backfill popup on the first launch after the update. iPhone 18 Pro, iOS simulator.
+
+![Trophy toast mid-climb](screens/achievements-04-toast.png)
+
+Trophy toast mid-climb. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

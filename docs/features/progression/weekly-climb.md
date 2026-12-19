@@ -224,7 +224,26 @@ Banner: the name in capitals ("POT LUCK") over the short rule.
 
 ## Screens
 
-(QA adds the screens as built.)
+![Weekly dialog, Gold Rush week](screens/weekly-01-dialog.png)
+
+Weekly dialog, Gold Rush week. iPhone 18 Pro, iOS simulator.
+
+![Menu with the four-tile row, WEEKLY first](screens/weekly-02-menu.png)
+
+Menu with the four-tile row, WEEKLY first. iPhone 18 Pro, iOS simulator.
+
+![Start banner and WEEKLY HUD chip](screens/weekly-05-hud-banner.png)
+
+Start banner and WEEKLY HUD chip. iPhone 18 Pro, iOS simulator.
+
+![Game over with the weekly strip, all goals done](screens/weekly-03-gameover.png)
+
+Game over with the weekly strip, all goals done. iPhone 18 Pro, iOS simulator.
+
+![TROPHIES, WEEKLY BADGES with an earned badge](screens/weekly-04-badges.png)
+
+TROPHIES, WEEKLY BADGES with an earned badge. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 
