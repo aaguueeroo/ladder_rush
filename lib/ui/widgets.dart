@@ -476,15 +476,18 @@ class OutlinedText extends StatelessWidget {
     );
     return Stack(
       children: [
-        Text(
-          text,
-          textAlign: align,
-          style: style.copyWith(
-            foreground: Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = stroke
-              ..strokeJoin = StrokeJoin.round
-              ..color = Palette.uiInk,
+        // The same text twice, outline under fill: read once.
+        ExcludeSemantics(
+          child: Text(
+            text,
+            textAlign: align,
+            style: style.copyWith(
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = stroke
+                ..strokeJoin = StrokeJoin.round
+                ..color = Palette.uiInk,
+            ),
           ),
         ),
         Text(
@@ -1130,6 +1133,7 @@ class ToggleRow extends StatelessWidget {
     return Semantics(
       container: true,
       toggled: value,
+      enabled: true,
       label: spoken,
       excludeSemantics: true,
       onTap: () => _toggle(context),

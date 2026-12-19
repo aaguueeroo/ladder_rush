@@ -212,16 +212,30 @@ class _GameScreenState extends State<GameScreen> {
           autofocus: true,
           initialActiveOverlays: const [LadderRushGame.overlayMenu],
           overlayBuilderMap: {
-            LadderRushGame.overlayMenu: (_, g) => MenuOverlay(game: g),
-            LadderRushGame.overlayHud: (_, g) => HudOverlay(game: g),
-            LadderRushGame.overlayPause: (_, g) => PauseOverlay(game: g),
-            LadderRushGame.overlayGameOver: (_, g) => GameOverOverlay(game: g),
-            LadderRushGame.overlaySecondWind: (_, g) =>
-                SecondWindOverlay(game: g),
-            LadderRushGame.overlayTutorial: (_, g) => TutorialOverlay(game: g),
+            for (final MapEntry(:key, :value) in {
+              LadderRushGame.overlayMenu: MenuOverlay.new,
+              LadderRushGame.overlayHud: HudOverlay.new,
+              LadderRushGame.overlayPause: PauseOverlay.new,
+              LadderRushGame.overlayGameOver: GameOverOverlay.new,
+              LadderRushGame.overlaySecondWind: SecondWindOverlay.new,
+              LadderRushGame.overlayTutorial: TutorialOverlay.new,
+            }.entries)
+              key: (_, g) => _OverlayScope(child: value(game: g)),
           },
         ),
       ),
     );
   }
+}
+
+/// Each overlay is its own node for the screen reader, so its labels and
+/// buttons stay apart instead of merging into the game's swipe area.
+class _OverlayScope extends StatelessWidget {
+  const _OverlayScope({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, explicitChildNodes: true, child: child);
 }
