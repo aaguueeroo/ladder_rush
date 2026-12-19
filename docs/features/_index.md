@@ -16,17 +16,14 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 ## progression
 
 - [[supporter-pack]]: one purchase: ad-free rewards, 2,000 coins, Gold Climber · `in-progress`
-
-## shell
-
-- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `in-progress`
-- [[store-presence]]: icon, listing, screenshots, privacy policy · `in-progress`
 - [[shop]]: upgrades and climbers bought with coins · `shipped`
 - [[missions-and-rank]]: 3 missions, rank ups · `shipped`
 - [[daily-reward]]: 7-day streak · `shipped`
 
 ## shell
 
+- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `in-progress`
+- [[store-presence]]: icon, listing, screenshots, privacy policy · `in-progress`
 - [[menu]]: home screen · `shipped`
 - [[first-run-tutorial]]: learn the 4 moves in the first run · `shipped`
 - [[game-over-and-retry]]: one-tap retry, run summary · `shipped`
