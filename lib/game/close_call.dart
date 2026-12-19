@@ -4,15 +4,17 @@ import 'config.dart';
 enum Dodge { lane, jump, duck }
 
 /// Whether a dodge made [secondsBefore] seconds before the hazard reached
-/// the climber was late enough to be a close call.
-bool isCloseCall(Dodge dodge, double secondsBefore) {
+/// the climber was late enough to be a close call; Agility makes the
+/// windows [factor] times wider.
+bool isCloseCall(Dodge dodge, double secondsBefore, {double factor = 1}) {
   if (secondsBefore < 0) return false;
   return secondsBefore <=
-      switch (dodge) {
-        Dodge.lane => kCloseCallLaneWindow,
-        Dodge.jump => kCloseCallJumpWindow,
-        Dodge.duck => kCloseCallDuckWindow,
-      };
+      factor *
+          switch (dodge) {
+            Dodge.lane => kCloseCallLaneWindow,
+            Dodge.jump => kCloseCallJumpWindow,
+            Dodge.duck => kCloseCallDuckWindow,
+          };
 }
 
 /// The close-call combo: each close call within [kComboWindow] s of the

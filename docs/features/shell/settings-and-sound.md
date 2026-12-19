@@ -72,6 +72,7 @@ All settings are saved immediately.
 
 - **Achievements** ([[achievements]]): a trophies row at the end of STATS, after HOW YOU FELL.
 - **Zone hazards** ([[zone-hazards]]): HOW YOU FELL has five more rows.
+- **Building skills** ([[building-skills]]): HOW YOU FELL has two more rows, Out of grip and Too far to jump. Sounds: `tired` (new, warning group, danger priority) when the grip drops below 20%; DODGE! plays `leap` at half volume; a skill tile that can be bought plays `ui_press` on finger down and `buy` when bought; one that can't be afforded is silent on finger down and plays `cant_afford` on the tap, as the shop's buttons; the levels' roll-down after a clear plays `leap` once.
 
 > Part 2 changes the settings sheet: the Supporter Pack and Restore purchases rows are designed in [[supporter-pack]], Privacy choices and Privacy policy in [[rewarded-ads]].
 

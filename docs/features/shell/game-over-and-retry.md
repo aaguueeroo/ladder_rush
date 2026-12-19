@@ -23,6 +23,7 @@ From death to running again takes **one tap**.
 ## Design
 
 - **Buildings and stages** ([[buildings-and-stages]]): in building climbs the bar goes to the roof and the status line says the share climbed; the building-cleared screen is a variant of this panel.
+- **Building skills** ([[building-skills]]): in building climbs the missions well becomes the compact missions line, and the skills row, its hint and the arrow go under PLAY AGAIN; two new causes (Ran out of grip, A jump too far). Weekly climbs unchanged.
 - **Weekly climb** ([[weekly-climb]]): the weekly strip after a weekly climb, the breakdown part "{n} from weekly goals", and PLAY AGAIN keeps the weekly mode.
 - **Achievements** ([[achievements]]): the breakdown part "{n} from trophies"; trophy coins are never doubled.
 - **Zone hazards** ([[zone-hazards]]): five more fall causes.
@@ -51,6 +52,7 @@ Panel, at most 380 wide, 24 padding
 [Coins row, centred: CoinIcon 22 + "+46" (20 w900 ink, counting up)]
 4
 [Breakdown: 13 w700 ink 60%, only the parts that aren't zero, up to 2 lines: "31 picked up, 10 close calls, 50 zones, 20 missions"]
+   (Building skills: "{n} big jumps" after the close calls; in building climbs the missions well below becomes the compact missions line, and the skills row and its hint go under PLAY AGAIN, [[building-skills]])
    (Part 2: the "×2" ad button is added at the end of the coins row; nothing else moves)
 16
 [Missions well: creamDeep, radius 18, padding 12: 3 compact mission rows ([[missions-and-rank]])]

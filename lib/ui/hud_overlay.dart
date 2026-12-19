@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
 
 import '../game/buildings.dart';
 import '../game/config.dart';
@@ -77,15 +78,26 @@ class _HudOverlayState extends State<HudOverlay>
     if (e is RoofReached && !reduceMotionOf(context)) {
       setState(() => _confetti = true);
     }
+    if (e is GripLow) {
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Grip low',
+        Directionality.of(context),
+      );
+    }
     final n = e.coinsEarned;
     // The roof bonus is earned on the rooftop, after the climb stopped.
     if (n <= 0 || !(game.isPlaying || _onRooftop)) return;
     final coins = _inAir.reserve(n);
-    if (e is CloseCallMade) {
+    final popAt = switch (e) {
+      CloseCallMade(:final at) || BigJumpMade(:final at) => at,
+      _ => null,
+    };
+    if (popAt != null) {
       CoinFly.launch(
         context,
         coins,
-        from: _fromGame(e.at),
+        from: _fromGame(popAt),
         chip: _coinChip,
         path: CoinPath.swerve,
         tier: CoinTier.tiny,
@@ -161,6 +173,9 @@ class _HudOverlayState extends State<HudOverlay>
                 child: SlotToasts(events: game.events, onCoins: _onCoinsShown),
               ),
             ),
+            // The grip bar is drawn by the game under the climber; the
+            // screen reader reads it here (not a live region).
+            Positioned(left: 0, right: 0, bottom: 0, child: _gripLabel()),
             BannerQueue(game: game, onCoins: _onCoinsShown),
             CountdownOverlay(game: game),
             if (_onRooftop)
@@ -188,6 +203,16 @@ class _HudOverlayState extends State<HudOverlay>
       child: hud,
     );
   }
+
+  Widget _gripLabel() => ValueListenableBuilder(
+    valueListenable: game.gripPercent,
+    builder: (_, n, _) => n == null
+        ? const SizedBox.shrink()
+        : Semantics(
+            label: 'Grip, $n percent',
+            child: const SizedBox(height: 1),
+          ),
+  );
 
   static final _fadeOut = Duration(milliseconds: (kHudFadeTime * 1000).round());
 

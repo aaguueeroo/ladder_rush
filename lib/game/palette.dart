@@ -166,6 +166,13 @@ abstract final class Palette {
   static const dangerText = Color(0xFFC62828);
   static const scrim = Color(0x99000000);
 
+  /// The four skills' tints (building-skills spec): identity, never
+  /// status. Each is a colour at 25–35% on [uiCream].
+  static const skillStamina = Color(0xFFD2E3BC);
+  static const skillStrength = Color(0xFFFFCEB6);
+  static const skillAgility = Color(0xFFC1DAE3);
+  static const skillIncome = Color(0xFFFFE5A7);
+
   /// The ring when the helmet breaks, and "SAVED!".
   static const shieldBreak = Color(0xFF9BE7FF);
 

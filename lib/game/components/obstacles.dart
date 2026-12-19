@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../../services/feedback.dart';
 import '../config.dart';
@@ -467,37 +468,160 @@ class Blocker extends Entity with Hazard {
 /// Bare wall: the column's window is left out, nothing to hold. Jump over
 /// it (swipe up) or take another column. The building leaves the window
 /// out; this draws the tape and the cracks.
+///
+/// A long gap is [floors] floors of it in one column: Strength decides
+/// whether a jump clears it; its sign says how long it is.
 class Gap extends Entity with Hazard {
-  Gap(int lane, double h) : super(lane: lane, h: h, priority: 1);
+  /// [h] is the centre of its lowest floor's window.
+  Gap(int lane, double h, {this.floors = 1})
+    : baseH = h,
+      super(lane: lane, h: h + (floors - 1) * kFloorHeight / 2, priority: 1);
 
   static const length = _gapLength;
 
+  final int floors;
+
+  /// The world height of its lowest floor's window centre.
+  final double baseH;
+
+  /// More than one floor: a long gap.
+  bool get isLong => floors > 1;
+
+  /// Jumped with too little Strength: the climber comes down on its bare
+  /// wall once past its first floor.
+  bool tooFar = false;
+
+  /// The world height of the top of its hit box.
+  double get topEdge => h + hitSize.height / 2;
+
   @override
-  Size get hitSize => const Size(40, length - 24);
+  late final Size hitSize = Size(40, (floors - 1) * kFloorHeight + length - 24);
+
+  /// Its sign, read once: skills don't change during a climb, so the state
+  /// never flips on screen.
+  late final _LongGapSign _sign = _LongGapSign.of(
+    floors,
+    tooFar: !game.skills.clears(floors),
+  );
 
   @override
   Color get debrisColor => Palette.warning;
 
   @override
-  bool hits(Player player) => !player.isAirborne;
+  bool hits(Player player) =>
+      !player.isAirborne || (tooFar && game.distance >= baseH);
 
   @override
   Dodge get dodge => Dodge.jump;
 
   @override
-  FallCause get cause => FallCause.gap;
+  FallCause get cause => tooFar ? FallCause.tooFar : FallCause.gap;
 
   @override
   void render(Canvas canvas) {
-    // Cracks in the plain wall, the tape crossed over the stretch to jump
-    // (exactly its height), and a jump sign one floor below so it reads
-    // at speed.
-    canvas.drawPath(_cracks, _crackPaint);
-    _hazardBase(canvas, _tape);
+    // On each floor: cracks in the plain wall and the tape crossed over the
+    // stretch to jump (exactly its height). One floor below, a sign so it
+    // reads at speed: the jump sign, or a long gap's length.
+    final lowest = (floors - 1) * kFloorHeight / 2;
+    for (var f = 0; f < floors; f++) {
+      canvas
+        ..save()
+        ..translate(0, lowest - f * kFloorHeight)
+        ..drawPath(_cracks, _crackPaint);
+      _hazardBase(canvas, _tape);
+      canvas
+        ..drawPath(_tape, _fill(Palette.warning))
+        ..drawPath(_tapeBars, _tapeBarPaint)
+        ..restore();
+    }
+    final signY = lowest + kFloorHeight;
+    if (!isLong) {
+      _drawArrowSign(canvas, _jumpSignX, signY);
+      return;
+    }
+    _sign.paint(canvas, math.max(_jumpSignX, _longSignMinX - x0), signY);
+  }
+}
+
+/// The long-gap sign's centre never comes closer than this to the wall's
+/// left edge (design units from the screen's left).
+const _longSignMinX = 14 + _LongGapSign.width / 2 + 2;
+
+/// "↑ ×2" on a warning plate, one floor below a long gap; grey with a red
+/// ✕ badge when the current Strength can't clear it. Laid out once per
+/// length and state.
+class _LongGapSign {
+  _LongGapSign._(int floors, this.tooFar)
+    : _text = TextPainter(
+        text: TextSpan(
+          text: '×$floors',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: tooFar ? _ink.at(0.6) : Palette.uiInk,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+  static final _signs = <(int, bool), _LongGapSign>{};
+
+  static _LongGapSign of(int floors, {required bool tooFar}) =>
+      _signs[(floors, tooFar)] ??= _LongGapSign._(floors, tooFar);
+
+  static const width = 44.0;
+  static const height = 26.0;
+  static final _plate = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: Offset.zero, width: width, height: height),
+    const Radius.circular(6),
+  );
+  static final _arrow = _lines([
+    (const Offset(0, 6), const Offset(0, -6)),
+    (const Offset(-4, -2), const Offset(0, -6)),
+    (const Offset(4, -2), const Offset(0, -6)),
+  ]);
+  static final _arrowInk = _stroke(Palette.uiInk, 3);
+  static final _arrowDim = _stroke(_ink.at(0.6), 3);
+  static final _border = _stroke(Palette.uiInk, 2);
+  static final _crossInk = _stroke(Palette.uiCream, 2);
+  static final _cross = _lines([
+    (const Offset(-3.5, -3.5), const Offset(3.5, 3.5)),
+    (const Offset(3.5, -3.5), const Offset(-3.5, 3.5)),
+  ]);
+
+  final bool tooFar;
+  final TextPainter _text;
+
+  /// The arrow's and the count's width together, centred on the sign.
+  late final double _contentWidth = 8 + 3 + _text.width;
+  late final _textAt = Offset(-_contentWidth / 2 + 11, -_text.height / 2);
+
+  void paint(Canvas canvas, double x, double y) {
     canvas
-      ..drawPath(_tape, _fill(Palette.warning))
-      ..drawPath(_tapeBars, _tapeBarPaint);
-    _drawArrowSign(canvas, _jumpSignX, kFloorHeight);
+      ..save()
+      ..translate(x, y)
+      ..save()
+      ..translate(_shadowOffset.dx, _shadowOffset.dy)
+      ..drawRRect(_plate, _shadowPaint)
+      ..restore()
+      ..drawRRect(_plate, _fill(tooFar ? Palette.locked : Palette.warning))
+      ..drawRRect(_plate, _border);
+    // The arrow and the count side by side, centred.
+    canvas
+      ..save()
+      ..translate(-_contentWidth / 2 + 4, 0)
+      ..drawPath(_arrow, tooFar ? _arrowDim : _arrowInk)
+      ..restore();
+    _text.paint(canvas, _textAt);
+    if (tooFar) {
+      // The ✕ badge on the top-right corner: never colour alone.
+      canvas
+        ..translate(width / 2, -height / 2)
+        ..drawCircle(Offset.zero, 8, _fill(Palette.danger))
+        ..drawCircle(Offset.zero, 8, _border)
+        ..drawPath(_cross, _crossInk);
+    }
+    canvas.restore();
   }
 }
 
@@ -830,7 +954,10 @@ class Pigeon extends Entity with Hazard {
   Color get debrisColor => Palette.pigeon;
 
   @override
-  bool hits(Player player) => !player.isDucking;
+  bool hits(Player player) => !player.isDucking && !dodged;
+
+  /// Agility ducked it: it can't hit any more.
+  bool dodged = false;
 
   @override
   Dodge get dodge => Dodge.duck;

@@ -115,6 +115,63 @@ const List<int> kCoinsForBoost = [25, 23, 21, 19, 17, 15];
 const List<int> kPowerUpRows = [12, 11, 10, 9, 8, 7];
 const List<double> kPowerUpChances = [0.25, 0.28, 0.31, 0.34, 0.37, 0.40];
 
+// ------------------------------------------------------- building skills
+
+/// Skill levels go from 0 to [kMaxSkillLevel]; they start again at 0 on
+/// each new building.
+const int kMaxSkillLevel = 10;
+
+/// Price of a skill's next level k → k+1 on building b (an index in its
+/// stage): [kSkillBaseCost] × [kSkillCostGrowth]^k × (1 + [kSkillBuildingStep]
+/// × b), rounded to a nice number. Tuned with `tool/pacing_sim.dart`.
+const double kSkillBaseCost = 10;
+const double kSkillCostGrowth = 1.4;
+const double kSkillBuildingStep = 3;
+
+/// Stamina: the grip lasts this share of the building's height at level 0
+/// and at [kMaxSkillLevel], linearly between.
+const double kGripShareAt0 = 0.55;
+const double kGripShareAtMax = 1.50;
+
+/// Each coin picked up gives back the grip of this many meters of climb.
+/// (A share of the bar would grow with the building: on the tall ones the
+/// coins alone would keep the grip full.)
+const double kGripMetersPerCoin = 1.0;
+
+/// Below this share the grip is low: the bar pulses, GRIP LOW.
+const double kGripLowShare = 0.2;
+
+/// The slip when the grip runs out, before the fall (seconds).
+const double kGripSlipTime = 0.6;
+
+/// Second Wind after running out of grip gives back this share.
+const double kSecondWindGrip = 0.3;
+
+/// Strength: the longest gap (floors) a jump clears from each level on.
+const Map<int, int> kGapFloorsFromLevel = {2: 3, 3: 6, 4: 10};
+
+/// Strength: each level adds this to the jump's speed bonus.
+const double kJumpSpeedPerLevel = 0.03;
+
+/// Agility at [kMaxSkillLevel]: the leap time, how much wider the
+/// close-call windows are, and the chance to dodge a pigeon by itself.
+const double kLeapTimeAtMax = 0.08;
+const double kCloseCallBonusAtMax = 0.4;
+const double kDodgeChanceAtMax = 0.5;
+
+/// Income at [kMaxSkillLevel]: the coin multiplier (×1 at level 0).
+const double kIncomeAtMax = 2.0;
+
+/// The longest gap (floors) on each building of Stage 1.
+const List<int> kStage1LongestGap = [1, 2, 3, 4, 4];
+
+/// Coins for clearing a long gap: this times its floors.
+const int kBigJumpCoinsPerFloor = 3;
+
+/// Agility's dodge plays the leap this loud: softly, the player did
+/// nothing.
+const double kAutoDodgeLeapVolume = 0.5;
+
 // --------------------------------------------------------------- zones
 
 class Zone {

@@ -99,6 +99,7 @@ final _sounds = <_Sound>[
   _Sound('close_call', _Mix.reward, _closeCall),
   _Sound('pigeon_warn', _Mix.warning, _pigeonWarn),
   _Sound('duck_now', _Mix.warning, (_) => _duckNow()),
+  _Sound('tired', _Mix.warning, (_) => _tired()),
   _Sound('pot_warn', _Mix.warning, (_) => _potWarn()),
   _Sound('gust', _Mix.warning, _gust),
   _Sound('buzz', _Mix.hazard, _buzz),
@@ -891,6 +892,28 @@ Float64List _duckNow() {
   final out = _silence(0.2);
   _mix(out, _bell(1174.7, 0.09));
   _mix(out, _bell(784.0, 0.13), 0.06);
+  return out;
+}
+
+/// The grip running low (building skills): two falling, tired sighs.
+Float64List _tired() {
+  final out = _silence(0.36);
+  for (final (at, from, to, len) in [
+    (0.0, 420.0, 300.0, 0.14),
+    (0.15, 340.0, 220.0, 0.2),
+  ]) {
+    _mix(
+      out,
+      _tone(
+        len,
+        freq: (t) => from + (to - from) * t / len,
+        harmonics: const [1, 0.5, 0.25],
+        wave: _triangle,
+        amp: (t) => _env(t, len, attack: 0.01),
+      ),
+      at,
+    );
+  }
   return out;
 }
 

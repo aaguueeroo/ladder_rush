@@ -71,6 +71,9 @@ enum Sfx {
   trophy('trophy', jingle: 4),
   rankUp('rank_up', bus: AudioBus.ui, jingle: 1),
 
+  /// The grip drops below 20%.
+  tired('tired', priority: SfxPriority.danger),
+
   /// Daily reward claimed, rank-up coins, the Supporter Pack.
   reward('reward', bus: AudioBus.ui, jingle: 2),
   buy('buy', bus: AudioBus.ui),

@@ -47,6 +47,10 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   /// Per visible floor, a bit per column whose window is left out: a gap
   /// (bare wall) sits there.
   final _bareLanes = Int32List(_maxFloors);
+
+  /// Per visible floor, a bit per column whose ledge is broken: a long gap
+  /// goes on below it (the ledge is a hold).
+  final _brokenLanes = Int32List(_maxFloors);
   static const _maxFloors = 24;
   final _glowPaint = Paint();
   static final _glow = AlphaRamp.of(Palette.glassLit);
@@ -192,14 +196,28 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   void _findHazardLanes(int firstFloor) {
     _hazardLanes.fillRange(0, _maxFloors, 0);
     _bareLanes.fillRange(0, _maxFloors, 0);
+    _brokenLanes.fillRange(0, _maxFloors, 0);
     final entities = game.world.children.query<Entity>();
     for (var i = 0; i < entities.length; i++) {
       final e = entities.elementAt(i);
       if (!e.hasHazardArt) continue;
+      final bit = 1 << e.lane;
+      if (e is Gap) {
+        // Every floor of a long gap is bare; the ledges between them are
+        // broken.
+        final base = (e.baseH / kFloorHeight).floor() - firstFloor;
+        for (var k = 0; k < e.floors; k++) {
+          final f = base + k;
+          if (f < 0 || f >= _maxFloors) continue;
+          _hazardLanes[f] |= bit;
+          _bareLanes[f] |= bit;
+          if (k > 0) _brokenLanes[f] |= bit;
+        }
+        continue;
+      }
       final f = (e.h / kFloorHeight).floor() - firstFloor;
       if (f < 0 || f >= _maxFloors) continue;
-      _hazardLanes[f] |= 1 << e.lane;
-      if (e is Gap) _bareLanes[f] |= 1 << e.lane;
+      _hazardLanes[f] |= bit;
     }
   }
 
@@ -272,9 +290,11 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
         _drawSprite(canvas, art.streaks[_hash(f, 7) % art.streaks.length]);
       }
       final bare = _bitsAt(_bareLanes, f, firstFloor);
+      final broken = _bitsAt(_brokenLanes, f, firstFloor);
       for (var l = 0; l < kLaneCount; l++) {
         if (bare & (1 << l) != 0) {
           _drawSprite(canvas, art.bareWall[l]);
+          if (broken & (1 << l) != 0) _drawSprite(canvas, art.brokenLedge[l]);
         } else if (night == 0 && _isLit(f, l, night)) {
           _drawSprite(canvas, art.lit[art.litIndex(l, _hash(f, l))]);
         }

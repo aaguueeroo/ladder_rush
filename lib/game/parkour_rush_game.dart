@@ -22,6 +22,7 @@ import 'components/building.dart';
 import 'components/building_looks.dart';
 import 'components/effects.dart';
 import 'components/entity.dart';
+import 'components/grip_bar.dart';
 import 'components/height_markers.dart';
 import 'components/obstacles.dart';
 import 'components/particles.dart';
@@ -37,6 +38,8 @@ import 'missions.dart';
 import 'palette.dart';
 import 'progress.dart';
 import 'shop.dart';
+import 'autopilot.dart';
+import 'skills.dart';
 import 'spawner.dart';
 import 'time_warp.dart';
 import 'tutorial.dart';
@@ -79,6 +82,7 @@ class RunResult {
     this.zoneCoins = 0,
     this.milestoneCoins = 0,
     this.roofCoins = 0,
+    this.bigJumpCoins = 0,
     this.trophyCoins = 0,
     this.weeklyCoins = 0,
     this.weekly,
@@ -106,6 +110,7 @@ class RunResult {
   final int zoneCoins;
   final int milestoneCoins;
   final int roofCoins;
+  final int bigJumpCoins;
 
   /// The building climbed, or null for a weekly climb.
   final BuildingClimb? building;
@@ -306,6 +311,30 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   /// [startRun]; nothing reads the progress store mid-run.
   RunTuning tuning = RunTuning.base;
 
+  /// What the skills give this climb, read at [startRun]: a building's
+  /// levels, or the Weekly Climb's (no grip, today's moves).
+  SkillTuning skills = SkillTuning.weekly;
+
+  /// The grip bar: 1 full, 0 empty. Full in a climb without one.
+  double grip = 1;
+
+  /// The grip, in whole percent, for the screen reader; null in a climb
+  /// without one or while it is hidden (the tutorial).
+  final gripPercent = ValueNotifier<int?>(null);
+
+  /// The climb has a grip bar (a building climb).
+  bool get hasGrip => skills.grip;
+
+  /// The grip is below [kGripLowShare].
+  bool get gripLow => hasGrip && grip < kGripLowShare;
+
+  /// Nothing drains the grip now: the tutorial, the rocket, Second Wind's
+  /// invulnerability (the 3-2-1 holds the climb still).
+  bool get gripFrozen => inTutorial || isBoosting || player.reviveTime > 0;
+
+  /// The slip when the grip ran out: seconds into it, or null.
+  double? slipTime;
+
   /// What happened in this climb, for missions, stats and game over.
   final stats = RunStats();
 
@@ -317,6 +346,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// Game time in seconds: scaled by slow motion, stopped by hit-stops.
   double elapsed = 0;
+
+  /// The last frame's length in real time (no slow motion, no 3-2-1
+  /// hold), for what animates through them.
+  double realDt = 0;
 
   /// The best to beat in this climb: on this building in a building
   /// climb, the best height of all in a weekly one.
@@ -401,6 +434,20 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   int _zoneCoins = 0;
   int _milestoneCoins = 0;
   int _roofCoins = 0;
+  int _bigJumpCoins = 0;
+
+  /// The grip's capacity this climb (world units of climb).
+  double _gripCapacity = double.infinity;
+
+  /// "Grip low" was said since the grip was last above it.
+  bool _gripLowSaid = false;
+
+  /// The speed when the slip started, eased to 0 over it.
+  double _slipSpeed = 0;
+
+  /// A long gap being cleared: the jump is held until [until] (a world
+  /// height), then lands.
+  _BigJump? _bigJump;
 
   /// Building milestones ([kBuildingMilestones]) passed in this climb.
   int _milestonesPassed = 0;
@@ -523,6 +570,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       player = Player(),
       effects = Effects(),
       pops = PopText(),
+      GripBar(),
       _flash = ScreenFlash(),
     ]);
     player.look = progress.value.climber.look;
@@ -668,7 +716,16 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     unawaited(_loadMarkers());
     final twist = w?.twist;
     tuning = p.tuning.withCoinsForBoost(twist?.coinsForBoost);
+    skills = building == null ? SkillTuning.weekly : SkillTuning.of(p.skills);
+    _gripCapacity = building == null
+        ? double.infinity
+        : skills.gripShare * building.building.roofHeight;
+    grip = 1;
+    _gripLowSaid = false;
+    slipTime = null;
+    _bigJump = null;
     player
+      ..leapTime = skills.leapTime
       ..reset()
       ..look = p.climber.look;
     _tutorial = p.tutorialDone || w != null ? null : Tutorial();
@@ -705,7 +762,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _rocketZoom = 0;
     _coinsTowardBoost = 0;
     _coinsPicked = _closeCallCoins = _zoneCoins = _trophyCoins = 0;
-    _milestoneCoins = _roofCoins = 0;
+    _milestoneCoins = _roofCoins = _bigJumpCoins = 0;
     _roofTime = _roofFraming = 0;
     _roofLanded = false;
     hudLeaving.value = false;
@@ -812,6 +869,18 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       _bank(missions: _tracker?.onRunEnd(stats));
     }
     goToMenu();
+  }
+
+  SkillLevels? _skillsReset;
+
+  final _autopilot = Autopilot(kAutopilot);
+
+  /// The skill levels the building just cleared had, once (the menu rolls
+  /// them down to 0); null after, or when nothing was reset.
+  SkillLevels? takeSkillsReset() {
+    final r = _skillsReset;
+    _skillsReset = null;
+    return r;
   }
 
   /// The menu opens the city map as soon as it shows (NEXT BUILDING on
@@ -966,8 +1035,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void moveLeft() => _shift(-1);
   void moveRight() => _shift(1);
 
+  /// The player's moves count: playing, and not slipping off the wall.
+  bool get _canMove => isPlaying && slipTime == null;
+
   void jump() {
-    if (!isPlaying || !player.jump()) return;
+    if (!_canMove || !player.jump()) return;
     feedback
       ..play(Sfx.jump)
       ..haptic(HapticLevel.light);
@@ -975,7 +1047,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   }
 
   void duck() {
-    if (!isPlaying) return;
+    if (!_canMove) return;
     player.duck();
     feedback
       ..play(Sfx.duck)
@@ -984,7 +1056,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   }
 
   void _shift(int dir) {
-    if (!isPlaying) return;
+    if (!_canMove) return;
     // Into a gust's wind during its warning: lean and hold, never move.
     final gust = _activeGust;
     if (gust != null &&
@@ -1046,7 +1118,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void update(double dt) {
     // Long frames (app resumed, debugger) would teleport through obstacles.
     dt = math.min(dt, 1 / 30);
-    final realDt = dt;
+    final realDt = this.realDt = dt;
     _flash.tick(realDt);
     final scale = _warp.step(realDt);
     // The countdown holds the world still.
@@ -1117,18 +1189,34 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   }
 
   void _updatePlaying(double dt) {
-    final m = distance / kUnitsPerMeter;
-    var s = course.speedAt(m);
-    if (player.isAirborne) s *= kJumpSpeedFactor;
-    if (isBoosting) s *= kBoostSpeedFactor;
-    // Smooth speed changes so boosts ease in and out.
-    speed += (s - speed) * math.min(1, dt * 6);
+    final slip = slipTime;
+    if (slip != null) {
+      // Out of grip: hanging by one hand, the climb slows to a stop.
+      final t = slip + dt;
+      slipTime = t;
+      speed =
+          _slipSpeed *
+          (1 - Curves.easeOut.transform((t / kGripSlipTime).clamp(0, 1)));
+    } else {
+      final m = distance / kUnitsPerMeter;
+      var s = course.speedAt(m);
+      if (player.isAirborne) s *= skills.jumpSpeedFactor;
+      if (isBoosting) s *= kBoostSpeedFactor;
+      // Smooth speed changes so boosts ease in and out.
+      speed += (s - speed) * math.min(1, dt * 6);
+    }
     distance += speed * dt;
     final roof = course.roofHeight;
+    // The roof comes first: reaching it with an empty grip is a clear.
     if (roof != null && distance >= roof) {
       _reachRoof(roof);
       return;
     }
+    if (slipTime case final t? when t >= kGripSlipTime) {
+      _die(FallCause.grip);
+      return;
+    }
+    if (slipTime == null && hasGrip) _drainGrip(speed * dt);
     if (_invulnerable > 0) _invulnerable -= dt;
 
     if (!passedBest.value && best > 0 && climbedMeters > best) {
@@ -1154,7 +1242,13 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     final magnetBefore = player.magnetTime;
     final wasSliding = player.isSliding;
     final wasJumping = player.jumpTime > 0;
+    final big = _bigJump;
+    if (big != null && !big.released && distance >= big.until) {
+      big.released = true;
+      player.holdJump = false;
+    }
     player.tick(dt);
+    if (big != null && big.released && player.jumpTime <= 0) _landBigJump();
     _powerUpSounds(boostBefore, magnetBefore);
     // A leap ends on the wall only if not in the air (a leap mid-jump
     // lands with the jump).
@@ -1167,7 +1261,44 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     }
     _hudClock += dt;
     _publishHud();
-    _checkCollisions(dt);
+    // Slipping, nothing more can happen but the fall.
+    if (slipTime == null) {
+      // Debug builds only: the climber plays itself (`AUTOPILOT`).
+      if (kAutopilot != AutopilotMode.off && isPlaying) _autopilot.drive(this);
+      _checkCollisions(dt);
+    }
+  }
+
+  // ------------------------------------------------------------- the grip
+
+  /// The grip drains by [climbed] (world units) of its capacity.
+  void _drainGrip(double climbed) {
+    if (gripFrozen) return;
+    grip = math.max(0, grip - climbed / _gripCapacity);
+    if (grip < kGripLowShare && !_gripLowSaid) {
+      _gripLowSaid = true;
+      _events.add(const GripLow());
+      feedback.play(Sfx.tired);
+    }
+    if (grip <= 0) _startSlip();
+  }
+
+  /// The grip is empty: the hands slip, then the fall.
+  void _startSlip() {
+    slipTime = 0;
+    _slipSpeed = speed;
+    _bigJump = null;
+    player.hang();
+    _publishHud(force: true);
+  }
+
+  /// A coin gives back the grip of [kGripMetersPerCoin] of climb.
+  void _refillGrip() {
+    if (!hasGrip || slipTime != null) return;
+    grip = math.min(
+      1,
+      grip + kGripMetersPerCoin * kUnitsPerMeter / _gripCapacity,
+    );
   }
 
   /// The warning [kPowerUpWarnTime] s before the rocket or the magnet ends,
@@ -1192,6 +1323,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     hasShield.value = player.hasShield;
     magnetLeft.value = player.magnetTime;
     boostLeft.value = player.boostTime;
+    gripPercent.value = hasGrip && !inTutorial ? (grip * 100).floor() : null;
   }
 
   void _spawnAhead() {
@@ -1214,7 +1346,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     SpawnKind.shutters ||
     SpawnKind.acUnit ||
     SpawnKind.balcony => Blocker(e.kind, e.lane, e.height),
-    SpawnKind.gap => Gap(e.lane, e.height),
+    SpawnKind.gap => Gap(e.lane, e.height, floors: e.floors),
     SpawnKind.potThrower => PotThrower(
       e.lane,
       e.height,
@@ -1277,6 +1409,15 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         _tutorialHit(e);
         continue;
       }
+      if (kAutopilot != AutopilotMode.off && _autopilot.forgives(hazard)) {
+        _smash(e);
+        continue;
+      }
+      if (hazard is Pigeon && skills.rollsDodge(_rng)) {
+        hazard.dodged = true;
+        _autoDodge();
+        continue;
+      }
       if (player.hasShield) {
         _breakShield(e);
         continue;
@@ -1333,6 +1474,16 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         }
       case Dodge.jump:
         if (!hazard.coversLane(player.lane) || player.jumpTime <= 0) return;
+        if (hazard is Gap && hazard.isLong) {
+          if (!skills.clears(hazard.floors)) {
+            // The jump plays out and lands on its bare wall.
+            hazard.tooFar = true;
+            return;
+          }
+          stats.gapsJumped++;
+          _startBigJump(hazard);
+          break;
+        }
         stats.gapsJumped++;
         if (hazard is PowerLine) {
           effects.sparkles(player.centerX, distance - kPlayerHeight / 2);
@@ -1353,17 +1504,32 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   }
 
   /// [factor]: what the week's twist multiplies the reward by.
-  void _maybeCloseCall(Dodge dodge, double dodgedAt, {int factor = 1}) {
-    if (inTutorial || !isCloseCall(dodge, elapsed - dodgedAt)) return;
+  /// Whether a dodge at [dodgedAt] was late enough, with Agility's
+  /// windows.
+  bool _isLate(Dodge dodge, double dodgedAt) =>
+      isCloseCall(dodge, elapsed - dodgedAt, factor: skills.closeCallFactor);
+
+  /// A close call's combo, stats and coins (with Income); its combo.
+  ({int combo, int reward}) _countCloseCall({int factor = 1}) {
     final c = _combo.register(elapsed);
-    final reward = kCloseCallCoinsPerCombo * c * factor;
+    final base = kCloseCallCoinsPerCombo * c * factor;
+    final reward = _withIncome(base);
     stats
       ..closeCalls += 1
       ..maxCombo = math.max(stats.maxCombo, c);
     _closeCallCoins += reward;
     _addCoins(reward);
-    _chargeBoost(reward);
+    // The rocket charges as before Income: Income is coins only.
+    _chargeBoost(base);
     combo.value = c;
+    return (combo: c, reward: reward);
+  }
+
+  void _maybeCloseCall(Dodge dodge, double dodgedAt, {int factor = 1}) {
+    if (inTutorial || !_isLate(dodge, dodgedAt)) return;
+    final counted = _countCloseCall(factor: factor);
+    final c = counted.combo;
+    final reward = counted.reward;
     if (c == 1) {
       pops.show('CLOSE CALL!', color: Palette.uiCream, sub: '+$reward');
     } else {
@@ -1375,6 +1541,51 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       ..play(Sfx.closeCall)
       ..haptic(HapticLevel.light);
   }
+
+  // ---------------------------------------------------- long gaps, dodges
+
+  /// Takes off over a long gap Strength clears: the jump holds at the top
+  /// of its arc until past the gap, then lands ([_landBigJump]).
+  void _startBigJump(Gap gap) {
+    _bigJump = _BigJump(
+      floors: gap.floors,
+      until: gap.topEdge + kPlayerHeight / 2,
+      late: !inTutorial && _isLate(Dodge.jump, player.lastJumpAt),
+    );
+    player.holdJump = true;
+    effects
+      ..puff(player.centerX - 10, distance)
+      ..puff(player.centerX + 10, distance);
+  }
+
+  /// Landed after a long gap: BIG JUMP! and its coins; a late take-off is
+  /// a close call too (its combo, without its pop).
+  void _landBigJump() {
+    final big = _bigJump!;
+    _bigJump = null;
+    final coins = kBigJumpCoinsPerFloor * big.floors;
+    _bigJumpCoins += coins;
+    _addCoins(coins);
+    final closeCall = big.late ? _countCloseCall().reward : 0;
+    pops.show('BIG JUMP!', color: Palette.uiGold, size: 26, sub: '+$coins');
+    final at = camera.localToGlobal(pops.subCentre);
+    _events.add(BigJumpMade(coins + closeCall, Offset(at.x, at.y)));
+    feedback
+      ..play(Sfx.closeCall)
+      ..haptic(HapticLevel.medium);
+    _checkMissions();
+  }
+
+  /// Agility ducks a pigeon by itself: DODGE!, no close call, no haptic.
+  void _autoDodge() {
+    player.dodgeDuck();
+    pops.show('DODGE!', color: Palette.uiCream);
+    feedback.play(Sfx.leap, volume: kAutoDodgeLeapVolume);
+  }
+
+  /// [n] coins with Income's multiplier (pickups, close calls, milestones
+  /// and the roof; never missions, trophies, daily or weekly coins).
+  int _withIncome(int n) => (n * skills.incomeFactor).round();
 
   // -------------------------------------------------------- zone hazards
 
@@ -1497,7 +1708,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   void _payMilestone(BuildingCourse c, int i, int m) {
     _milestonesPassed = i + 1;
-    final reward = kMilestoneCoinsPerBuilding * c.number;
+    final reward = _withIncome(kMilestoneCoinsPerBuilding * c.number);
     _milestoneCoins += reward;
     _addCoins(reward);
     // It stands in for a "100m" pop on the same meter.
@@ -1526,6 +1737,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _roofStand = roof + look!.standHeight(player.lane) + kPlayerHeight / 2;
     _activeGust = null;
     _gustRiddenAt = null;
+    slipTime = null;
+    _bigJump = null;
     combo.value = 0;
     _combo.reset();
     _warp.reset();
@@ -1564,7 +1777,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _land() {
     _roofLanded = true;
     player.cheer(squash: !reduceMotion);
-    final reward = kRoofCoinsPerBuilding * buildingCourse!.number;
+    final reward = _withIncome(kRoofCoinsPerBuilding * buildingCourse!.number);
     _roofCoins = reward;
     _addCoins(reward);
     _events.add(RoofReached(reward));
@@ -1638,8 +1851,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   void collectCoin() {
     feedback.coin();
-    // Gold Rush: each coin counts 1.5, credited in whole coins.
-    _coinCredit += _weekly?.twist.coinFactor ?? 1;
+    // Gold Rush: each coin counts 1.5, Income up to 2, credited in whole
+    // coins.
+    _coinCredit += (_weekly?.twist.coinFactor ?? 1) * skills.incomeFactor;
+    _refillGrip();
     final n = _coinCredit.floor();
     _coinCredit -= n;
     _coinsPicked += n;
@@ -1688,9 +1903,17 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   void _die(FallCause cause) {
     // The gust never hits by itself: a hit just after its push is its doing.
-    deathCause = elapsed - _lastPushAt <= kGustBlameTime
+    deathCause =
+        cause != FallCause.grip && elapsed - _lastPushAt <= kGustBlameTime
         ? FallCause.gust
         : cause;
+    _bigJump = null;
+    if (cause == FallCause.tooFar) {
+      // Landed on bare wall: the hands scrape.
+      effects
+        ..puff(player.centerX - 12, distance + kPlayerHeight / 2)
+        ..puff(player.centerX + 12, distance + kPlayerHeight / 2);
+    }
     _gustRiddenAt = null;
     // The HUD stops at the exact height the climb scores.
     _publishHud(force: true);
@@ -1759,6 +1982,12 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     overlays.remove(overlaySecondWind);
     _clearAroundClimber();
     _warp.reset();
+    if (deathCause == FallCause.grip) {
+      // Back on the wall with some grip; "Grip low" may be said again.
+      grip = kSecondWindGrip;
+      slipTime = null;
+      _gripLowSaid = false;
+    }
     player.revive(kSecondWindInvulnerableTime);
     _invulnerable = kSecondWindInvulnerableTime;
     _startCountdown();
@@ -1848,6 +2077,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       zoneCoins: _zoneCoins,
       milestoneCoins: _milestoneCoins,
       roofCoins: _roofCoins,
+      bigJumpCoins: _bigJumpCoins,
       trophyCoins: _trophyCoins,
       weeklyCoins: _weeklyCoins,
       weekly: _weeklyResult(),
@@ -1864,6 +2094,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       missions: missions ?? _missionsAtStart,
     );
     lastResult = result;
+    // The skills start again: the next menu shows them rolling down.
+    if (cleared && skills.levels != SkillLevels.zero) {
+      _skillsReset = skills.levels;
+    }
     final w = _weekly;
     if (w != null && !w.closed) {
       progress.recordWeeklyClimb(w.week, result.meters);
@@ -2109,4 +2343,20 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     if (reduceMotion) return;
     _shake = math.max(_shake, amount);
   }
+}
+
+/// A long gap being cleared.
+class _BigJump {
+  _BigJump({required this.floors, required this.until, required this.late});
+
+  final int floors;
+
+  /// The world height past which the jump stops holding.
+  final double until;
+
+  /// The take-off was a close call.
+  final bool late;
+
+  /// Past the gap: the jump comes down.
+  bool released = false;
 }
