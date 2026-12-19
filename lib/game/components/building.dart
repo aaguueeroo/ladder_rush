@@ -8,15 +8,17 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 import '../config.dart';
 import '../parkour_rush_game.dart';
 import '../palette.dart';
+import 'building_looks.dart';
 import 'entity.dart';
 import 'facade_art.dart';
 import 'obstacles.dart';
-import 'sky.dart';
 import 'window_art.dart';
 
-/// The endless facade: brick wall, floors, and the three columns of
-/// climbing windows. Only the floors on screen are drawn, so it never ends
-/// and costs the same at 10 m as at 10 km.
+/// The facade: wall, floors, and the three columns of climbing windows.
+/// In a building climb it is the building's own look up to its roof, with
+/// its street, frieze and rooftop; in the Weekly Climb it is the endless
+/// brick building whose facade changes with the zones. Only the floors on
+/// screen are drawn, so it costs the same at 10 m as at 10 km.
 ///
 /// The parts that repeat are pre-rendered in [FacadeArt]; a frame draws one
 /// image per floor, the lit windows and flower boxes, and one tiled fill of
@@ -27,8 +29,9 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   static const left = FacadeArt.left;
   static const right = FacadeArt.right;
 
-  /// The art of the zones on screen, newest first. Floors of at most two
-  /// zones are ever visible together, so two are kept.
+  /// The art of the looks on screen, newest first: a building's one, or
+  /// the zones'. Floors of at most two zones are ever visible together, so
+  /// two are kept.
   final _arts = <FacadeArt>[];
   static const _maxArts = 2;
   final _paint = Paint();
@@ -64,28 +67,36 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   @override
   void render(Canvas canvas) {
     final scale = game.baseZoom * game.devicePixelRatio;
-    final art = _artFor(scale, _zoneOf(game.distance / kFloorHeight));
+    final look = game.look;
+    final art = _artFor(scale, look, _zoneOf(game.distance / kFloorHeight));
     final top = game.topHeight + 40;
     final bottom = game.bottomHeight - 40;
-    final night = Sky.nightness(game.skyMeters);
+    final night = game.night;
+    final roof = game.course.roofHeight;
+    // A building's floors end at its last whole floor, under the roof.
+    final floors = roof == null ? null : (roof / kFloorHeight).floor();
 
     final firstFloor = math.max(0, (bottom / kFloorHeight).floor());
-    final lastFloor = (top / kFloorHeight).ceil();
+    var lastFloor = (top / kFloorHeight).ceil();
+    if (floors != null) lastFloor = math.min(lastFloor, floors - 1);
 
     _findHazardLanes(firstFloor);
     for (var f = firstFloor; f <= lastFloor; f++) {
-      _drawFloor(canvas, scale, f, night, firstFloor);
+      _drawFloor(canvas, scale, look, f, night, firstFloor);
     }
     for (var f = firstFloor; f <= lastFloor; f++) {
       if (f > 0 && f % 10 == 0) _drawFloorSign(canvas, f);
     }
+    if (roof != null && floors != null && look != null) {
+      _drawFrieze(canvas, look, roof, floors);
+    }
 
-    if (bottom < 0) _drawStreet(canvas);
+    if (bottom < 0 && look == null) _drawStreet(canvas);
 
     if (night > 0) {
       // Dusk: dim the wall, then re-light the lit windows on top.
       _paint.color = _dim.at(0.45 * night);
-      canvas.drawRect(_wallRect(), _paint);
+      canvas.drawRect(_wallRect(roof), _paint);
       _glowPaint.color = _glow.at(0.18 * night);
       for (var f = math.max(1, firstFloor); f <= lastFloor; f++) {
         _relightFloor(canvas, art, f, night, firstFloor);
@@ -94,6 +105,52 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
 
     // The holds after the tint, so the route stays bright at night.
     _drawHolds(canvas, art, math.max(1, firstFloor), lastFloor, firstFloor);
+
+    if (look != null) {
+      if (bottom < 0) _drawLookStreet(canvas, look);
+      if (roof != null) _drawRooftop(canvas, look, roof);
+    }
+  }
+
+  /// A building's street, its lamps after the dusk tint.
+  void _drawLookStreet(Canvas canvas, BuildingLook look) {
+    canvas
+      ..save()
+      ..translate(0, game.screenY(0));
+    look.paintStreet(canvas, game.elapsed, still: game.reduceMotion);
+    canvas.restore();
+  }
+
+  /// The far skyline and the rooftop, from the roof line up, while on
+  /// screen.
+  void _drawRooftop(Canvas canvas, BuildingLook look, double roof) {
+    final y = game.screenY(roof);
+    if (y < -40 || y > game.viewHeight + _rooftopReach) return;
+    canvas
+      ..save()
+      ..translate(0, y);
+    look
+      ..paintSkyline(canvas)
+      ..paintRooftop(canvas, game.elapsed, still: game.reduceMotion);
+    canvas.restore();
+  }
+
+  /// How far above the roof line the tallest rooftop art reaches (the
+  /// Sky Palace's moon).
+  static const _rooftopReach = 460.0;
+
+  /// The band between the last whole floor and the roof line.
+  void _drawFrieze(Canvas canvas, BuildingLook look, double roof, int floors) {
+    final from = floors * kFloorHeight;
+    final height = roof - from;
+    if (height <= 0) return;
+    final y = game.screenY(from);
+    if (y < -40 || y - height > game.viewHeight + 40) return;
+    canvas
+      ..save()
+      ..translate(0, y);
+    look.paintFrieze(canvas, height);
+    canvas.restore();
   }
 
   @override
@@ -113,19 +170,24 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   static int _zoneOf(num floor) =>
       zoneIndexFor(floor * kFloorHeight / kUnitsPerMeter);
 
-  /// The images for [zone]'s facade at [scale], drawn once and kept while
-  /// the zone is on screen.
-  FacadeArt _artFor(double scale, int zone) {
-    final facade = Palette.zoneFacades[zone];
+  /// The images of a building's [look] or, on the endless building, of
+  /// [zone]'s facade, at [scale]: drawn once and kept while on screen.
+  FacadeArt _artFor(double scale, BuildingLook? look, int zone) {
+    final style = look?.facade ?? _zoneStyles[zone];
     for (var i = 0; i < _arts.length; i++) {
       final a = _arts[i];
-      if (a.scale == scale && a.colors.facade == facade) return a;
+      if (a.scale == scale && identical(a.style, style)) return a;
     }
-    final art = FacadeArt.render(scale, FacadeColors.forZone(zone));
+    final art = FacadeArt.render(scale, style);
     _arts.insert(0, art);
     if (_arts.length > _maxArts) _arts.removeLast().dispose();
     return art;
   }
+
+  /// The endless building's facade in each zone (an index in `kZones`).
+  static final _zoneStyles = [
+    for (final facade in Palette.zoneFacades) FacadeStyle.zone(facade),
+  ];
 
   void _findHazardLanes(int firstFloor) {
     _hazardLanes.fillRange(0, _maxFloors, 0);
@@ -145,11 +207,13 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   int _bitsAt(Int32List lanes, int f, int firstFloor) =>
       f - firstFloor < _maxFloors ? lanes[f - firstFloor] : 0;
 
-  Rect _wallRect() {
-    if (_wallViewHeight != game.viewHeight) {
+  /// The wall on screen: from 40 above the screen (or the [roof] line) to
+  /// 40 below it.
+  Rect _wallRect(double? roof) {
+    final top = roof == null ? -40.0 : math.max(-40.0, game.screenY(roof));
+    if (_wallViewHeight != game.viewHeight || _wall.top != top) {
       _wallViewHeight = game.viewHeight;
-      // The wall runs from 40 above the screen to 40 below it.
-      _wall = Rect.fromLTRB(left, -40, right, game.viewHeight + 40);
+      _wall = Rect.fromLTRB(left, top, right, game.viewHeight + 40);
     }
     return _wall;
   }
@@ -175,33 +239,39 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   void _drawFloor(
     Canvas canvas,
     double scale,
+    BuildingLook? look,
     int f,
     double night,
     int firstFloor,
   ) {
-    final zone = _zoneOf(f);
-    final art = _artFor(scale, zone);
+    final zone = look == null ? _zoneOf(f) : 0;
+    final art = _artFor(scale, look, zone);
     _paint.color = _opaque;
     _enterFloor(canvas, art, f);
     if (f == 0) {
       _drawSprite(canvas, art.ground);
     } else {
-      final below = f > 1 ? _zoneOf(f - 1) : zone;
+      final below = look == null && f > 1 ? _zoneOf(f - 1) : zone;
       if (Palette.zoneFacades[below] != Palette.zoneFacades[zone]) {
         // The first floor of a new facade cross-fades from the one below.
-        _drawSprite(canvas, _artFor(scale, below).floor);
+        _drawSprite(canvas, _artFor(scale, null, below).floor);
         _paint.color = _blend;
         _drawSprite(canvas, art.floor);
         _paint.color = _opaque;
       } else {
         _drawSprite(canvas, art.floor);
       }
+      final railing = art.railing;
+      if (railing != null && f.isEven) _drawSprite(canvas, railing);
+      if (art.streaks.isNotEmpty) {
+        _drawSprite(canvas, art.streaks[_hash(f, 7) % art.streaks.length]);
+      }
       final bare = _bitsAt(_bareLanes, f, firstFloor);
       for (var l = 0; l < kLaneCount; l++) {
         if (bare & (1 << l) != 0) {
           _drawSprite(canvas, art.bareWall[l]);
         } else if (night == 0 && _isLit(f, l, night)) {
-          _drawSprite(canvas, art.lit[FacadeArt.litIndex(l, _hash(f, l))]);
+          _drawSprite(canvas, art.lit[art.litIndex(l, _hash(f, l))]);
         }
       }
     }
@@ -221,7 +291,7 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
     for (var l = 0; l < kLaneCount; l++) {
       if (bare & (1 << l) != 0 || !_isLit(f, l, night)) continue;
       canvas.drawRect(_glowRects[l], _glowPaint);
-      _drawSprite(canvas, art.lit[FacadeArt.litIndex(l, _hash(f, l))]);
+      _drawSprite(canvas, art.lit[art.litIndex(l, _hash(f, l))]);
     }
     canvas.restore();
   }
@@ -293,13 +363,15 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
         }
       }
     }
+    if (art.flowerBox.isEmpty) return;
+    final every = art.style.flowerBoxEvery;
     _paint.color = _opaque;
     for (var f = from; f <= to; f++) {
       final hazards = _bitsAt(_hazardLanes, f, firstFloor);
       var entered = false;
       for (var l = 0; l < kLaneCount; l++) {
         // Flower box on some windows, never with a hazard in its column.
-        if (_hash(f, l) % 7 != 0 || hazards & (1 << l) != 0) continue;
+        if (_hash(f, l) % every != 0 || hazards & (1 << l) != 0) continue;
         if (!entered) {
           _enterFloor(canvas, art, f);
           entered = true;

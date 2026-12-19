@@ -114,18 +114,24 @@ abstract final class WindowArt {
   static final _frameOuter = RRect.fromRectXY(frame, 0, 0);
   static final _frameInner = RRect.fromRectXY(glass, 0, 0);
 
-  /// The pane at [centre]: dark with a reflection, or lit with [curtain]s
-  /// on both sides, and the mullion cross.
+  /// The accent ring: 2 wide over the glass's outer edge (48 × 84 inside).
+  static final _accentInner = RRect.fromRectXY(glass.deflate(2), 0, 0);
+
+  /// The pane at [centre]: [dark] with a reflection, or [lit] with
+  /// [curtain]s on both sides, and the mullion cross. A building may tint
+  /// its glass; a hazard's window keeps today's.
   static void drawGlass(
     Canvas c,
     Offset centre, {
     required bool lit,
     Color? curtain,
+    Color dark = Palette.glassDark,
+    Color litColor = Palette.glassLit,
   }) {
     c
       ..save()
       ..translate(centre.dx, centre.dy);
-    _p.color = lit ? Palette.glassLit : Palette.glassDark;
+    _p.color = lit ? litColor : dark;
     c.drawRect(_glassBled, _p);
     if (lit && curtain != null) {
       _p.color = curtain;
@@ -145,8 +151,9 @@ abstract final class WindowArt {
   }
 
   /// The holds around the origin: the sill's shadow, the ink under-stroke
-  /// (unless [outlined] by a hazard's own ink), then lintel, frame and sill.
-  static void drawHolds(Canvas c, {bool outlined = false}) {
+  /// (unless [outlined] by a hazard's own ink), a building's [accent] ring
+  /// just inside the frame, then lintel, frame and sill.
+  static void drawHolds(Canvas c, {bool outlined = false, Color? accent}) {
     _p.color = Palette.holdShadow;
     c.drawRect(_sillShadow, _p);
     if (!outlined) {
@@ -155,6 +162,10 @@ abstract final class WindowArt {
         ..drawRect(_lintelStroke, _p)
         ..drawDRRect(_frameStrokeOuter, _frameStrokeInner, _p)
         ..drawRect(_sillStroke, _p);
+    }
+    if (accent != null) {
+      _p.color = accent;
+      c.drawDRRect(_frameInner, _accentInner, _p);
     }
     _p.color = Palette.ledge;
     c

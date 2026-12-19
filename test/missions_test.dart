@@ -5,13 +5,18 @@ import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/missions.dart';
 import 'package:parkour_rush/game/progress.dart';
 
+/// The tallest building: it caps no goal of the ranks tested here.
+const _roof = 10000;
+
 void main() {
   group('the generator', () {
     test('never gives two missions of the same type', () {
       for (var seed = 0; seed < 200; seed++) {
-        final set = MissionGenerator(
-          math.Random(seed),
-        ).newSet(rank: 1 + seed % 20, bestZone: seed % kZones.length);
+        final set = MissionGenerator(math.Random(seed)).newSet(
+          rank: 1 + seed % 20,
+          bestZone: seed % kZones.length,
+          roofMeters: _roof,
+        );
         expect(set, hasLength(kMissionCount));
         expect(set.map((m) => m.type).toSet(), hasLength(kMissionCount));
       }
@@ -28,11 +33,33 @@ void main() {
       expect(goal(MissionType.rockets, 9), 2);
     });
 
+    test('caps the height goal at 80% of the building, rounded', () {
+      int heightGoal(int rank, int roof) {
+        final rng = math.Random(1);
+        while (true) {
+          final m = MissionGenerator(
+            rng,
+          ).next(rank: rank, bestZone: 0, roofMeters: roof);
+          if (m.type == MissionType.height) return m.goal;
+        }
+      }
+
+      // The Corner House (60m): 48m, rounded to 50m.
+      expect(heightGoal(1, 60), 50);
+      // The Apartment Block (150m): 120m, under rank 1's 200m.
+      expect(heightGoal(1, 150), 120);
+      // The Sky Palace (800m): rank 13's 800m becomes 640m.
+      expect(heightGoal(13, 800), 640);
+      expect(heightGoal(1, 800), 200);
+    });
+
     test('combo goal is x3 up to rank 5, then x5', () {
       final rng = math.Random(3);
       Mission combo(int rank) {
         while (true) {
-          final m = MissionGenerator(rng).next(rank: rank, bestZone: 0);
+          final m = MissionGenerator(
+            rng,
+          ).next(rank: rank, bestZone: 0, roofMeters: _roof);
           if (m.type == MissionType.combo) return m;
         }
       }
@@ -44,13 +71,13 @@ void main() {
     test('offers a new zone only while one is left, and the next one', () {
       for (var seed = 0; seed < 100; seed++) {
         final g = MissionGenerator(math.Random(seed));
-        final top = g.newSet(rank: 1, bestZone: kTopZone);
+        final top = g.newSet(rank: 1, bestZone: kTopZone, roofMeters: _roof);
         expect(top.any((m) => m.type == MissionType.newZone), isFalse);
-        for (final m in g.newSet(rank: 1, bestZone: 1)) {
+        for (final m in g.newSet(rank: 1, bestZone: 1, roofMeters: _roof)) {
           if (m.type == MissionType.newZone) expect(m.zone, 2);
         }
         // Before any climb (best zone -1), the next zone is DOWNTOWN.
-        for (final m in g.newSet(rank: 1, bestZone: -1)) {
+        for (final m in g.newSet(rank: 1, bestZone: -1, roofMeters: _roof)) {
           if (m.type == MissionType.newZone) expect(m.zone, 1);
         }
       }

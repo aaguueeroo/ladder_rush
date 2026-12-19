@@ -156,14 +156,20 @@ class MissionGenerator {
   final math.Random _rng;
 
   /// [kMissionCount] fresh missions for [rank], given the best zone ever
-  /// reached ([bestZone], an index in [kZones]).
-  List<Mission> newSet({required int rank, required int bestZone}) {
+  /// reached ([bestZone], an index in [kZones]) and the current building's
+  /// height ([roofMeters]), which caps the height goal.
+  List<Mission> newSet({
+    required int rank,
+    required int bestZone,
+    required int roofMeters,
+  }) {
     final out = <Mission>[];
     for (var i = 0; i < kMissionCount; i++) {
       out.add(
         next(
           rank: rank,
           bestZone: bestZone,
+          roofMeters: roofMeters,
           exclude: {for (final m in out) m.type},
         ),
       );
@@ -174,6 +180,7 @@ class MissionGenerator {
   Mission next({
     required int rank,
     required int bestZone,
+    required int roofMeters,
     Set<MissionType> exclude = const {},
   }) {
     final pool = [
@@ -192,6 +199,14 @@ class MissionGenerator {
         zone: math.max(bestZone, 0) + 1,
       ),
       MissionType.combo => Mission(type: type, goal: rank <= 5 ? 3 : 5),
+      // Doable on any building: at most a nice share of its height.
+      MissionType.height => Mission(
+        type: type,
+        goal: math.min(
+          goalFor(type, rank),
+          niceRound(roofMeters * kHeightMissionRoofShare),
+        ),
+      ),
       _ => Mission(type: type, goal: goalFor(type, rank)),
     };
   }

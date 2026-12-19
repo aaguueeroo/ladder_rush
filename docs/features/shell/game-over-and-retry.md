@@ -17,7 +17,7 @@ From death to running again takes **one tap**.
 - **The climb's coins go into the wallet, visibly.** The panel shows the coin balance (a `CoinChip`) as it was before the climb. After the coins row counts up, its coins fly into the balance, which counts up as they land; the ×2 (video or supporter) and a rank-up's coins fly in the same way. A tap on the score (skip) or reduce motion shows the final balance with a count-up and no flight. PLAY AGAIN works at any moment: a flight in progress never blocks it, and the coins are already saved.
 - Taps are ignored for the first 0.3 s after the screen appears, so a swipe in progress can't hit PLAY AGAIN.
 - No name field. The name is asked **once**, in a small dialog, the first time a run makes the on-phone top 10 and no name is stored. The default is the Game Center / Play Games alias when signed in, else empty ("Climber" if left empty). It can be changed in [[settings-and-sound]]; renaming updates past on-phone entries made under the old name.
-- The run is saved when it ends (best, on-phone top 10, world leaderboard, coins), whatever the player taps next.
+- The run is saved when it ends (best, on-phone top 10, coins, and the world leaderboard for a Weekly Climb), whatever the player taps next.
 - A rank-up earned during the run shows as a popup over the game-over screen before PLAY AGAIN can be tapped (tap to dismiss).
 
 ## Design
@@ -135,21 +135,27 @@ English only. Heights: "612m". Coins over 999 take a comma. `{n}` marks a number
 |:--|:--|:--|:--|
 | Cause | always | (the death message, e.g. Bonked by a flower pot) | 36 |
 | Score | always | {n}m | 7 |
-| Best under the flag | a best existed before | {n}m | 7 |
+| Best under the flag | a best existed before (Weekly Climb) | {n}m | 7 |
+| Under the flag | a building climb (always) | Roof {n}m | 10 |
 | Status chip | new best | NEW BEST! | 10 |
-| Status line | not a new best | {n}m to your best (1m to your best) | 24 |
+| Status line | not a new best (Weekly Climb) | {n}m to your best (1m to your best) | 24 |
+| Status line | a building climb, not a new best on it | {p}% climbed · {n}m to go | 24 |
 | Status line | first climb ever | First climb done! Now beat it. | 32 |
 | Coins row | coins earned | +{n} | 6 |
 | Breakdown part | picked-up coins above 0 | {n} picked up | |
 | Breakdown part | close-call coins above 0 | {n} close calls | |
-| Breakdown part | zone coins above 0 | {n} zones | |
+| Breakdown part | zone coins above 0 (Weekly Climb) | {n} zones | |
+| Breakdown part | milestone coins above 0 (building climb) | {n} milestones | |
+| Breakdown part | the roof bonus (building cleared) | {n} roof bonus | |
 | Breakdown part | mission coins above 0 | {n} missions | |
 | Breakdown | parts joined | the parts above, joined by ", " (e.g. 31 picked up, 10 close calls, 50 zones) | 2 lines |
 | Coins row, none | 0 coins | No coins this time | 24 |
 | Main button | always | PLAY AGAIN | 12 |
 | Round button label | always | Scores | 8 |
 | Round button label | always | Home | 8 |
-| Screen reader: summary | not a new best | Game over. {cause}. {n} meters. {n} meters to your best. {n} coins. | |
+| Screen reader: summary | not a new best (Weekly Climb) | Game over. {cause}. {n} meters. {n} meters to your best. {n} coins. | |
+| Screen reader: summary | a building climb, not a new best | Game over. {cause}. {n} meters, {p} percent climbed. {m} meters to the roof. {coins} coins. | |
+| Screen reader: summary | a building climb, new best | Game over. {cause}. {n} meters, {p} percent climbed. New best! {coins} coins. | |
 | Screen reader: summary | new best | Game over. {cause}. {n} meters. New best! {n} coins. | |
 | Screen reader: summary | first climb ever | Game over. {cause}. {n} meters. Your first climb. {n} coins. | |
 | Screen reader: summary | no coins | (as above, ending with) No coins this time. | |

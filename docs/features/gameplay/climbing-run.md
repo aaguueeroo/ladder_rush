@@ -338,7 +338,7 @@ English only. Heights are written with no space before the unit ("612m"), as the
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | Height | always | {n}m | 7 |
-| BEST chip | a best exists and isn't passed yet | BEST {n}m | 12 |
+| BEST chip | a best exists and isn't passed yet | BEST {n}m (Weekly Climb); BEST {n}% in a building climb ([[buildings-and-stages]]) | 12 |
 | BEST chip, passed | after passing the best in this climb | NEW BEST | 10 |
 | Rocket meter label | always | ROCKET | 8 |
 | Combo chip | combo 2 or more | ×{n} | 3 |
@@ -388,7 +388,8 @@ Zone names are written in capitals on screen; a screen reader reads them in norm
 | Coin chip | always | {n} | |
 | Countdown | 5 s | 5 / 4 / 3 / 2 / 1 | |
 | Height | always | {n}m | 7 |
-| Distance to best | below the best only | {n}m to your best (1m to your best) | 24 |
+| Distance to best | below the best only (Weekly Climb) | {n}m to your best (1m to your best) | 24 |
+| Distance to the roof | a building climb | {n}m to the roof | 24 |
 | Main button | always | CONTINUE (coin icon) 200 | 16 |
 | Caption under the button | Part 2, can't afford | You have {n} | 20 |
 | Text button | always | No thanks | 14 |

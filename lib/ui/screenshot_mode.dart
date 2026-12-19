@@ -8,6 +8,7 @@ import '../game/components/entity.dart';
 import '../game/components/obstacles.dart';
 import '../game/components/pickups.dart';
 import '../game/config.dart';
+import '../game/course.dart';
 import '../game/daily_reward.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/missions.dart';
@@ -103,9 +104,10 @@ class ScreenshotDirector {
   static Future<void> _wait(int ms) =>
       Future<void>.delayed(Duration(milliseconds: ms));
 
-  /// A climb at [meters] with only what the scene places in it.
+  /// A climb at [meters] with only what the scene places in it, on the
+  /// endless building: the store shots show its zones.
   static void _climbAt(ParkourRushGame game, int meters, String look) {
-    game.startRun(startMeters: meters);
+    game.startRun(startMeters: meters, on: const EndlessCourse());
     game.spawner.nextRowHeight = double.infinity;
     for (final e in game.world.children.query<Entity>()) {
       e.removeFromParent();

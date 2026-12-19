@@ -11,11 +11,20 @@ import 'format.dart';
     Trophy.kilometreClub => ('Kilometre Club', 'Reach 1,000m in one climb'),
     Trophy.cloudHopper => ('Cloud Hopper', 'Reach 2,000m in one climb'),
     Trophy.skysNoLimit => ("Sky's No Limit", 'Reach 3,000m in one climb'),
-    Trophy.citySlicker => ('City Slicker', 'Reach DOWNTOWN'),
-    Trophy.skylineSpotter => ('Skyline Spotter', 'Reach SKYLINE'),
-    Trophy.goldenHour => ('Golden Hour', 'Reach SUNSET HEIGHTS'),
-    Trophy.afterDark => ('After Dark', 'Reach NIGHT TOWER'),
-    Trophy.spaceCadet => ('Space Cadet', 'Reach the STRATOSPHERE'),
+    Trophy.citySlicker => ('City Slicker', 'Reach DOWNTOWN in a Weekly Climb'),
+    Trophy.skylineSpotter => (
+      'Skyline Spotter',
+      'Reach SKYLINE in a Weekly Climb',
+    ),
+    Trophy.goldenHour => (
+      'Golden Hour',
+      'Reach SUNSET HEIGHTS in a Weekly Climb',
+    ),
+    Trophy.afterDark => ('After Dark', 'Reach NIGHT TOWER in a Weekly Climb'),
+    Trophy.spaceCadet => (
+      'Space Cadet',
+      'Reach the STRATOSPHERE in a Weekly Climb',
+    ),
     Trophy.livingDangerously => (
       'Living Dangerously',
       'Get 10 close calls in one climb',

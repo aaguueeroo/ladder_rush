@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../game/buildings.dart';
 import '../game/config.dart';
 import '../game/game_events.dart';
 import '../game/parkour_rush_game.dart';
@@ -50,12 +51,17 @@ class _HudOverlayState extends State<HudOverlay>
   final _waiting = Map<GameEvent, CoinsInAir>.identity();
   late final StreamSubscription<GameEvent> _events;
 
+  /// The rooftop's confetti, started at the landing.
+  bool _confetti = false;
+
   @override
   void initState() {
     super.initState();
     _events = game.events.listen(_onEvent);
     game.status.addListener(_onStatus);
   }
+
+  bool get _onRooftop => game.status.value == GameStatus.rooftop;
 
   @override
   void dispose() {
@@ -68,8 +74,12 @@ class _HudOverlayState extends State<HudOverlay>
   /// A reward earned while climbing waits in the air; one earned while the
   /// climb is stopped goes into the chip at once.
   void _onEvent(GameEvent e) {
+    if (e is RoofReached && !reduceMotionOf(context)) {
+      setState(() => _confetti = true);
+    }
     final n = e.coinsEarned;
-    if (n <= 0 || !game.isPlaying) return;
+    // The roof bonus is earned on the rooftop, after the climb stopped.
+    if (n <= 0 || !(game.isPlaying || _onRooftop)) return;
     final coins = _inAir.reserve(n);
     if (e is CloseCallMade) {
       CoinFly.launch(
@@ -97,9 +107,12 @@ class _HudOverlayState extends State<HudOverlay>
     CoinFly.launch(context, coins, from: from, chip: _coinChip);
   }
 
-  /// Pause, the fatal hit, Second Wind and the 3-2-1: every coin lands.
+  /// Pause, the fatal hit, Second Wind, the 3-2-1 and the roof: every
+  /// coin lands.
   void _onStatus() {
     if (game.isPlaying) return;
+    // Rebuilt for the rooftop's tap-to-skip.
+    if (mounted) setState(() {});
     _waiting.clear();
     _inAir.landAll();
   }
@@ -119,6 +132,7 @@ class _HudOverlayState extends State<HudOverlay>
       child: SafeArea(
         child: Stack(
           children: [
+            if (_confetti) const Positioned.fill(child: Confetti.world()),
             AnimatedBuilder(
               animation: _enterCurve,
               builder: (_, child) => Opacity(
@@ -149,6 +163,16 @@ class _HudOverlayState extends State<HudOverlay>
             ),
             BannerQueue(game: game, onCoins: _onCoinsShown),
             CountdownOverlay(game: game),
+            if (_onRooftop)
+              // After the landing a tap goes straight to the cleared
+              // screen; every other input is ignored.
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: game.skipRooftop,
+                  excludeFromSemantics: true,
+                ),
+              ),
           ],
         ),
       ),
@@ -170,17 +194,35 @@ class _HudOverlayState extends State<HudOverlay>
         ),
       ),
       const SizedBox(height: 4),
+      if (game.building case final b?) ...[
+        RepaintBoundary(
+          child: _ProgressChip(game: game, building: b),
+        ),
+        const SizedBox(height: 8),
+      ],
       if (game.best > 0)
         ValueListenableBuilder(
           valueListenable: game.passedBest,
-          builder: (_, passed, _) => Semantics(
-            label: passed ? 'New best' : 'Best, ${game.best} meters',
-            excludeSemantics: true,
-            child: StatChip(
-              color: passed ? Palette.uiGold : null,
-              child: Text(passed ? 'NEW BEST' : 'BEST ${game.best}m'),
-            ),
-          ),
+          builder: (_, passed, _) {
+            final b = game.building;
+            final best = b == null
+                ? (
+                    label: 'Best, ${game.best} meters',
+                    text: 'BEST ${game.best}m',
+                  )
+                : (
+                    label: 'Best, ${b.percentOf(game.best)} percent',
+                    text: 'BEST ${b.percentOf(game.best)}%',
+                  );
+            return Semantics(
+              label: passed ? 'New best' : best.label,
+              excludeSemantics: true,
+              child: StatChip(
+                color: passed ? Palette.uiGold : null,
+                child: Text(passed ? 'NEW BEST' : best.text),
+              ),
+            );
+          },
         ),
       if (game.weekly case final w?) ...[
         const SizedBox(height: 8),
@@ -225,6 +267,102 @@ class _HudOverlayState extends State<HudOverlay>
       ),
     ],
   );
+}
+
+/// "42% climbed" over a compact bar that follows the height, in a
+/// building climb. Never changes width; bumps at each milestone.
+class _ProgressChip extends StatefulWidget {
+  const _ProgressChip({required this.game, required this.building});
+
+  final ParkourRushGame game;
+  final BuildingDef building;
+
+  @override
+  State<_ProgressChip> createState() => _ProgressChipState();
+}
+
+class _ProgressChipState extends State<_ProgressChip>
+    with SingleTickerProviderStateMixin {
+  late final _bump = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  late final StreamSubscription<GameEvent> _events;
+
+  /// 1 → 1.12 → 1.
+  late final _scale = _bump.drive(
+    TweenSequence([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.12), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 1.12, end: 1.0), weight: 1),
+    ]),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _events = widget.game.events.listen((e) {
+      if (e is MilestoneReached && mounted && !reduceMotionOf(context)) {
+        _bump.forward(from: 0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _events.cancel();
+    _bump.dispose();
+    super.dispose();
+  }
+
+  /// The widest text, so the chip keeps its width.
+  static const _widest = '99% climbed';
+  static const _style = TextStyle(fontSize: 13, fontWeight: FontWeight.w900);
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.building;
+    return ScaleTransition(
+      scale: _scale,
+      alignment: Alignment.centerLeft,
+      child: ValueListenableBuilder(
+        valueListenable: widget.game.meters,
+        builder: (_, m, _) {
+          final p = b.percentOf(m);
+          return Semantics(
+            label:
+                '$p percent climbed, ${b.metersToRoof(m)} meters to the roof',
+            excludeSemantics: true,
+            child: StatChip(
+              child: IntrinsicWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      children: [
+                        const Visibility.maintain(
+                          visible: false,
+                          child: Text(_widest, style: _style),
+                        ),
+                        Text('$p% climbed', style: _style),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    ProgressBar(
+                      value: m / b.roofMeters,
+                      compact: true,
+                      animate: false,
+                      completeFill: Palette.uiGold,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// Fills as you collect coins; when full, the rocket kicks in. Above 80%

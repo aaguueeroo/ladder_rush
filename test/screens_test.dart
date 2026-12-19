@@ -272,7 +272,8 @@ void main() {
     await wait(tester);
 
     ads.isReady = false;
-    await climbAndFall(tester, game, 120);
+    // Below the Corner House's roof (60m).
+    await climbAndFall(tester, game, 40);
     await wait(tester, 3000);
     // Layout errors fail the test on their own; this checks we got here.
     expect(find.bySemanticsLabel('Play again'), findsOneWidget);

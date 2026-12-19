@@ -8,11 +8,14 @@ import '../parkour_rush_game.dart';
 import '../palette.dart';
 import 'building.dart';
 
-/// Sky behind the building. Its colour tells you how high you are:
-/// day, sunset, night, then the edge of space.
+/// Sky behind the building. On the endless building its colour tells you
+/// how high you are: day, sunset, night, then the edge of space. On a
+/// building with a roof it is that building's sky for the whole climb, and
+/// above the roof line it fills the whole width.
 ///
-/// The building covers everything but two thin margins, so only those are
-/// painted. The gradient is rebuilt only when its colours actually change.
+/// The building covers everything but two thin margins, so only those (and
+/// what is above a roof) are painted. The gradient is rebuilt only when its
+/// colours actually change.
 class Sky extends Component with HasGameReference<ParkourRushGame> {
   Sky() : super(priority: 0);
 
@@ -39,12 +42,19 @@ class Sky extends Component with HasGameReference<ParkourRushGame> {
 
   static double _starRadius(int i) => i % 5 == 0 ? 1.6 : 1;
 
+  static final _allStars = List.generate(_stars.length, (i) => i);
+
+  /// Per star, whether it is in a margin, not behind the building.
+  static final _inMargin = [
+    for (var i = 0; i < _stars.length; i++)
+      _stars[i].dx * kDesignWidth - _starRadius(i) < Building.left ||
+          _stars[i].dx * kDesignWidth + _starRadius(i) > Building.right,
+  ];
+
   /// Stars that are not hidden behind the building.
   static final _visibleStars = [
     for (var i = 0; i < _stars.length; i++)
-      if (_stars[i].dx * kDesignWidth - _starRadius(i) < Building.left ||
-          _stars[i].dx * kDesignWidth + _starRadius(i) > Building.right)
-        i,
+      if (_inMargin[i]) i,
   ];
 
   final _paint = Paint();
@@ -59,19 +69,33 @@ class Sky extends Component with HasGameReference<ParkourRushGame> {
 
   @override
   void render(Canvas canvas) {
+    final look = game.look;
     final meters = game.skyMeters;
-    _updateShader(meters);
+    _updateShader(meters, look?.sky);
     canvas.drawRect(_leftMargin, _paint);
     canvas.drawRect(_rightMargin, _paint);
+    final roof = game.course.roofHeight;
+    final roofY = roof == null ? -_overscan : game.screenY(roof);
+    if (roofY > -_overscan) {
+      canvas.drawRect(
+        Rect.fromLTRB(-_overscan, -_overscan, kDesignWidth + _overscan, roofY),
+        _paint,
+      );
+    }
 
-    final night = nightness(meters);
+    final night = look == null
+        ? nightness(meters)
+        : (look.stars ? look.night : 0.0);
     if (night <= 0) return;
     final height = game.viewHeight;
-    for (var v = 0; v < _visibleStars.length; v++) {
-      final i = _visibleStars[v];
+    final stars = look == null ? _visibleStars : _allStars;
+    for (var v = 0; v < stars.length; v++) {
+      final i = stars[v];
       final s = _stars[i];
       // Stars drift slowly for parallax.
       final y = (s.dy * height + game.distance * 0.05) % height;
+      // Above a roof the whole width is sky; below it only the margins.
+      if (look != null && y > roofY && !_inMargin[i]) continue;
       final twinkle = 0.6 + 0.4 * math.sin(game.elapsed * 2 + i);
       _starPaint.color = _starColor.at(night * twinkle);
       canvas
@@ -82,9 +106,11 @@ class Sky extends Component with HasGameReference<ParkourRushGame> {
     }
   }
 
-  void _updateShader(double meters) {
-    final top = _colorAt(meters, 0);
-    final bottom = _colorAt(meters, 1);
+  /// The gradient of [sky] ([top, bottom]), or of the altitude bands at
+  /// [meters].
+  void _updateShader(double meters, List<Color>? sky) {
+    final top = sky?[0].toARGB32() ?? _colorAt(meters, 0);
+    final bottom = sky?[1].toARGB32() ?? _colorAt(meters, 1);
     final height = game.viewHeight;
     if (top == _top && bottom == _bottom && height == _viewHeight) return;
     _top = top;

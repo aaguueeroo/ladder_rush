@@ -7,15 +7,21 @@ import 'package:parkour_rush/game/achievements.dart';
 import 'package:parkour_rush/game/components/entity.dart';
 import 'package:parkour_rush/game/components/obstacles.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/course.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
 import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/services/feedback.dart';
+import 'package:parkour_rush/services/online_leaderboard.dart';
 import 'package:parkour_rush/services/progress_repository.dart';
 import 'package:parkour_rush/services/score_repository.dart';
 import 'package:parkour_rush/game/spawner.dart';
 import 'package:parkour_rush/services/ad_service.dart';
 
 import 'fakes.dart';
+
+/// The Weekly Climb's endless building, for tests of the climb itself
+/// (zones, top speed, heights above any roof).
+const endless = EndlessCourse();
 
 /// Every trophy unlocked, so climbs in tests that aren't about trophies
 /// earn none and their coins stay what the test counts.
@@ -43,6 +49,7 @@ Future<ParkourRushGame> pumpGame(
   ProgressStore? progress,
   GameFeedback? feedback,
   RewardedAds? ads,
+  OnlineLeaderboard? online,
 }) async {
   // A portrait phone (iPhone 15 Pro), so what's on screen and how early
   // hazards show match play.
@@ -55,6 +62,7 @@ Future<ParkourRushGame> pumpGame(
     progress: progress ?? fakeProgress(),
     feedback: feedback ?? FakeFeedback(),
     ads: ads,
+    online: online,
     random: math.Random(1),
   );
   await tester.pumpWidget(

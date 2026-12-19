@@ -9,6 +9,11 @@ abstract final class Palette {
 
   // Sky by altitude band: [top, bottom].
   static const skyDay = [skyDayTop, Color(0xFFBEE6FF)];
+
+  // The buildings' skies (buildings-and-stages spec): [top, bottom].
+  static const skyMorning = [Color(0xFF7EC8F0), Color(0xFFFFE0BF)];
+  static const skyAfternoon = [Color(0xFF3E92D6), Color(0xFFF7E2A8)];
+  static const skyDusk = [Color(0xFF1F2156), Color(0xFFC8637C)];
   static const skySunset = [Color(0xFFFF7A59), Color(0xFFFFD27F)];
   static const skyNight = [Color(0xFF0B1238), Color(0xFF2A2F6B)];
   static const skySpace = [Color(0xFF02010A), Color(0xFF140A2E)];
@@ -32,6 +37,25 @@ abstract final class Palette {
     facadeConcrete,
     facadeScaffold,
   ];
+  // The buildings of Stage 1: walls, trims and their rooftops.
+  static const facadePlaster = Color(0xFFE3926C);
+  static const trimWhite = Color(0xFFFBF6EC);
+  static const woodTrim = Color(0xFFA0673F);
+  static const roofTile = Color(0xFFC4473A);
+  static const roofTileDark = Color(0xFF9E352B);
+  static const doorBlue = Color(0xFF3F6FB5);
+  static const iron = Color(0xFF3A3A44);
+  static const steel = Color(0xFF8FA3B5);
+  static const steelLight = Color(0xFFC9D4DE);
+  static const glassOffice = Color(0xFF22384D);
+  static const glassCold = Color(0xFFD6ECFF);
+  static const trimGold = Color(0xFFC9962E);
+  static const sandstoneDeep = Color(0xFFB8905F);
+  static const hotelRed = Color(0xFFB3262E);
+  static const facadePalace = Color(0xFF2C3E5A);
+  static const marble = Color(0xFFE9E3D8);
+  static const glassTinted = Color(0xFF1B2A40);
+  static const pool = Color(0xFF3FC1D9);
   static const brickLine = Color(0x22000000);
   static const ledge = Color(0xFFEAD9BF);
   static const ledgeShadow = Color(0x33000000);

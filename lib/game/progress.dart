@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'achievements.dart';
+import 'buildings.dart';
 import 'config.dart';
 import 'json_read.dart';
 import 'weekly.dart';
@@ -131,9 +132,18 @@ class RunRecord {
     this.cause,
     this.pigeonsDucked = 0,
     this.gapsJumped = 0,
+    this.building,
+    this.cleared = false,
   });
 
   final RunStats stats;
+
+  /// The building climbed (its index in the current stage), or null for
+  /// an endless climb.
+  final int? building;
+
+  /// The climber reached its roof.
+  final bool cleared;
 
   /// Pigeons ducked and gaps jumped since the last bank of this climb.
   final int pigeonsDucked;
@@ -176,6 +186,10 @@ class Progress {
     this.newTrophies = const {},
     this.trophiesBackfilled = false,
     this.weekly = const WeeklyState(),
+    this.stage = 1,
+    this.buildingBest = const [],
+    this.buildingsCleared = 0,
+    this.mapClearsSeen = 0,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -223,6 +237,42 @@ class Progress {
 
   /// The latest weekly climb and every badge earned.
   final WeeklyState weekly;
+
+  /// The stage being climbed, from 1.
+  final int stage;
+
+  /// The best height (meters) on each building of [stage], by index; a
+  /// building missing from the end has none.
+  final List<int> buildingBest;
+
+  /// Buildings of [stage] cleared, in order: the first that many.
+  final int buildingsCleared;
+
+  /// Clears the city map has shown with its animation; fewer than
+  /// [buildingsCleared] while one waits (the MAP tag's dot).
+  final int mapClearsSeen;
+
+  StageDef get stageDef => kStages[(stage - 1).clamp(0, kStages.length - 1)];
+
+  /// The building climbed now: the first not cleared, or the last once
+  /// the stage is done (climbed again for coins).
+  int get buildingIndex => math.min(buildingsCleared, stageDef.length - 1);
+  BuildingDef get building => stageDef.buildings[buildingIndex];
+
+  /// Every building of the stage is cleared.
+  bool get stageCleared => buildingsCleared >= stageDef.length;
+
+  bool isCleared(int building) => building < buildingsCleared;
+
+  /// The best height on building [i]; 0 is no best.
+  int bestOn(int i) => i < buildingBest.length ? buildingBest[i] : 0;
+
+  /// A clear the city map hasn't animated yet.
+  bool get mapClearPending => mapClearsSeen < buildingsCleared;
+
+  /// The city map showed the latest clear.
+  Progress? seeMapClear() =>
+      mapClearPending ? copyWith(mapClearsSeen: buildingsCleared) : null;
 
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
@@ -276,6 +326,10 @@ class Progress {
     Set<Trophy>? newTrophies,
     bool? trophiesBackfilled,
     WeeklyState? weekly,
+    int? stage,
+    List<int>? buildingBest,
+    int? buildingsCleared,
+    int? mapClearsSeen,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -297,6 +351,10 @@ class Progress {
     newTrophies: newTrophies ?? this.newTrophies,
     trophiesBackfilled: trophiesBackfilled ?? this.trophiesBackfilled,
     weekly: weekly ?? this.weekly,
+    stage: stage ?? this.stage,
+    buildingBest: buildingBest ?? this.buildingBest,
+    buildingsCleared: buildingsCleared ?? this.buildingsCleared,
+    mapClearsSeen: mapClearsSeen ?? this.mapClearsSeen,
   );
 
   // ------------------------------------------------------------- rules
@@ -329,8 +387,29 @@ class Progress {
   Progress? selectClimber(String climberId) =>
       owns(climberId) ? copyWith(selectedClimber: climberId) : null;
 
-  /// Banks a climb: coins, missions, stats and free unlocks.
+  /// The building progress after a climb on building [i] that reached
+  /// [meters] (and its roof when [cleared]): its best kept, and the next
+  /// building opened when it was the current one.
+  ({List<int> best, int cleared}) _buildingAfter(
+    int i,
+    int meters, {
+    required bool cleared,
+  }) {
+    final best = [
+      for (var b = 0; b < math.max(buildingBest.length, i + 1); b++)
+        b == i ? math.max(bestOn(b), meters) : bestOn(b),
+    ];
+    final opens = cleared && i == buildingsCleared && !stageCleared;
+    return (best: best, cleared: buildingsCleared + (opens ? 1 : 0));
+  }
+
+  /// Banks a climb: coins, missions, stats, free unlocks and, on a
+  /// building, its best and whether it was cleared.
   Progress withRun(RunRecord run) {
+    final i = run.building;
+    final after = i == null
+        ? null
+        : _buildingAfter(i, run.stats.meters, cleared: run.cleared);
     final zone = math.max(stats.bestZone, run.stats.zoneIndex);
     final cause = run.cause;
     final unlocked = [
@@ -343,7 +422,8 @@ class Progress {
       ownedClimbers: unlocked.isEmpty ? null : {...ownedClimbers, ...unlocked},
       newUnlocks: unlocked.isEmpty ? null : [...newUnlocks, ...unlocked],
       stats: stats.copyWith(
-        climbs: stats.climbs + (cause == null ? 0 : 1),
+        // A climb that ended: a fall or the roof (not one left early).
+        climbs: stats.climbs + (cause != null || run.cleared ? 1 : 0),
         secondsPlayed: stats.secondsPlayed + run.seconds.round(),
         bestZone: zone,
         coinsEarned: stats.coinsEarned + math.max(0, run.coins),
@@ -353,6 +433,8 @@ class Progress {
         pigeonsDucked: stats.pigeonsDucked + run.pigeonsDucked,
         gapsJumped: stats.gapsJumped + run.gapsJumped,
       ),
+      buildingBest: after?.best,
+      buildingsCleared: after?.cleared,
     );
   }
 
@@ -392,6 +474,7 @@ class Progress {
         missions: generator.newSet(
           rank: reward.newRank,
           bestZone: stats.bestZone,
+          roofMeters: building.roofMeters,
         ),
       ),
       reward,
@@ -450,6 +533,10 @@ class Progress {
     'newTrophies': [for (final t in newTrophies) t.name],
     'trophiesBackfilled': trophiesBackfilled,
     'weekly': weekly.toJson(),
+    'stage': stage,
+    'buildingBest': buildingBest,
+    'buildingsCleared': buildingsCleared,
+    'mapClearsSeen': mapClearsSeen,
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -474,6 +561,10 @@ class Progress {
     final hazards = ZoneHazard.values.asNameMap();
     final trophyNames = Trophy.values.asNameMap();
     final selected = j['selectedClimber'];
+    // A save from before buildings has none of these: the Corner House.
+    final stage = (jsonInt(j['stage']) ?? 1).clamp(1, kStages.length);
+    final buildings = kStages[stage - 1].length;
+    final cleared = (jsonInt(j['buildingsCleared']) ?? 0).clamp(0, buildings);
     return Progress(
       coins: math.max(0, jsonInt(j['coins']) ?? 0),
       upgrades: upgrades,
@@ -516,6 +607,13 @@ class Progress {
       },
       trophiesBackfilled: jsonBool(j['trophiesBackfilled']) ?? false,
       weekly: WeeklyState.fromJson(obj('weekly')),
+      stage: stage,
+      buildingBest: [
+        for (final m in list('buildingBest').take(buildings))
+          math.max(0, jsonInt(m) ?? 0),
+      ],
+      buildingsCleared: cleared,
+      mapClearsSeen: (jsonInt(j['mapClearsSeen']) ?? cleared).clamp(0, cleared),
     );
   }
 }

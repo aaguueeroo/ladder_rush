@@ -9,9 +9,9 @@ import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
 import '../services/ad_service.dart';
+import 'city_map.dart';
 import 'daily_reward_popup.dart';
 import 'design.dart';
-import 'format.dart';
 import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'settings_sheet.dart';
@@ -63,6 +63,13 @@ class _MenuOverlayState extends State<MenuOverlay>
     game.pack?.celebrationDue.addListener(_celebrate);
     game.trophiesOpen.addListener(_onTrophies);
     _shown.forward().whenComplete(_settled);
+    // NEXT BUILDING on the building-cleared screen: straight to the map.
+    if (game.mapOnMenu) {
+      game.mapOnMenu = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openMap();
+      });
+    }
   }
 
   /// TROPHIES covers the whole screen, like the shop.
@@ -107,6 +114,19 @@ class _MenuOverlayState extends State<MenuOverlay>
     _shown.reverse();
     await showShop(context, game);
     if (mounted && game.status.value == GameStatus.menu) _shown.forward();
+  }
+
+  /// The city map covers the whole screen, like the shop; CLIMB! there
+  /// starts the climb with the menu's start transition.
+  Future<void> _openMap() async {
+    _shown.reverse();
+    final climb = await showCityMap(context, game);
+    if (!mounted || game.status.value != GameStatus.menu) return;
+    if (climb) {
+      game.startRun();
+    } else {
+      _shown.forward();
+    }
   }
 
   @override
@@ -255,7 +275,7 @@ class _MenuOverlayState extends State<MenuOverlay>
   static const _topBarHeight = 56.0;
   static const _titleGap = 24.0;
 
-  /// Keeps the title, chips and next-zone pill above the climber's head:
+  /// Keeps the title, chips and building button above the climber's head:
   /// at large text sizes they scale down instead of covering it.
   Widget _fitAboveClimber(Widget title) {
     final headY = (game.playerScreenY - kPlayerHeight) * game.baseZoom;
@@ -299,7 +319,6 @@ class _MenuOverlayState extends State<MenuOverlay>
   );
 
   Widget _title(Progress p, int? best) {
-    final next = best == null ? null : _nextZone(best);
     return Column(
       children: [
         Semantics(
@@ -361,45 +380,11 @@ class _MenuOverlayState extends State<MenuOverlay>
             ],
           ),
         ),
-        if (next != null) ...[
+        if (best != null) ...[
           const SizedBox(height: 8),
-          Semantics(
-            label: next.spoken,
-            excludeSemantics: true,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Palette.uiInk.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                next.text,
-                textAlign: TextAlign.center,
-                style: bodyTextStyle.copyWith(color: Palette.uiCream),
-              ),
-            ),
-          ),
+          _BuildingButton(progress: p, onTap: _openMap),
         ],
       ],
-    );
-  }
-
-  /// The next zone above [best], or null when every zone is reached.
-  static ({String text, String spoken})? _nextZone(int best) {
-    final i = zoneIndexFor(best.toDouble()) + 1;
-    if (i >= kZones.length) return null;
-    final z = kZones[i];
-    if (best == 0) {
-      return (
-        text: 'Next zone: ${z.name} at ${z.startMeters}m',
-        spoken:
-            'Next zone, ${sentenceCase(z.name)}, at ${z.startMeters} meters',
-      );
-    }
-    final gap = z.startMeters - best;
-    return (
-      text: 'Next zone: ${z.name}, ${gap}m above your best',
-      spoken: 'Next zone, ${sentenceCase(z.name)}, $gap meters above your best',
     );
   }
 
@@ -470,4 +455,138 @@ class _MenuOverlayState extends State<MenuOverlay>
       ],
     );
   }
+}
+
+/// The current building and its progress, with the MAP tag: the city
+/// map's entry. Presses like a [ChunkyButton].
+class _BuildingButton extends StatefulWidget {
+  const _BuildingButton({required this.progress, required this.onTap});
+
+  final Progress progress;
+  final VoidCallback onTap;
+
+  @override
+  State<_BuildingButton> createState() => _BuildingButtonState();
+}
+
+class _BuildingButtonState extends State<_BuildingButton> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  /// "Apartment Block · best 62%", and how the screen reader says it.
+  static ({String text, String spoken}) lineOf(Progress p) {
+    final b = p.building;
+    final best = p.bestOn(p.buildingIndex);
+    if (p.stageCleared) {
+      return (
+        text: '${b.name} · Stage ${p.stage} cleared',
+        spoken: '${b.name}, Stage ${p.stage} cleared',
+      );
+    }
+    if (best > 0) {
+      return (
+        text: '${b.name} · best ${b.percentOf(best)}%',
+        spoken: '${b.name}, best ${b.percentOf(best)} percent',
+      );
+    }
+    return (
+      text: '${b.name} · roof at ${b.roofMeters}m',
+      spoken: '${b.name}, roof at ${b.roofMeters} meters',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.progress;
+    final line = lineOf(p);
+    final dot = p.mapClearPending;
+    final map =
+        'City map, Stage ${p.stage}, ${p.buildingsCleared} of '
+        '${p.stageDef.length} buildings cleared';
+    return Semantics(
+      button: true,
+      label: '${line.spoken}. $map${dot ? ', something new' : ''}',
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _set(true),
+        onTapCancel: () => _set(false),
+        onTapUp: (_) {
+          _set(false);
+          widget.onTap();
+        },
+        child: AnimatedContainer(
+          duration: Motion.press,
+          transform: Matrix4.translationValues(0, _down ? 2 : 0, 0),
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Palette.uiInk.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  line.text,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: bodyTextStyle.copyWith(color: Palette.uiCream),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _MapTag(dot: dot),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small chunky "MAP" tag at the building button's right end, with
+/// a dot while a clear waits to be shown.
+class _MapTag extends StatelessWidget {
+  const _MapTag({required this.dot});
+
+  final bool dot;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: Palette.uiCream,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Palette.uiInk, width: 2),
+          boxShadow: const [
+            BoxShadow(color: Palette.uiInk, offset: Offset(0, 2)),
+          ],
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.map_rounded, size: 16, color: Palette.uiInk),
+            SizedBox(width: 4),
+            Text(
+              'MAP',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Palette.uiInk,
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (dot) const Positioned(top: -6, right: -6, child: NotificationDot()),
+    ],
+  );
 }

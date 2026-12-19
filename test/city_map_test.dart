@@ -1,0 +1,116 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+
+import 'helpers/app_harness.dart';
+import 'helpers/game_harness.dart';
+import 'helpers/ui_steps.dart';
+
+/// From the menu, climbs the current building from near its roof to the
+/// building-cleared screen.
+Future<void> _clear(WidgetTester tester, ParkourRushGame game) async {
+  await tapLabel(tester, RegExp('^Climb, start climbing'));
+  await wait(tester, 300);
+  await emptyWorld(tester, game);
+  final roof = game.building!.roofMeters;
+  game.distance = (roof - 2) * kUnitsPerMeter;
+  await advanceUntil(
+    tester,
+    game,
+    () => game.status.value == GameStatus.rooftop,
+  );
+  // Frames of 50 ms count as 33 ms in the game.
+  await wait(tester, 4500);
+  expect(game.status.value, GameStatus.gameOver);
+  await wait(tester, 1500);
+}
+
+void main() {
+  testWidgets('a clear leads through the city map to the next building, on '
+      'a small phone with large text', (tester) async {
+    final progress = fakeProgress(settledProgress(buildingsCleared: 0));
+    final game = await pumpApp(
+      tester,
+      progress: progress,
+      size: const Size(375, 667),
+      textScale: 1.6,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Corner House, roof at 60 meters\. City')),
+      findsOneWidget,
+    );
+
+    await _clear(tester, game);
+    expect(find.text('Corner House cleared!'), findsWidgets);
+    expect(find.text('Apartment Block'), findsOneWidget);
+    expect(find.text('UP NEXT · Roof at 150m'), findsOneWidget);
+
+    await tapLabel(tester, 'Next building, open the city map');
+    await wait(tester, 3500);
+    expect(find.text('CITY MAP'), findsWidgets);
+    expect(find.text('Stage 1 · 1 of 5 cleared'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Corner House, 60 meters, cleared'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        'Office Tower, 300 meters, locked. Clear the Apartment Block to open '
+        'it.',
+      ),
+      findsOneWidget,
+    );
+    expect(progress.value.mapClearPending, isFalse);
+
+    await tapLabel(tester, 'Climb the Apartment Block');
+    await wait(tester, 600);
+    expect(game.status.value, GameStatus.playing);
+    expect(game.building!.name, 'Apartment Block');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Home after a clear: the MAP tag has a dot until the map '
+      'plays the clear', (tester) async {
+    final progress = fakeProgress(settledProgress(buildingsCleared: 0));
+    final game = await pumpApp(tester, progress: progress);
+    await _clear(tester, game);
+    await tapLabel(tester, 'Home');
+    await wait(tester, 600);
+    expect(find.bySemanticsLabel(RegExp(r', something new$')), findsOneWidget);
+    await tapLabel(tester, RegExp(r'^Apartment Block, roof at 150 meters'));
+    await wait(tester, 3500);
+    expect(find.text('CITY MAP'), findsWidgets);
+    await tapLabel(tester, 'Back');
+    await wait(tester, 600);
+    expect(find.bySemanticsLabel(RegExp(r', something new$')), findsNothing);
+  });
+
+  testWidgets('clearing the Sky Palace clears Stage 1, and it stays the '
+      'building to climb', (tester) async {
+    final progress = fakeProgress(settledProgress());
+    final game = await pumpApp(
+      tester,
+      progress: progress,
+      size: const Size(375, 667),
+    );
+    await _clear(tester, game);
+    expect(find.text('Sky Palace cleared!'), findsWidgets);
+    expect(find.text('STAGE 1 CLEARED!'), findsOneWidget);
+    expect(
+      find.text("You've climbed every building in Stage 1."),
+      findsOneWidget,
+    );
+    await tapLabel(tester, 'See the city map');
+    await wait(tester, 3500);
+    expect(find.text('Stage 1 cleared!'), findsWidgets);
+    await tapLabel(tester, 'Back');
+    await wait(tester, 600);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Sky Palace, Stage 1 cleared\. City')),
+      findsOneWidget,
+    );
+    expect(progress.value.building.name, 'Sky Palace');
+  });
+}

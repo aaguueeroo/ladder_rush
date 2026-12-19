@@ -8,6 +8,7 @@ import '../game/missions.dart';
 import '../game/palette.dart';
 import '../services/ad_service.dart';
 import '../services/feedback.dart';
+import 'city_map.dart';
 import 'design.dart';
 import 'format.dart';
 import 'leaderboard_sheet.dart';
@@ -18,7 +19,9 @@ import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// From the fall to climbing again in one tap: how far, what was gained,
-/// then PLAY AGAIN. The run is already saved; nothing here waits for it.
+/// then PLAY AGAIN. On a building's roof the same panel is the
+/// building-cleared screen, leading to the next building. The run is
+/// already saved; nothing here waits for it.
 class GameOverOverlay extends StatefulWidget {
   const GameOverOverlay({super.key, required this.game});
 
@@ -132,7 +135,11 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       if (reduceMotionOf(context)) {
         _skip();
       } else {
-        _after(_scoreDelay, _score.forward);
+        _after(_scoreDelay, () {
+          // A clear's title stamps in with the confetti as it counts.
+          if (r.cleared) setState(() => _celebrated = true);
+          _score.forward();
+        });
         _score.addStatusListener((s) {
           if (s == AnimationStatus.completed) _afterScore();
         });
@@ -159,8 +166,16 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     }),
   );
 
+  /// The building climbed, null in a weekly climb.
+  BuildingClimb? get _building => r.building;
+
+  /// A best to beat existed (on this building in a building climb).
   bool get _hasBest => !r.isFirstClimb;
-  bool get _newBest => r.isNewBest && _hasBest;
+  bool get _newBest => !r.cleared && r.isNewBest && _hasBest;
+
+  /// A bar under the score: to the roof on a building, to the best in a
+  /// weekly climb that has one.
+  bool get _showsBar => _building != null || _hasBest;
 
   void _onScoreTick() {
     final shown = (r.meters * _scoreCurve.value).round();
@@ -217,7 +232,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     _armed = true;
     _score.value = 1;
     setState(() {
-      _celebrated = _newBest;
+      _celebrated = _newBest || r.cleared;
       _coinsCounted = true;
       _weeklyShown = true;
       _missionsShown = r.missions;
@@ -375,7 +390,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   }
 
   String get _summary {
-    final status = r.isFirstClimb
+    final b = _building;
+    final status = b != null
+        ? _buildingStatusSpoken(b)
+        : r.isFirstClimb
         ? 'Your first climb.'
         : _newBest
         ? 'New best!'
@@ -392,9 +410,28 @@ class _GameOverOverlayState extends State<GameOverOverlay>
           };
     final balance = 'You now have ${coinsSpoken(game.progress.value.coins)}.';
     final weekly = r.weekly == null ? '' : ' ${WeeklyStrip.spoken(r.weekly!)}';
-    return 'Game over. ${r.cause.message}. ${r.meters} meters. $status $coins'
+    if (b != null && r.cleared) {
+      final next = b.next;
+      final stage = next == null ? ' Stage ${b.stage.number} cleared!' : '';
+      final meters = next == null ? '' : ' ${r.meters} meters.';
+      final upNext = next == null
+          ? ''
+          : ' Up next, the ${next.name}, roof at ${next.roofMeters} meters.';
+      return '${b.def.name} cleared!$stage$meters $coins $balance$upNext';
+    }
+    final meters = b == null
+        ? '${r.meters} meters.'
+        : '${r.meters} meters, ${b.def.percentOf(r.meters)} percent climbed.';
+    return 'Game over. ${r.cause!.message}. $meters $status $coins'
         ' $balance$weekly';
   }
+
+  /// The status of a fall on a building, as the screen reader says it.
+  String _buildingStatusSpoken(BuildingClimb b) => r.firstClimbEver
+      ? 'Your first climb.'
+      : _newBest
+      ? 'New best!'
+      : '${b.def.metersToRoof(r.meters)} meters to the roof.';
 
   @override
   Widget build(BuildContext context) {
@@ -441,41 +478,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   Widget _content() => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Semantics(
-        container: true,
-        label: _summary,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _skip,
-          child: Column(
-            children: [
-              Text(
-                r.cause.message,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: bodyTextStyle.copyWith(color: Palette.dangerText),
-              ),
-              const SizedBox(height: 8),
-              AnimatedBuilder(
-                animation: _scoreCurve,
-                builder: (_, _) => FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: OutlinedText(
-                    '${(r.meters * _scoreCurve.value).round()}m',
-                    size: 72,
-                    stroke: 10,
-                    color: Palette.uiAccent,
-                  ),
-                ),
-              ),
-              if (_hasBest) ...[const SizedBox(height: 12), _bestBar()],
-              const SizedBox(height: 8),
-              _status(),
-            ],
-          ),
-        ),
-      ),
+      if (r.cleared && _building != null)
+        ..._clearedTop(_building!)
+      else
+        ..._fallTop(),
       const SizedBox(height: 16),
       // The summary above reads the coins; only the ×2 button is its own
       // control.
@@ -489,17 +495,24 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         WeeklyStrip(result: w, revealed: _weeklyShown),
         const SizedBox(height: 16),
       ],
-      MissionsWell(missions: _missionsShown),
+      if (r.cleared && _building != null) ...[
+        _teaser(_building!),
+        const SizedBox(height: 12),
+        _missionsLine(),
+      ] else
+        MissionsWell(missions: _missionsShown),
       const SizedBox(height: 24),
       SizedBox(
         width: double.infinity,
-        child: ChunkyButton(
-          label: 'PLAY AGAIN',
-          semanticLabel: 'Play again',
-          icon: Icons.replay_rounded,
-          big: true,
-          onPressed: () => _leave(game.playAgain),
-        ),
+        child: r.cleared && _building != null
+            ? _mapButton(_building!)
+            : ChunkyButton(
+                label: 'PLAY AGAIN',
+                semanticLabel: 'Play again',
+                icon: Icons.replay_rounded,
+                big: true,
+                onPressed: () => _leave(game.playAgain),
+              ),
       ),
       const SizedBox(height: 16),
       Row(
@@ -527,6 +540,196 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     ],
   );
 
+  /// The score in the middle of the summary: it counts up.
+  Widget _scoreText() => AnimatedBuilder(
+    animation: _scoreCurve,
+    builder: (_, _) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: OutlinedText(
+        '${(r.meters * _scoreCurve.value).round()}m',
+        size: 72,
+        stroke: 10,
+        color: Palette.uiAccent,
+      ),
+    ),
+  );
+
+  /// The top of the panel, one summary for the screen reader; a tap
+  /// skips to the end.
+  Widget _summaryBlock(List<Widget> children) => Semantics(
+    container: true,
+    label: _summary,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _skip,
+      child: Column(children: children),
+    ),
+  );
+
+  /// A fall: the cause, the score, the bar and the status.
+  List<Widget> _fallTop() => [
+    _summaryBlock([
+      Text(
+        r.cause!.message,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        style: bodyTextStyle.copyWith(color: Palette.dangerText),
+      ),
+      const SizedBox(height: 8),
+      _scoreText(),
+      if (_showsBar) ...[const SizedBox(height: 12), _bestBar()],
+      const SizedBox(height: 8),
+      _status(),
+    ]),
+  ];
+
+  /// The roof: "{building} cleared!", the score and, after the last
+  /// building, the stage chip.
+  List<Widget> _clearedTop(BuildingClimb b) => [
+    _summaryBlock([
+      TweenAnimationBuilder<double>(
+        key: ValueKey(_celebrated),
+        tween: Tween(
+          begin: _celebrated && !reduceMotionOf(context) ? 1.4 : 1,
+          end: 1,
+        ),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.elasticOut,
+        builder: (_, s, child) => Transform.scale(scale: s, child: child),
+        child: OutlinedText(
+          '${b.def.name} cleared!',
+          size: 32,
+          stroke: 5,
+          color: Palette.uiGold,
+        ),
+      ),
+      const SizedBox(height: 8),
+      _scoreText(),
+      if (b.next == null) ...[
+        const SizedBox(height: 8),
+        _chip('STAGE ${b.stage.number} CLEARED!'),
+      ],
+    ]),
+  ];
+
+  /// UP NEXT: the next building's miniature, roof, name and flavour; after
+  /// the last building, the stage lines.
+  Widget _teaser(BuildingClimb b) {
+    final next = b.next;
+    if (next == null) {
+      return Well(
+        child: Column(
+          children: [
+            for (final line in [
+              "You've climbed every building in Stage ${b.stage.number}.",
+              'Climb the ${b.def.name} again for coins.',
+            ])
+              Text(line, textAlign: TextAlign.center, style: bodyTextStyle),
+          ],
+        ),
+      );
+    }
+    final ink = Palette.uiInk;
+    return Well(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          BuildingMiniature(style: next.style),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'UP NEXT · Roof at ${next.roofMeters}m',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
+                    color: ink.withValues(alpha: 0.6),
+                  ),
+                ),
+                Text(
+                  next.name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: Palette.uiInk,
+                  ),
+                ),
+                Text(
+                  next.flavour,
+                  maxLines: 2,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: ink.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "2 of 3 missions done" with its pips, which fill as the bars would.
+  Widget _missionsLine() {
+    final done = [for (final m in _missionsShown) m.isDone];
+    final n = done.where((d) => d).length;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        GoalPips(done: done),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            '$n of ${done.length} missions done',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Palette.uiInk.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// NEXT BUILDING, or SEE THE MAP after the last: both open the city map.
+  Widget _mapButton(BuildingClimb b) {
+    final last = b.next == null;
+    return ChunkyButton(
+      label: last ? 'SEE THE MAP' : 'NEXT BUILDING',
+      semanticLabel: last
+          ? 'See the city map'
+          : 'Next building, open the city map',
+      icon: Icons.map_rounded,
+      big: true,
+      onPressed: () => _leave(() => game.goToMenu(openMap: true)),
+    );
+  }
+
+  /// The gold chip of NEW BEST! and STAGE 1 CLEARED!.
+  static Widget _chip(String text) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    decoration: BoxDecoration(
+      color: Palette.uiGold,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Palette.uiInk, width: 2),
+    ),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w900,
+        color: Palette.uiInk,
+      ),
+    ),
+  );
+
   /// The wallet, straddling the panel's top edge: half in the scroll
   /// view's padding, half in the panel's, so the panel doesn't grow.
   Widget _balanceChip() => FractionalTranslation(
@@ -544,9 +747,14 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     ),
   );
 
+  /// To the best, or on a building to its roof ("Roof 60m" under the
+  /// flag; gold all the way: it is progress).
   Widget _bestBar() {
     final reduce = reduceMotionOf(context);
-    final ratio = r.meters / r.previousBest;
+    final b = _building;
+    final ratio = b == null
+        ? r.meters / r.previousBest
+        : r.meters / b.def.roofMeters;
     return Row(
       children: [
         Expanded(
@@ -554,7 +762,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
             value: _scoreCurve.drive(Tween(begin: 0, end: ratio)),
             compact: false,
             height: 16,
-            fill: _celebrated ? Palette.uiGold : Palette.uiAccent,
+            fill: _celebrated || b != null ? Palette.uiGold : Palette.uiAccent,
           ),
         ),
         const SizedBox(width: 8),
@@ -569,7 +777,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
             children: [
               const Icon(Icons.flag_rounded, size: 20, color: Palette.uiGold),
               Text(
-                '${r.previousBest}m',
+                b == null ? '${r.previousBest}m' : 'Roof ${b.def.roofMeters}m',
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
@@ -584,7 +792,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   }
 
   Widget _status() {
-    if (r.isFirstClimb) {
+    final b = _building;
+    if (b == null ? r.isFirstClimb : r.firstClimbEver) {
       return const Text(
         'First climb done! Now beat it.',
         textAlign: TextAlign.center,
@@ -594,7 +803,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     if (!_newBest) {
       final left = r.previousBest - r.meters;
       return Text(
-        '${left}m to your best',
+        b == null
+            ? '${left}m to your best'
+            : '${b.def.percentOf(r.meters)}% climbed · '
+                  '${b.def.metersToRoof(r.meters)}m to go',
         textAlign: TextAlign.center,
         style: bodyTextStyle,
       );
@@ -611,22 +823,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         duration: const Duration(milliseconds: 500),
         curve: Curves.elasticOut,
         builder: (_, s, child) => Transform.scale(scale: s, child: child),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: Palette.uiGold,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Palette.uiInk, width: 2),
-          ),
-          child: const Text(
-            'NEW BEST!',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: Palette.uiInk,
-            ),
-          ),
-        ),
+        child: _chip('NEW BEST!'),
       ),
     );
   }
@@ -645,6 +842,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     final parts = [
       if (r.coinsPicked > 0) '${formatCount(r.coinsPicked)} picked up',
       if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
+      if (r.roofCoins > 0) '${formatCount(r.roofCoins)} roof bonus',
+      if (r.milestoneCoins > 0) '${formatCount(r.milestoneCoins)} milestones',
       if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
       if (r.missionCoins > 0) '${formatCount(r.missionCoins)} missions',
       if (r.weeklyCoins > 0) '${formatCount(r.weeklyCoins)} from weekly goals',

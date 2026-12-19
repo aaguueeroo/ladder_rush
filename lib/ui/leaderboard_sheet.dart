@@ -129,8 +129,8 @@ class _LeaderboardState extends State<_Leaderboard> {
     OnlineStatus.signedOut => _Message(
       icon: Icons.public_rounded,
       text:
-          'Sign in to ${_online.serviceName} to see the world\'s best '
-          'climbers.',
+          'Sign in to ${_online.serviceName} to see the best Weekly Climbs '
+          'in the world.',
       action: ChunkyButton(label: 'SIGN IN', onPressed: _online.signIn),
     ),
     OnlineStatus.signedIn => FutureBuilder(

@@ -13,7 +13,7 @@ updated: 2026-12-19
 The first run on a fresh install teaches the four moves inside the real game, without a separate screen.
 
 - Runs when the tutorial isn't done yet, or after "Replay tutorial" in [[settings-and-sound]].
-- The spawner first queues five fixed rows, **4 floors apart**, with the climber starting on the middle column:
+- The spawner first queues five fixed rows, **3 floors apart, the first 1 floor up** (so the whole tutorial fits under the Corner House's 60m roof, [[buildings-and-stages]]), with the climber starting on the middle column:
   1. shutters on the middle column: "Swipe ← or → to leap across"
   2. bare wall on all three columns: "No windows? Swipe ↑ to jump"
   3. a pigeon: "Swipe ↓ to duck"

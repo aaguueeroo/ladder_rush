@@ -38,8 +38,8 @@ class _Banner {
 /// (null: it never showed, the coins land at once).
 typedef CoinsShown = void Function(GameEvent reward, Rect? from);
 
-/// Banners in the middle of the climb (zones, NEW BEST!, ROCKET!, the end
-/// of the tutorial): one at a time, first in first out, at most 3 waiting,
+/// Banners in the middle of the climb (zones, milestones, ROOFTOP!,
+/// NEW BEST!, ROCKET!, the end of the tutorial): one at a time, first in first out, at most 3 waiting,
 /// centred at 30% of the screen height. Never takes a touch.
 class BannerQueue extends StatefulWidget {
   const BannerQueue({super.key, required this.game, this.onCoins});
@@ -95,28 +95,35 @@ class _BannerQueueState extends State<BannerQueue>
         event: e,
         coinsKey: coinsKey,
         coinsAfter: _zoneCoinsAfter,
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            OutlinedText(kZones[zone].name, size: 40, color: Palette.uiCream),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedText(
-                  '${meters}m · +$coins',
-                  size: 20,
-                  stroke: 4,
-                  color: Palette.uiGold,
-                ),
-                const SizedBox(width: 6),
-                CoinIcon(key: coinsKey, size: 20),
-              ],
-            ),
-          ],
-        ),
+        _coinBanner(kZones[zone].name, '${meters}m · +$coins', coinsKey),
         const Duration(milliseconds: 1600),
         '${sentenceCase(kZones[zone].name)}, $meters meters, $coins coins',
+      ),
+      MilestoneReached(:final milestone, :final toGo, :final coins) => _Banner(
+        event: e,
+        coinsKey: coinsKey,
+        coinsAfter: _zoneCoinsAfter,
+        _coinBanner(
+          _milestoneTitle(milestone),
+          '${toGo}m to go · +$coins',
+          coinsKey,
+        ),
+        const Duration(milliseconds: 1600),
+        '${_milestoneSpoken(milestone)}, $toGo meters to go, $coins coins',
+      ),
+      RoofReached(:final coins) => _Banner(
+        event: e,
+        coinsKey: coinsKey,
+        coinsAfter: _zoneCoinsAfter,
+        _coinBanner(
+          'ROOFTOP!',
+          'Roof bonus · +$coins',
+          coinsKey,
+          size: 48,
+          color: Palette.uiGold,
+        ),
+        const Duration(milliseconds: 2000),
+        'Rooftop! Roof bonus, $coins coins',
       ),
       NewBestReached() => const _Banner(
         OutlinedText('NEW BEST!', size: 48, color: Palette.uiGold),
@@ -153,6 +160,19 @@ class _BannerQueueState extends State<BannerQueue>
       WeeklyGoalReached() => null,
     };
     if (banner == null) return;
+    if (e is RoofReached) {
+      // The roof is the celebration: it goes up now, nothing waits.
+      while (_waiting.isNotEmpty) {
+        _coinsOf(_waiting.removeFirst(), null);
+      }
+      if (_current != null) {
+        _timer?.cancel();
+        _coinsTimer?.cancel();
+        _waiting.add(banner);
+        _next();
+        return;
+      }
+    }
     if (_waiting.length >= _maxWaiting) _coinsOf(_waiting.removeFirst(), null);
     _waiting.add(banner);
     if (_current == null) _next();
@@ -186,6 +206,41 @@ class _BannerQueueState extends State<BannerQueue>
       _next();
     });
   }
+
+  /// "25%", "HALFWAY" at half the height, "75%".
+  static String _milestoneTitle(int i) =>
+      _isHalfway(i) ? 'HALFWAY' : '${_milestonePercent(i)}%';
+  static String _milestoneSpoken(int i) =>
+      _isHalfway(i) ? 'Halfway' : '${_milestonePercent(i)} percent';
+  static int _milestonePercent(int i) => (kBuildingMilestones[i] * 100).round();
+  static bool _isHalfway(int i) => _milestonePercent(i) == 50;
+
+  /// A title over "{line}" and the coin the coins fly from.
+  static Widget _coinBanner(
+    String title,
+    String line,
+    GlobalKey? coinsKey, {
+    double size = 40,
+    Color color = Palette.uiCream,
+  }) => FittedBox(
+    // Never wider than the screen, whatever the text size.
+    fit: BoxFit.scaleDown,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedText(title, size: size, color: color),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedText(line, size: 20, stroke: 4, color: Palette.uiGold),
+            const SizedBox(width: 6),
+            CoinIcon(key: coinsKey, size: 20),
+          ],
+        ),
+      ],
+    ),
+  );
 
   void _coinsOf(_Banner b, Rect? from) {
     final e = b.event;

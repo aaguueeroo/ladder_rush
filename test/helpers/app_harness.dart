@@ -62,8 +62,12 @@ class FakeOnlineLeaderboard implements OnlineLeaderboard {
   String get serviceName => 'Game Center';
   @override
   Future<void> signIn() async {}
+
+  /// The heights sent to the world leaderboard.
+  final submitted = <int>[];
+
   @override
-  Future<void> submit(int meters) async {}
+  Future<void> submit(int meters) async => submitted.add(meters);
   @override
   Future<void> submitWeekly(int meters) async {}
   @override
