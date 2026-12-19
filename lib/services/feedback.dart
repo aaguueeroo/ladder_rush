@@ -183,12 +183,6 @@ const coinSoundFile = 'coin';
 /// The playback speed that raises a sound by [semitones].
 double semitonePitch(int semitones) => math.pow(2, semitones / 12).toDouble();
 
-/// The music bus's low-pass when open: as high as the engine's filter goes.
-const musicOpenHz = 16000.0;
-
-/// How long the music takes to fade when the Music toggle changes.
-const kMusicToggleFade = Duration(milliseconds: 300);
-
 /// Light: coin (throttled), swipe, milestone. Medium: power-up, zone,
 /// mission. Heavy: crash, shield break.
 enum HapticLevel { light, medium, heavy }
@@ -241,6 +235,10 @@ abstract class GameFeedback {
 
   /// True while a rewarded video plays: the game's sounds stay silent.
   abstract bool muted;
+
+  /// True while the app isn't in front: the music holds where it is, and
+  /// carries on when it comes back (once other apps were asked).
+  abstract bool inBackground;
 }
 
 /// The audio engine. [SoLoudSounds] in the app; tests use a fake.
@@ -283,7 +281,7 @@ abstract class SoundPlayer {
   void pauseMusic(bool paused);
 
   /// The music bus's low-pass cutoff, gliding there over [fade]; at
-  /// [musicOpenHz] it is open.
+  /// [kMusicOpenHz] it is open.
   void setMusicCutoff(double hz, {Duration fade = Duration.zero});
 
   void setBusVolume(
@@ -513,7 +511,17 @@ class FeedbackService implements GameFeedback {
 
   /// The loop playing, or due once the sting ends.
   Music? _loop;
+
+  /// The loop due didn't start (the engine couldn't): asking for it
+  /// again, or waking, tries again.
+  bool _loopFailed = false;
   bool _stingOn = false;
+
+  /// When the sting ends and the loop follows; while the music is held,
+  /// [_stingLeft] keeps the time left instead.
+  int _stingTimer = 0;
+  double? _stingEndsAt;
+  double? _stingLeft;
 
   /// Each cue change counts up: a late answer for an older one is dropped.
   int _cue = 0;
@@ -522,6 +530,7 @@ class FeedbackService implements GameFeedback {
   /// A reward jingle holds the music down until then.
   bool _ducked = false;
   double _duckUntil = double.negativeInfinity;
+  int _duckTimer = 0;
 
   /// The Sound effects setting as last seen.
   late bool _sfxSetting;
@@ -535,9 +544,54 @@ class FeedbackService implements GameFeedback {
   set muted(bool value) {
     if (value == _muted) return;
     _muted = value;
-    _sounds.pauseMusic(value);
+    _syncHold();
     _syncMusic(fade: Duration.zero);
     if (value) _stopLoops();
+  }
+
+  bool _inBackground = false;
+
+  @override
+  bool get inBackground => _inBackground;
+
+  @override
+  set inBackground(bool value) {
+    if (value == _inBackground) return;
+    _inBackground = value;
+    if (value) {
+      _syncHold();
+      _syncMusic(fade: Duration.zero);
+    } else {
+      // Another app may have started playing meanwhile: ask before going on.
+      unawaited(
+        _checkOtherAudio().then((_) {
+          _syncHold();
+          _syncMusic();
+        }),
+      );
+    }
+  }
+
+  /// Whether the music is held where it is, as last set.
+  bool _held = false;
+
+  /// A video or the background holds the music, and the time left of a
+  /// sting with it.
+  void _syncHold() {
+    final hold = _muted || _inBackground;
+    if (hold == _held) return;
+    _held = hold;
+    _sounds.pauseMusic(hold);
+    if (hold) {
+      if (_stingEndsAt case final end?) {
+        _stingTimer++;
+        _stingEndsAt = null;
+        _stingLeft = math.max(0, end - _clock());
+      }
+    } else if (_stingLeft case final left?) {
+      _stingLeft = null;
+      _armStingEnd(left);
+    }
   }
 
   bool get _sfxOn => settings().sfx && !_muted;
@@ -547,8 +601,10 @@ class FeedbackService implements GameFeedback {
     _syncSfxSetting();
   }
 
-  /// The music can be heard: Music on, no video, no other app's audio.
-  bool get _musicHeard => settings().music && !_muted && !_otherApp;
+  /// The music can be heard: Music on, no video, the app in front, no
+  /// other app's audio.
+  bool get _musicHeard =>
+      settings().music && !_muted && !_inBackground && !_otherApp;
 
   /// Sets the music bus to what every reason asks of it together.
   void _syncMusic({Duration fade = kMusicToggleFade}) {
@@ -607,9 +663,12 @@ class FeedbackService implements GameFeedback {
   }
 
   @override
-  Future<void> wake() {
+  Future<void> wake() async {
     unawaited(_checkOtherAudio());
-    return _sounds.wake();
+    await _sounds.wake();
+    if (_loopFailed && !_stingOn) {
+      if (_loop case final loop?) await _playLoop(loop, kMenuFadeIn);
+    }
   }
 
   @override
@@ -664,7 +723,8 @@ class FeedbackService implements GameFeedback {
     if (sound.ducks) _duck(now + length);
   }
 
-  /// The music dips until [until], then comes back up.
+  /// The music dips until [until], then comes back up. Only the timer of
+  /// the jingle that ends last lets it up, whenever it fires.
   void _duck(double until) {
     if (until <= _duckUntil) return;
     _duckUntil = until;
@@ -672,14 +732,12 @@ class FeedbackService implements GameFeedback {
       _ducked = true;
       _syncMusic(fade: kDuckAttack);
     }
-    _schedule(until - _clock(), _endDuck);
-  }
-
-  void _endDuck() {
-    // A later jingle holds it down longer.
-    if (!_ducked || _clock() < _duckUntil) return;
-    _ducked = false;
-    _syncMusic(fade: kDuckRelease);
+    final timer = ++_duckTimer;
+    _schedule(until - _clock(), () {
+      if (timer != _duckTimer) return;
+      _ducked = false;
+      _syncMusic(fade: kDuckRelease);
+    });
   }
 
   static double _decibels(double db) => math.pow(10, db / 20).toDouble();
@@ -733,7 +791,7 @@ class FeedbackService implements GameFeedback {
   void playMusic(Music music, {Duration fade = Duration.zero}) {
     if (!music.loops) {
       unawaited(_playSting(music));
-    } else if (music != _loop) {
+    } else if (music != _loop || _loopFailed) {
       _loop = music;
       if (!_stingOn) unawaited(_playLoop(music, fade));
     }
@@ -741,9 +799,11 @@ class FeedbackService implements GameFeedback {
 
   Future<void> _playLoop(Music music, Duration fade) async {
     final cue = _newCue();
+    _loopFailed = false;
     await _otherAudioKnown;
     if (cue != _cue) return;
-    await _sounds.playMusic(music.file, loop: true, fade: fade);
+    final length = await _sounds.playMusic(music.file, loop: true, fade: fade);
+    if (cue == _cue) _loopFailed = length == 0;
   }
 
   /// The sting, then the loop due ([Music.menu] unless something else was
@@ -756,8 +816,19 @@ class FeedbackService implements GameFeedback {
     if (cue != _cue) return;
     final length = await _sounds.playMusic(sting.file, loop: false);
     if (cue != _cue) return;
-    _schedule(length, () {
-      if (cue != _cue) return;
+    if (_held) {
+      _stingLeft = length;
+    } else {
+      _armStingEnd(length);
+    }
+  }
+
+  void _armStingEnd(double seconds) {
+    final timer = ++_stingTimer;
+    _stingEndsAt = _clock() + seconds;
+    _schedule(seconds, () {
+      if (timer != _stingTimer) return;
+      _stingEndsAt = null;
       _stingOn = false;
       if (_loop case final loop?) unawaited(_playLoop(loop, kMenuFadeIn));
     });
@@ -766,14 +837,23 @@ class FeedbackService implements GameFeedback {
   /// A cue change: every cue starts open, and other apps are asked again.
   int _newCue() {
     if (_muffled) muffleMusic(false);
+    _endStingTimer();
     unawaited(_checkOtherAudio());
     return ++_cue;
+  }
+
+  void _endStingTimer() {
+    _stingTimer++;
+    _stingEndsAt = null;
+    _stingLeft = null;
   }
 
   @override
   void stopMusic({Duration fade = Duration.zero}) {
     _cue++;
+    _endStingTimer();
     _loop = null;
+    _loopFailed = false;
     _stingOn = false;
     _sounds.stopMusic(fade: fade);
   }
@@ -783,7 +863,7 @@ class FeedbackService implements GameFeedback {
     if (on == _muffled) return;
     _muffled = on;
     _sounds.setMusicCutoff(
-      on ? kPauseMuffleHz : musicOpenHz,
+      on ? kPauseMuffleHz : kMusicOpenHz,
       fade: kPauseMuffleTime,
     );
     _syncMusic(fade: kPauseMuffleTime);
@@ -859,7 +939,7 @@ class SoLoudSounds implements SoundPlayer {
   ({String file, bool loop, SoundHandle handle})? _playing;
   int _musicRequest = 0;
   bool _musicPaused = false;
-  double _musicCutoff = musicOpenHz;
+  double _musicCutoff = kMusicOpenHz;
   final _clock = Stopwatch()..start();
   final _playRetry = Throttle(_playRetryGap);
 

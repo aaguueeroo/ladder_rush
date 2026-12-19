@@ -7,6 +7,7 @@ import 'package:parkour_rush/game/game_events.dart';
 import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/game/spawner.dart';
 import 'package:parkour_rush/game/weekly.dart';
+import 'package:parkour_rush/services/feedback.dart';
 import 'package:parkour_rush/services/progress_repository.dart';
 
 import 'helpers/app_harness.dart';
@@ -258,6 +259,32 @@ void main() {
       await emptyWorld(tester, game);
       await crashAt(tester, game, 42);
       expect(online.submitted, [game.lastResult!.meters]);
+    });
+
+    testWidgets('a weekly climb that beats its best ends with the rooftop '
+        'fanfare instead of the game-over sting; one that falls short gets '
+        'the sting', (tester) async {
+      final clock = _Clock(_mondayWith(WeeklyTwist.goldRush));
+      final progress = _store(clock);
+      await progress.ready;
+      progress.recordWeeklyClimb(progress.weekly.week, 20);
+      final feedback = FakeFeedback();
+      final game = await pumpGame(
+        tester,
+        progress: progress,
+        feedback: feedback,
+      );
+      game.startRun(startMeters: 40, weekly: true);
+      await emptyWorld(tester, game);
+      await crashAt(tester, game, 42);
+      expect(feedback.fanfares, 1);
+      expect(feedback.music, isNot(contains(Music.gameOver)));
+
+      game.startRun(weekly: true);
+      await emptyWorld(tester, game);
+      await crashAt(tester, game, 10);
+      expect(feedback.fanfares, 1);
+      expect(feedback.music.last, Music.gameOver);
     });
 
     testWidgets('Gold Rush: picked-up coins count 1.5', (tester) async {

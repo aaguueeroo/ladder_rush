@@ -182,6 +182,9 @@ class WeeklyResult {
   int get bestBefore => view.best;
   bool get isNewBest => !view.closed && meters > view.best;
   int get best => isNewBest ? meters : view.best;
+
+  /// A new best over one this week already had.
+  bool get beatsBest => isNewBest && view.best > 0;
 }
 
 /// What the Second Wind dialog shows.
@@ -916,6 +919,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void lifecycleStateChange(AppLifecycleState state) {
     super.lifecycleStateChange(state);
     inForeground.value = state == AppLifecycleState.resumed;
+    feedback.inBackground = state != AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
       unawaited(feedback.wake());
       if (status.value == GameStatus.menu) _startIdle();
@@ -1889,8 +1893,13 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     overlays
       ..remove(overlayHud)
       ..add(overlayGameOver);
-    // A cleared building's fanfare already plays.
-    if (!cleared) feedback.playMusic(Music.gameOver);
+    // A cleared building's fanfare already plays; a Weekly Climb that
+    // beats its best gets the fanfare instead of the sting.
+    if (result.weekly?.beatsBest ?? false) {
+      feedback.fanfare();
+    } else if (!cleared) {
+      feedback.playMusic(Music.gameOver);
+    }
     // Nothing moves behind the game-over screen.
     pauseEngine();
     _savedRun = _saveRun(result);

@@ -396,6 +396,12 @@ const double kJingleGap = 0.15;
 
 // ---------------------------------------------------------------- music
 
+/// How long the music takes to fade when the Music toggle changes.
+const kMusicToggleFade = Duration(milliseconds: 300);
+
+/// The music bus's low-pass when open: as high as the engine's filter goes.
+const double kMusicOpenHz = 16000;
+
 /// The music bus's level: each cue peaks at -3 dBFS (tool/gen_music.dart),
 /// which puts its loudness level with the new-best jingle; this sits it
 /// about 6 dB under the sound effects' moments.

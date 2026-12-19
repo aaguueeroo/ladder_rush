@@ -383,6 +383,61 @@ void main() {
       expect(sounds.music.last, isNull);
     });
 
+    test(
+      'in the background the music and a sting holds where they are; '
+      'back in front, other apps are asked first, then it carries on',
+      () async {
+        feedback.playMusic(Music.gameOver);
+        await pumpEventQueue();
+        time.runDue(until: 1);
+        feedback.inBackground = true;
+        expect(sounds.musicPaused, isTrue);
+        expect(sounds.busVolumes[AudioBus.music], 0);
+        // The sting's end doesn't come while away.
+        time.runDue(until: 100);
+        expect(sounds.music, hasLength(1));
+
+        final asked = other.asked;
+        feedback.inBackground = false;
+        expect(sounds.musicPaused, isTrue);
+        await pumpEventQueue();
+        expect(other.asked, asked + 1);
+        expect(sounds.musicPaused, isFalse);
+        expect(sounds.busVolumes[AudioBus.music], musicLevel());
+        // The rest of the sting, then the menu theme.
+        time.runDue(until: 100 + sounds.musicLength - 1 - 0.01);
+        expect(sounds.music, hasLength(1));
+        time.runDue();
+        await pumpEventQueue();
+        expect(sounds.music.last, menu(kMenuFadeIn));
+      },
+    );
+
+    test('a menu theme that failed to start is tried again when asked for '
+        'again and on wake', () async {
+      sounds.musicLength = 0;
+      feedback.playMusic(Music.menu, fade: kMenuFadeIn);
+      await pumpEventQueue();
+      sounds.musicLength = 40;
+      feedback.playMusic(Music.menu, fade: kQuitFadeIn);
+      await pumpEventQueue();
+      expect(sounds.music, [menu(kMenuFadeIn), menu(kQuitFadeIn)]);
+      // Started: asked again, it carries on.
+      feedback.playMusic(Music.menu, fade: kQuitFadeIn);
+      await pumpEventQueue();
+      expect(sounds.music, hasLength(2));
+
+      sounds.musicLength = 0;
+      feedback
+        ..stopMusic()
+        ..playMusic(Music.menu, fade: kQuitFadeIn);
+      await pumpEventQueue();
+      sounds.musicLength = 40;
+      await feedback.wake();
+      await pumpEventQueue();
+      expect(sounds.music.last, menu(kMenuFadeIn));
+    });
+
     test('the pause muffles the music and resuming opens it; a new cue '
         'always starts open', () async {
       feedback.muffleMusic(true);
@@ -392,14 +447,28 @@ void main() {
         closeTo(musicLevel(kPauseMuffleDb), 1e-9),
       );
       feedback.muffleMusic(false);
-      expect(sounds.musicCutoff, musicOpenHz);
+      expect(sounds.musicCutoff, kMusicOpenHz);
       expect(sounds.busVolumes[AudioBus.music], musicLevel());
 
       // Quitting from the pause.
       feedback
         ..muffleMusic(true)
         ..playMusic(Music.menu, fade: kQuitFadeIn);
-      expect(sounds.musicCutoff, musicOpenHz);
+      expect(sounds.musicCutoff, kMusicOpenHz);
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+    });
+
+    test('the duck lets go even when its timer fires early', () {
+      final early = FeedbackService(
+        settings: () => settings.value,
+        sounds: sounds,
+        clock: () => time.now,
+        // Every timer fires at half its time.
+        schedule: (seconds, run) => time.schedule(seconds / 2, run),
+      );
+      sounds.length = 1;
+      early.play(Sfx.mission);
+      time.runDue();
       expect(sounds.busVolumes[AudioBus.music], musicLevel());
     });
 

@@ -234,7 +234,7 @@ final _cues = [
     reverb: const _Reverb(feedback: 0.82, rightStretch: 1.03),
     parts: [
       _Part(
-        _whistle,
+        'WHISTLE',
         db: -6,
         send: 0.30,
         hits: _bars(
@@ -244,7 +244,7 @@ final _cues = [
         ),
       ),
       _Part(
-        _marimba,
+        'MARIMBA',
         db: -9,
         send: 0.25,
         pan: -0.20,
@@ -255,7 +255,7 @@ final _cues = [
         ),
       ),
       _Part(
-        _padWide,
+        'PAD_WIDE',
         db: -14,
         send: 0.40,
         hits: _bars(
@@ -265,7 +265,7 @@ final _cues = [
         ),
       ),
       _Part(
-        _bassSoft,
+        'BASS_SOFT',
         db: -5,
         hits: _bars(
           16,
@@ -273,10 +273,10 @@ final _cues = [
           chord: (b) => _chords[_runChords[b]]!.up(_menuTranspose),
         ),
       ),
-      _Part(_kick, db: -8, hits: _grid(16, (_) => 'x.........x.....')),
-      _Part(_rim, db: -10, hits: _grid(16, (_) => '....x.......x...')),
+      _Part('KICK', db: -8, hits: _grid(16, (_) => 'x.........x.....')),
+      _Part('RIM', db: -10, hits: _grid(16, (_) => '....x.......x...')),
       _Part(
-        _shaker,
+        'SHAKER',
         pan: 0.25,
         hits: _grid(
           16,
@@ -293,15 +293,15 @@ final _cues = [
     tail: 0.5,
     reverb: const _Reverb(feedback: 0.77),
     parts: [
-      _Part(_marimba, db: -6, send: 0.35, hits: _line('F5:2 E5:2 D5:4 C5:8')),
+      _Part('MARIMBA', db: -6, send: 0.35, hits: _line('F5:2 E5:2 D5:4 C5:8')),
       _Part(
-        _pad,
+        'PAD',
         db: -12,
         send: 0.40,
         hits: _line('[D4 F4 A4 C5]:8 [C4 E4 G4]:8'),
       ),
-      _Part(_bassSoft, db: -6, hits: _line('D2:8 C2:8')),
-      _Part(_kick, db: -8, hits: _grid(1, (_) => '........x.......')),
+      _Part('BASS_SOFT', db: -6, hits: _line('D2:8 C2:8')),
+      _Part('KICK', db: -8, hits: _grid(1, (_) => '........x.......')),
     ],
   ),
   _Cue(
@@ -312,20 +312,20 @@ final _cues = [
     reverb: const _Reverb(feedback: 0.77),
     parts: [
       _Part(
-        _brass,
+        'BRASS',
         db: -3,
         send: 0.25,
         hits: _line('G4:2 A4:2 C5:3 D5:3 C5:2 E5:1 G5:1 C6:10'),
       ),
       _Part(
-        _brass,
+        'BRASS',
         db: -9,
         send: 0.25,
         hits: _line('[C4 E4 G4]:8 [C4 F4 A4]:4 [B3 D4 G4]:4 [C4 E4 G4 C5]:8'),
       ),
-      _Part(_bass, db: -4, hits: _line('C2:8 F2:4 G2:4 C2:8')),
+      _Part('BASS', db: -4, hits: _line('C2:8 F2:4 G2:4 C2:8')),
       _Part(
-        _snare,
+        'SNARE',
         hits: _grid(
           1,
           (_) => '........xxxxxxxx',
@@ -333,8 +333,8 @@ final _cues = [
           stepDb: (s) => -18 + 12 * (s - 8) / 7,
         ),
       ),
-      _Part(_kick, hits: _grid(2, (_) => 'x...............')),
-      _Part(_crash, db: -8, hits: _grid(2, (b) => b == 1 ? 'x' : '.')),
+      _Part('KICK', hits: _grid(2, (_) => 'x...............')),
+      _Part('CRASH_CYM', db: -8, hits: _grid(2, (b) => b == 1 ? 'x' : '.')),
     ],
   ),
 ];
@@ -470,13 +470,14 @@ List<_Hit> _grid(
 ];
 
 class _Part {
+  /// [patch] is its name on the patch sheet ([_patchSheet]).
   _Part(
-    this.patch, {
+    String patch, {
     this.db = 0,
     this.send = 0,
     this.pan = 0,
     required this.hits,
-  });
+  }) : patch = _patchSheet[patch] ?? (throw ArgumentError('No patch $patch'));
 
   final _Patch patch;
   final double db;
@@ -708,6 +709,31 @@ class _Reverb {
 
 // ======================================================== patch sheet
 
+/// Every patch, by its name in the score. Some wait for the run's cues.
+final _patchSheet = {
+  'KICK': _kick,
+  'SNARE': _snare,
+  'HAT_C': _hatClosed,
+  'HAT_O': _hatOpen,
+  'SHAKER': _shaker,
+  'RIM': _rim,
+  'WOOD': _wood,
+  'CRASH_CYM': _crash,
+  'BASS': _bass,
+  'BASS_SOFT': _bassSoft,
+  'PULSE_BASS': _pulseBass,
+  'STAB': _stab,
+  'PAD': _pad,
+  'PAD_WIDE': _padWide,
+  'PAD_TREM': _padTrem,
+  'LEAD': _lead,
+  'WHISTLE': _whistle,
+  'FM_BELL': _fmBell,
+  'FM_BELL_BRIGHT': _fmBellBright,
+  'MARIMBA': _marimba,
+  'BRASS': _brass,
+};
+
 /// Attack, decay, sustain level, release; times in ms. Attack is linear;
 /// decay and release fall on a square curve.
 class _Adsr {
@@ -932,12 +958,8 @@ final _snare = _Patch([
 _Tone _hiss(double highPassHz) =>
     (_, n, rng) => [_noise(n, rng, (f) => f.highPass(highPassHz))];
 
-// The run's drums.
-// ignore: unused_element
 final _hatClosed = _Patch([_Layer(_hiss(7000), const _Adsr(1, 30, 0, 5))]);
 
-// The run's drums.
-// ignore: unused_element
 final _hatOpen = _Patch([
   _Layer(_hiss(7000), const _Adsr(1, 180, 0, 20)),
 ], chokes: true);
@@ -962,8 +984,6 @@ final _rim = _Patch([
   ),
 ]);
 
-// The Second Wind loop.
-// ignore: unused_element
 final _wood = _Patch([
   _Layer(
     (f, n, _) => [
@@ -1015,8 +1035,6 @@ final _bass = _bassPatch(900, 300, const _Adsr(3, 180, 0.6, 60));
 
 final _bassSoft = _bassPatch(600, 250, const _Adsr(10, 250, 0.5, 120));
 
-// The Second Wind loop.
-// ignore: unused_element
 final _pulseBass = _Patch([
   _Layer(
     (f, n, _) => [
@@ -1031,8 +1049,6 @@ final _pulseBass = _Patch([
 
 // --------------------------------------------------------- harmony
 
-// The run's harmony.
-// ignore: unused_element
 final _stab = _Patch([
   _Layer(
     (f, n, _) => [
@@ -1081,8 +1097,6 @@ final _padWide = _Patch([
   ),
 ]);
 
-// The Second Wind loop.
-// ignore: unused_element
 final _padTrem = _Patch([
   _Layer((f, n, _) {
     final s = _padSaws(f, n, const [-12, 0, 12]);
@@ -1096,8 +1110,6 @@ final _padTrem = _Patch([
 
 // ------------------------------------------------------------- leads
 
-// The run's lead.
-// ignore: unused_element
 final _lead = _Patch([
   _Layer(
     (f, n, _) => [
@@ -1127,12 +1139,8 @@ _Patch _bell(double from, double to, _Adsr env) => _Patch([
   _Layer((f, n, _) => [_fm(f, n, 3.5, (t) => _sweep(from, to, 0.300, t))], env),
 ]);
 
-// The run's arpeggio.
-// ignore: unused_element
 final _fmBell = _bell(2.5, 0.3, const _Adsr(1, 400, 0, 200));
 
-// The rocket layer.
-// ignore: unused_element
 final _fmBellBright = _bell(3.5, 0.8, const _Adsr(1, 150, 0, 80));
 
 const _marimbaEnv = _Adsr(1, 350, 0, 100);

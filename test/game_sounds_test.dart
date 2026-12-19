@@ -81,13 +81,15 @@ void main() {
       'the sting', (tester) async {
     final feedback = FakeFeedback();
     final progress = fakeProgress();
-    final game = await pumpGame(
-      tester,
-      feedback: feedback,
-      progress: progress,
-    );
+    final game = await pumpGame(tester, feedback: feedback, progress: progress);
     await progress.ready;
     expect(feedback.music, [Music.menu]);
+
+    // The app sent away holds the music; back in front it carries on.
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    expect(feedback.inBackground, isTrue);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    expect(feedback.inBackground, isFalse);
 
     game.startRun(on: endless);
     await emptyWorld(tester, game);

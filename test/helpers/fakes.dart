@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:parkour_rush/services/ad_service.dart';
 import 'package:parkour_rush/services/purchase_service.dart';
 
+import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/services/feedback.dart';
 import 'package:parkour_rush/services/progress_repository.dart';
@@ -82,6 +83,9 @@ class FakeFeedback implements GameFeedback {
 
   @override
   bool muted = false;
+
+  @override
+  bool inBackground = false;
 }
 
 /// One sound a [FakeSoundPlayer] played.
@@ -139,7 +143,7 @@ class FakeSoundPlayer implements SoundPlayer {
   /// What [playMusic] says a music file lasts.
   double musicLength = 2.5;
   bool musicPaused = false;
-  double musicCutoff = musicOpenHz;
+  double musicCutoff = kMusicOpenHz;
 
   @override
   Future<double> playMusic(
