@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/animation.dart' show Curves;
+
 import '../../services/feedback.dart';
 import '../config.dart';
 import '../fall_cause.dart';
@@ -166,20 +168,45 @@ final _gapStripes = _lines([
     ),
 ]);
 
-/// The "jump" sign one floor below a gap, 44 left of the ladder.
-final _jumpSign = RRect.fromRectAndRadius(
-  Rect.fromCenter(
-    center: const Offset(-44, kFloorHeight),
-    width: 22,
-    height: 22,
-  ),
+/// The "jump" and "duck" signs: a square with an ink arrow, centred on
+/// the origin; the arrow points up, flipped for "duck".
+final _arrowSign = RRect.fromRectAndRadius(
+  Rect.fromCenter(center: Offset.zero, width: 22, height: 22),
   const Radius.circular(5),
 );
-final _jumpArrow = _lines([
-  (const Offset(-44, kFloorHeight + 6), const Offset(-44, kFloorHeight - 6)),
-  (const Offset(-49, kFloorHeight - 1), const Offset(-44, kFloorHeight - 6)),
-  (const Offset(-39, kFloorHeight - 1), const Offset(-44, kFloorHeight - 6)),
+final _upArrow = _lines([
+  (const Offset(0, 6), const Offset(0, -6)),
+  (const Offset(-5, -1), const Offset(0, -6)),
+  (const Offset(5, -1), const Offset(0, -6)),
 ]);
+final _arrowSignInk = _stroke(Palette.uiInk, 2);
+
+/// The "jump" sign sits one floor below a gap, this far left of the ladder.
+const _jumpSignX = -44.0;
+
+/// Draws an arrow sign centred at ([x], [y]), pointing down when [down].
+void _drawArrowSign(
+  Canvas canvas,
+  double x,
+  double y, {
+  bool down = false,
+  double scale = 1,
+  double opacity = 1,
+}) {
+  final ink = _ink.at(opacity);
+  _arrowSignInk.color = ink;
+  _signArrowPaint.color = ink;
+  canvas
+    ..save()
+    ..translate(x, y)
+    ..scale(scale)
+    ..drawRRect(_arrowSign, _fill(_warningFill.at(opacity)))
+    ..drawRRect(_arrowSign, _arrowSignInk);
+  if (down) canvas.scale(1, -1);
+  canvas
+    ..drawPath(_upArrow, _signArrowPaint)
+    ..restore();
+}
 
 final _brows = _lines([
   (const Offset(-7, -19), const Offset(-2, -17)),
@@ -222,17 +249,6 @@ final _pigeonSilhouette = Path()
   ..addOval(_pigeonBody)
   ..addOval(Rect.fromCircle(center: const Offset(14, -6), radius: 7))
   ..addPath(_pigeonBeak, Offset.zero);
-
-/// The pigeon's flight line: dots at head height across the whole screen,
-/// in screen x.
-final _flightLine = () {
-  final path = Path();
-  for (var x = 7.0; x < kDesignWidth; x += 14) {
-    path.addOval(Rect.fromCircle(center: Offset(x, 0), radius: 3));
-  }
-  return path;
-}();
-final _flightLinePaint = Paint()..color = Palette.warning.withAlpha(115);
 
 /// Draws [shape] as a hazard: its shadow, then its ink outline.
 void _hazardBase(Canvas canvas, Path shape) {
@@ -454,10 +470,8 @@ class Gap extends Entity with Hazard {
     );
     canvas
       ..drawPath(_gapStripes, _gapStripeInk)
-      ..drawPath(_gapStripes, _gapStripePaint)
-      ..drawRRect(_jumpSign, _fill(Palette.warning))
-      ..drawRRect(_jumpSign, _inkPaint2)
-      ..drawPath(_jumpArrow, _signArrowPaint);
+      ..drawPath(_gapStripes, _gapStripePaint);
+    _drawArrowSign(canvas, _jumpSignX, kFloorHeight);
   }
 }
 
@@ -654,15 +668,16 @@ void _drawPot(Canvas canvas, double x, double y, [double angle = 0]) {
 }
 
 /// A warning sign at (x, y), pulsing in size and opacity: "!" or, with
-/// [bolt], a lightning bolt.
+/// [bolt], a lightning bolt. [opacity] fades it as a whole.
 void _drawWarning(
   Canvas canvas,
   double x,
   double y,
   double t, {
   bool bolt = false,
+  double opacity = 1,
 }) {
-  final alpha = _pulse(t, 0.7, 1.0);
+  final alpha = _pulse(t, 0.7, 1.0) * opacity;
   _warningInk.color = _ink.at(alpha);
   _inkPaint3.color = _ink.at(alpha);
   canvas
@@ -717,27 +732,79 @@ class Pot extends Entity with Hazard {
   void render(Canvas canvas) => _drawPot(canvas, 0, 0, _spin);
 }
 
+/// Where a pigeon from the left is (its centre, in screen x) [warn] s into
+/// its warning: it glides in, hovers, then pulls back to launch.
+double pigeonWarnX(double warn) {
+  if (warn < kPigeonGlideTime) {
+    final t = Curves.easeOutCubic.transform(
+      math.max(0, warn) / kPigeonGlideTime,
+    );
+    return kPigeonStartX + (kPigeonHoverX - kPigeonStartX) * t;
+  }
+  const windupAt = kPigeonWarnTime - kPigeonWindupTime;
+  if (warn < windupAt) return kPigeonHoverX;
+  final t = math.min(1.0, (warn - windupAt) / kPigeonWindupTime);
+  return kPigeonHoverX +
+      (kPigeonLaunchX - kPigeonHoverX) * Curves.easeIn.transform(t);
+}
+
+/// Seconds until a pigeon from the left, [warn] s into its warning and at
+/// [x] once launched, overlaps a climber centred at [climberX] (screen x);
+/// 0 or less once it does.
+double pigeonTimeToReach({
+  required double warn,
+  required double x,
+  required double climberX,
+}) {
+  final reachX = climberX - (kPigeonWidth + kPlayerWidth) / 2;
+  final warningLeft = math.max(0.0, kPigeonWarnTime - warn);
+  final from = warningLeft > 0 ? kPigeonLaunchX : x;
+  return warningLeft + (reachX - from) / kPigeonFlySpeed;
+}
+
 /// Flies across all three ladders. Duck (swipe down) to let it pass.
+///
+/// Positions are kept as for a pigeon from the left and mirrored for one
+/// from the right.
 class Pigeon extends Entity with Hazard {
   Pigeon(double h, {required this.fromLeft})
-    // Behind the climber while it waits, so its flight line is too.
+    // Behind the climber while it hovers; over them once it flies.
     : super(lane: 1, h: h, priority: 4) {
-    x0 = fromLeft ? -40 : kDesignWidth + 40;
+    x0 = _toScreen(_x);
   }
 
   final bool fromLeft;
 
-  static const warnTime = 0.9;
-  static const flySpeed = 300.0;
-
-  /// The pigeon waits until its row reaches the screen, shows a warning
-  /// at the edge and its flight line, then flies straight across at head
-  /// height. It crosses every ladder, so ducking is the only way out.
+  /// The pigeon waits until its row reaches the screen, glides in at the
+  /// edge and hovers there with a warning while a band marks its flight
+  /// line, then flies straight across at head height. It crosses every
+  /// ladder, so ducking is the only way out.
   bool _active = false;
   double _warn = 0;
+  double _x = kPigeonStartX;
+
+  /// The duck sign: seconds since it appeared, or null while hidden;
+  /// seconds it has been fading out, or null while it isn't.
+  double? _signAge;
+  double? _signFade;
+  double _signShownAt = 0;
+
+  /// Once the climber ducks or the bird reaches them, the sign is done.
+  bool _signDone = false;
+
+  PigeonBand? _band;
+
+  static const _signFadeTime = 0.1;
+  static const _signPopTime = 0.12;
+
+  /// The duck sign's distance from the climber's centre, away from the
+  /// bird; the warning sign's place above the flight line.
+  static const _duckSignOffset = 48.0;
+  static const _warningSignX = 24.0;
+  static const _warningSignY = -46.0;
 
   @override
-  Size get hitSize => const Size(36, 22);
+  Size get hitSize => const Size(kPigeonWidth, kPigeonHeight);
 
   @override
   Color get debrisColor => Palette.pigeon;
@@ -751,7 +818,24 @@ class Pigeon extends Entity with Hazard {
   @override
   FallCause get cause => FallCause.pigeon;
 
-  bool get isWarning => _active && _warn < warnTime;
+  bool get isWarning => _active && _warn < kPigeonWarnTime;
+
+  /// Whether the duck sign is on screen (popping in, shown or fading).
+  bool get showsDuckSign => _signAge != null;
+
+  double _toScreen(double x) => fromLeft ? x : kDesignWidth - x;
+
+  double get _climberX => _toScreen(game.player.centerX);
+
+  /// Seconds until it overlaps the climber on their current ladder.
+  double get timeToReach =>
+      pigeonTimeToReach(warn: _warn, x: _x, climberX: _climberX);
+
+  /// Its hit box is past the climber's: the band can go.
+  bool get hasPassedClimber =>
+      _active &&
+      !isWarning &&
+      _x - kPigeonWidth / 2 > _climberX + kPlayerWidth / 2;
 
   /// The pigeon reaches the climber when it crosses their ladder.
   @override
@@ -766,36 +850,196 @@ class Pigeon extends Entity with Hazard {
       if (!_active && screenY > 0) {
         _active = true;
         game.feedback.play(Sfx.pigeonWarn);
+        game.world.add(_band = PigeonBand(this));
       }
       if (_active) {
         // Hold at the climber's head height on screen.
         h = game.distance + 14 + math.sin(game.elapsed * 6) * 4;
-        if (_warn < warnTime) {
+        if (_warn < kPigeonWarnTime) {
           _warn += dt;
-          if (_warn >= warnTime) priority = 6; // over the climber now
+          if (_warn >= kPigeonWarnTime) {
+            _x = kPigeonLaunchX;
+            priority = 6; // over the climber now
+          } else {
+            _x = pigeonWarnX(_warn);
+          }
         } else {
-          x0 += (fromLeft ? 1 : -1) * flySpeed * dt;
-          if (x0 < -80 || x0 > kDesignWidth + 80) removeFromParent();
+          _x += kPigeonFlySpeed * dt;
+          if (_x > kDesignWidth + 80) removeFromParent();
         }
+        x0 = _toScreen(_x);
+        _updateDuckSign(dt);
       }
     }
     super.update(dt);
   }
 
+  void _updateDuckSign(double dt) {
+    final t = timeToReach;
+    if (t <= 0 || showsDuckSign && game.player.lastDuckAt >= _signShownAt) {
+      _signDone = true;
+    }
+    final wanted = !_signDone && t <= kPigeonDuckSignTime;
+    final age = _signAge;
+    if (age == null) {
+      // With two pigeons at once, only the first to arrive has a sign.
+      if (wanted && !_arrivesFirst(t)) _signDone = true;
+      if (wanted && !_signDone) {
+        _signAge = 0;
+        _signFade = null;
+        _signShownAt = game.elapsed;
+      }
+      return;
+    }
+    _signAge = age + dt;
+    final fade = _signFade;
+    if (fade == null) {
+      if (!wanted) _signFade = 0;
+    } else if (fade + dt >= _signFadeTime) {
+      _signAge = _signFade = null;
+    } else {
+      _signFade = fade + dt;
+    }
+  }
+
+  /// No other pigeon reaches the climber before this one: with two at
+  /// once, only the first has a duck sign.
+  bool _arrivesFirst(double t) {
+    for (final e in game.world.children.query<Entity>()) {
+      if (e is Pigeon &&
+          e != this &&
+          e._active &&
+          !e.isRemoving &&
+          e.timeToReach > 0 &&
+          e.timeToReach < t) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  void onRemove() {
+    _band?.removeFromParent();
+    super.onRemove();
+  }
+
   @override
   void render(Canvas canvas) {
-    if (isWarning) {
-      canvas
-        ..save()
-        ..translate(-x0, 0)
-        ..drawPath(_flightLine, _flightLinePaint)
-        ..restore();
-    }
-    canvas.save();
-    canvas.scale(fromLeft ? 1.0 : -1.0, 1);
-    _drawPigeon(canvas, math.sin(game.elapsed * 22));
+    final reduceMotion = game.reduceMotion;
+    canvas
+      ..save()
+      ..scale((fromLeft ? 1.0 : -1.0) * kPigeonArtScale, kPigeonArtScale);
+    _drawPigeon(canvas, reduceMotion ? 1 : math.sin(game.elapsed * 22));
     canvas.restore();
-    // Edge warning before it swoops in.
-    if (isWarning) _drawWarning(canvas, fromLeft ? 62 : -62, 0, game.elapsed);
+    if (!_active) return;
+    // The warning sign above it, fading out once it launches.
+    final flown = (_x - kPigeonLaunchX) / kPigeonFlySpeed;
+    final warning = isWarning ? 1.0 : 1 - flown / _signFadeTime;
+    if (warning > 0) {
+      _drawWarning(
+        canvas,
+        _toScreen(_warningSignX) - x0,
+        _warningSignY,
+        game.elapsed,
+        opacity: warning,
+      );
+    }
+    _renderDuckSign(canvas, reduceMotion);
+  }
+
+  void _renderDuckSign(Canvas canvas, bool reduceMotion) {
+    final age = _signAge;
+    if (age == null) return;
+    final fade = _signFade;
+    var opacity = fade == null ? 1.0 : 1 - fade / _signFadeTime;
+    var scale = 1.0;
+    if (reduceMotion) {
+      opacity *= math.min(1.0, age / _signFadeTime);
+    } else {
+      scale +=
+          -0.4 *
+          (1 - Curves.easeOutBack.transform(math.min(1.0, age / _signPopTime)));
+    }
+    final away = fromLeft ? _duckSignOffset : -_duckSignOffset;
+    _drawArrowSign(
+      canvas,
+      game.player.centerX + away - x0,
+      0,
+      down: true,
+      scale: scale,
+      opacity: opacity,
+    );
+  }
+}
+
+/// The red band along a pigeon's flight line, across the whole screen:
+/// the pot's red column turned sideways. Its own entity so it stays behind
+/// the climber when the bird flies over them.
+class PigeonBand extends Entity {
+  PigeonBand(this.pigeon) : super(lane: 1, h: pigeon.h, priority: 3) {
+    x0 = 0;
+  }
+
+  final Pigeon pigeon;
+
+  double _age = 0;
+
+  /// Seconds since it started fading out, or null before.
+  double? _fading;
+
+  static const _fadeTime = 0.15;
+  static const _height = 30.0;
+  static const _edge = 2.0;
+  static const _fill = Rect.fromLTWH(0, -_height / 2, kDesignWidth, _height);
+  static const _top = Rect.fromLTWH(0, -_height / 2, kDesignWidth, _edge);
+  static const _bottom = Rect.fromLTWH(
+    0,
+    _height / 2 - _edge,
+    kDesignWidth,
+    _edge,
+  );
+
+  @override
+  Size get hitSize => Size.zero;
+
+  @override
+  bool get isActive => false;
+
+  @override
+  Color get debrisColor => Palette.danger;
+
+  /// 0 to 1: fading in, then out once the bird has passed the climber.
+  double get opacity {
+    final fading = _fading;
+    final fadeIn = math.min(1.0, _age / _fadeTime);
+    return fading == null ? fadeIn : fadeIn * (1 - fading / _fadeTime);
+  }
+
+  @override
+  void update(double dt) {
+    if (game.isPlaying) {
+      _age += dt;
+      final fading = _fading;
+      if (fading != null) {
+        _fading = fading + dt;
+        if (_fading! >= _fadeTime) removeFromParent();
+      } else if (pigeon.hasPassedClimber) {
+        _fading = 0;
+      }
+    }
+    h = pigeon.h;
+    super.update(dt);
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final o = opacity;
+    if (o <= 0) return;
+    final edge = _paint..color = _danger.at(0.5 * o);
+    canvas
+      ..drawRect(_bottom, edge)
+      ..drawRect(_top, edge)
+      ..drawRect(_fill, _paint..color = _danger.at(0.15 * o));
   }
 }

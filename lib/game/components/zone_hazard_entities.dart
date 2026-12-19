@@ -607,13 +607,11 @@ class PowerLine extends Entity with Hazard, Telegraphed {
     }
     // The jump sign beside each ladder, a floor below, as for a gap.
     for (var l = 0; l < kLaneCount; l++) {
-      canvas
-        ..save()
-        ..translate(laneX(l.toDouble()) - x0, 0)
-        ..drawRRect(_jumpSign, _fill(Palette.warning))
-        ..drawRRect(_jumpSign, _inkPaint2)
-        ..drawPath(_jumpArrow, _signArrowPaint)
-        ..restore();
+      _drawArrowSign(
+        canvas,
+        laneX(l.toDouble()) - x0 + _jumpSignX,
+        kFloorHeight,
+      );
     }
   }
 }
