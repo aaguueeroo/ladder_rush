@@ -229,6 +229,8 @@ Only listed here; the other specs aren't edited by this one.
 
 ## Design
 
+- **Building skills** ([[building-skills]]): the menu's bottom is reworked there (skills row, side rails, one-line wordmark); the building-cleared screen gets the skills line in the teaser well and the gap above NEXT BUILDING becomes 16.
+
 Phone only, portrait (iOS and Android), as every screen: iPhone SE (375 × 667 pt) to Pro Max class (440 × 956 pt). The shared tokens and widgets are in [[menu]] (Shared design system); the world art rules (outlines, shadows, holds, the ink under-stroke) in [[climbing-run]] (World art rules). The texts are the Copy section's; where this section quotes one, the Copy wins.
 
 ### The rule for every building look

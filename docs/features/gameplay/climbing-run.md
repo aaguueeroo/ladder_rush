@@ -63,6 +63,7 @@ Flights never take input, never cover the climber's next floors for long, and st
 ## Design
 
 - **Buildings and stages** ([[buildings-and-stages]]): in building climbs the HUD progress chip, BEST in percent, milestone and ROOFTOP! banners, the rooftop arrival and the Cheer pose, and each building's facade, street, rooftop and sky (the zone facades and altitude sky stay for the Weekly Climb; the holds and hazards never change).
+- **Building skills** ([[building-skills]]): in building climbs the grip bar under the climber's feet, long gaps (2–4 floors, the cornice broken between them) with the "↑ ×n" sign and its too-far state, the BIG JUMP! and DODGE! pops, and the Hang pose. Weekly climbs unchanged.
 - **Weekly climb** ([[weekly-climb]]): in a weekly climb, the WEEKLY chip under BEST and the twist's start banner.
 
 > Part 2 changes this screen: Second Wind's video row, the dialog when only a video is ready, and supporters' free continue are designed in [[rewarded-ads]].

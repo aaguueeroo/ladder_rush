@@ -39,6 +39,8 @@ Tap a locked climber to see it and its price; buy, then it's selected. Tap an ow
 
 ## Design
 
+- **Building skills** ([[building-skills]]): a SKILLS tab first, and the shop opens on it; UPGRADES is renamed GEAR, with a tab line on top; three tabs. Skills never light the SHOP dot.
+
 > Part 2 changes the Climbers tab: the Supporter Pack card and the Gold Climber card are designed in [[supporter-pack]].
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.

@@ -13,6 +13,7 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 
 - [[zone-hazards]]: one new hazard per altitude zone · `shipped`
 - [[buildings-and-stages]]: Stage 1, five buildings with a roof, their looks, the city map · `in-progress`
+- [[building-skills]]: Stamina, Strength, Agility, Income, bought per building, reset on each new one · `in-progress`
 - [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `needs-review`
 
 ## progression
