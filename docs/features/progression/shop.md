@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: shipped
+status: in-progress
 updated: 2026-12-19
 ---
 
@@ -10,18 +10,25 @@ updated: 2026-12-19
 
 ## Behavior
 
-Coins earned in runs are spent in the shop, opened with a **SHOP** button on the menu. Two tabs: **Upgrades** and **Climbers**. The coin balance is always visible.
+Coins earned in climbs are spent in the shop, opened with a **SHOP** button on the menu. Three tabs: **SKILLS** (this building only, see [[building-skills]]), **GEAR** (kept for ever, on every building) and **CLIMBERS**. The coin balance is always visible.
 
-**Upgrades**: four tracks, 5 levels each. Costs per level: **300, 750, 1,500, 3,000, 6,000**.
+**Gear** (was Upgrades). Costs per level, for the levelled tracks: **300, 750, 1,500, 3,000, 6,000**.
 
-| Track | Level 0 → 5 |
-|---|---|
-| Magnet time | 8, 10, 12, 14, 16, 18 s |
-| Rocket time | 3.2, 3.7, 4.2, 4.7, 5.2, 5.7 s |
-| Rocket fuel (coins to charge) | 25, 23, 21, 19, 17, 15 |
-| Lucky finds (power-up spawns) | every >12, 11, 10, 9, 8, 7 rows; chance 25%, 28%, 31%, 34%, 37%, 40% |
+| Gear | Available | Level 0 → 5 |
+|---|---|---|
+| Magnet time | from the start | 8, 10, 12, 14, 16, 18 s |
+| Lucky finds (power-up spawns) | from the start | every >12, 11, 10, 9, 8, 7 rows; chance 25%, 28%, 31%, 34%, 37%, 40% |
+| **Rocket** | unlocked by clearing Stage 1 | — (the unlock itself) |
+| Rocket time | once the Rocket is unlocked | 3.2, 3.7, 4.2, 4.7, 5.2, 5.7 s |
+| Rocket recharge (coins to charge; was Rocket fuel) | once the Rocket is unlocked | 25, 23, 21, 19, 17, 15 |
+| **Spare helmet** | unlocked by clearing Stage 2 | — (start every climb with a helmet) |
+| **Glider** | unlocked by clearing Stage 3 | level 1: one glide per climb; level 2 (6,000 coins): two |
 
-Each track shows its level dots, what the next level gives ("10 s → 12 s") and the price; the buy button is disabled when coins are short, and shows MAX at level 5. Buying takes effect on the next run.
+- **Locked gear** shows as a card with a padlock and what unlocks it ("Clear Stage 1 to unlock"); the Rocket time and Rocket recharge cards stay hidden until the Rocket is unlocked.
+- **While the Rocket is locked:** no boost meter in the HUD, coins don't charge it, the rocket missions aren't offered and the rocket trophy can only be earned in a Weekly Climb.
+- **Weekly Climb:** gear applies there too, except that the rocket always works in the Weekly Climb (at the player's levels, level 0 when still locked), so every twist, Rocket Week included, is the same for everyone.
+- **Existing saves:** Rocket time and Rocket fuel levels already bought are kept and apply once the Rocket is unlocked (and in the Weekly Climb). Nobody starts with the Rocket unlocked.
+- Each track shows its level dots, what the next level gives ("10 s → 12 s") and the price; the buy button is disabled when coins are short, and shows MAX at the top level. Buying takes effect on the next climb.
 
 **Climbers** (cosmetic only, colour variants of the code-drawn climber):
 

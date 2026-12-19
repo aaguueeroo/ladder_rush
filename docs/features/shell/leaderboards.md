@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: shipped
+status: in-progress
 updated: 2026-12-19
 ---
 
@@ -10,7 +10,8 @@ updated: 2026-12-19
 
 ## Behavior
 
-- **MY BEST:** the top 10 runs on this phone, with names.
+- **MY BEST:** the top 10 climbs on this phone, with names; a building climb's row also names its building and stage ("Grand Hotel · Stage 2"), a weekly one says Weekly.
+- **World leaderboard:** the Weekly Climb's endless height, as since Phase 1. A second, optional platform leaderboard **Highest stage** (score = (stage − 1) × 5 + buildings cleared in it) is submitted on every clear when its ID is set in `lib/services/game_services_config.dart`; empty ID, nothing is sent.
 - **WORLD:** Game Center (iOS) / Google Play Games (Android) top 10 plus the player's own rank, and SEE ALL for the platform screen. Signs in at launch once the menu is idle; a SIGN IN button when signed out. Setup steps: `docs/LEADERBOARD_SETUP.md`.
 - The WORLD tab is hidden while the world leaderboard isn't configured (no store IDs yet).
 - The list area has a fixed height, so switching tabs doesn't move anything; loading shows skeleton rows; the player's own row is highlighted in gold.

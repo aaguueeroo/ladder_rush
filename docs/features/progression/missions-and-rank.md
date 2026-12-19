@@ -24,9 +24,11 @@ There are always **3 active missions**, shown with progress bars on the menu, th
   - Dodge 4 × s flower pots in total
   - Get 5 × s close calls in one run
   - Reach a ×3 combo (ranks 1–5) or ×5 (rank 6 and up) in one run
-  - Trigger 2 rocket boosts in one run
+  - Trigger 2 rocket boosts in one run (only offered once the Rocket is unlocked)
   - Use 2 helmets in total
-  - Reach a zone you've never reached (only offered while one is left)
+  - Reach a zone you've never reached, in a Weekly Climb (only offered while one is left)
+  - Clear {n} buildings in total, n = 1 × s rounded, capped at 5 (building climbs)
+  - Reach 75% of your current building in one climb (only offered while it isn't cleared)
   - Play 3 runs in total
   - Climb 1,500 × s m in total
 - Never two missions of the same type at once. Missions don't progress during the tutorial.

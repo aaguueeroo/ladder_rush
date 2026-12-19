@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: shipped
+status: in-progress
 updated: 2026-12-19
 ---
 
@@ -26,7 +26,7 @@ The main climb is no longer endless: every climb is on **one building with a roo
 - **Hazards by building, not by altitude.** A building's newest hazard appears from 20% of its height (so each climb starts calm), the older ones from the start; the newest is twice as likely as each older one, as zone hazards are today. All spawner fairness rules hold (never three columns blocked, warnings, gust clear floors). The first-meeting hint pills work as before.
 - **The roof.** The last 2 floors below the roof have no hazards and no bare wall. When the climber reaches the roof height the climb ends **as a success**: the climber pulls up onto the rooftop (0.8 s), a **ROOFTOP!** banner, confetti, the `zone` sound and a heavy haptic, and a **roof bonus** of 50 × building number coins (flies into the coin chip). Then the **building-cleared** screen (see Game over below). Hazards above the roof are never generated; the rooftop is drawn above the last floor (each building has its own).
 - **Quarter marks** replace altitude zones in the main climb: at 25%, 50% and 75% of the height a small banner ("HALFWAY · 75 m to go", "25% · …") with 10 × building number coins. The "100 m" pops stay.
-- **The current building.** The player always climbs the first building they haven't cleared. Cleared buildings can't be climbed again in Stage 1 (with Phase 2 skills resetting per building there is nothing to gain). After the Sky Palace, until Phase 3 exists, the Sky Palace stays the current building and can be climbed again for coins (with "Stage 1 cleared" shown on the map).
+- **The current building.** The player always climbs the first building of the current stage they haven't cleared. Cleared buildings of the current stage can't be climbed again. Clearing the Sky Palace clears the stage (see Stages after the first).
 - **Best per building.** The best height on each building is saved; the menu, HUD and game over show it as a percentage of the roof.
 - **Fall = progress kept.** Falling ends the climb as today (Second Wind, game over, coins banked). The building's best stays.
 - **The city map.** The menu's building line (with a MAP tag) opens the stage's map: the five buildings side by side as a skyline, small to tall, each with its name and state: cleared (a flag on its roof), current (its best % and a "You are here" marker), locked (a silhouette with a padlock). Tap the current one to start climbing it. The map is also shown, animated, after a building is cleared (the flag goes up, the marker walks to the next building).
@@ -49,6 +49,38 @@ Each building has its own code-drawn look, so climbing the next one feels new. C
 | Office Tower | blue glass curtain wall with steel mullions | flush glass, cold light | antenna and a company sign (no real brand) | taxis, a plaza; afternoon sky |
 | Grand Hotel | sandstone with gold trim | a fanlight arch above each window, sill planters | a lit hotel sign "GRAND" and a flag | doorman canopy, red carpet; sunset |
 | Sky Palace | dark tinted glass between marble pillars | a gold line inside the cream frames, sill planters | helipad and an infinity pool | the city lights far below; dusk |
+
+### Stages after the first
+
+**Stage clear.** Clearing the Sky Palace clears the stage. After the ROOFTOP! arrival: a **STAGE {n} CLEARED!** celebration (big confetti, the `new_best` sound, a heavy haptic), then the **stage reward** card (what was unlocked, its coins flying into the balance), then the city map of the next stage, starting at its Corner House. Skills start again as on any new building; gear is kept for ever.
+
+**Stage rewards** (paid once per stage):
+
+| Stage cleared | Reward |
+|---|---|
+| 1 | **Rocket** unlocked (gear) + 1,000 coins |
+| 2 | **Spare helmet** unlocked (gear): every climb starts wearing a helmet + 2,000 coins |
+| 3 | **Glider** unlocked (gear): once per climb, a hit that would end the climb (not Out of grip, not Too far to jump) becomes a glide back to the wall: the hazard is removed, 1.5 s invulnerability, a GLIDE! pop + 3,000 coins |
+| 4 and later | 1,000 × stage coins and a stage badge in TROPHIES ("Stage 5") |
+
+**Stages 2 and later** are the same five buildings, in a new **season** (the looks keep their shapes; wall tint, sky, street and rooftop details change; holds keep their contrast; colours as new Palette entries):
+- Stage 2 **Autumn**: orange leaves on sills, rooftops and street, warm hazy sky.
+- Stage 3 **Winter**: snow caps on cornices, rooftops and street, cold sky, light snowfall (decoration only, a few flakes, no per-frame garbage).
+- Stage 4 **Rainy night**: a wet sheen on the wall, puddles, a dark sky with lit windows, light rain streaks.
+- Then the cycle repeats (Stage 5 Autumn…), the stage number always shown. Stage 1 is the summer look built in Phase 1.
+
+Each stage is harder:
+- **Taller:** roof height × (1 + 0.25 × (stage − 1)), capped at × 2.5, rounded to 5 m (Stage 2: 75, 190, 375, 625, 1,000 m). Milestones and the calm floors follow the new height.
+- **Faster:** the start and roof difficulty + 0.08 × (stage − 1), each capped at 1.0; once both reach 1.0, top speed grows by 3% per further stage, capped at `kMaxClimbSpeed`.
+- **More hazards:** each building's hazard list starts one building earlier per stage (Stage 2's Corner House has pigeons and the cradle; Stage 3's has gusts too…), capped at the full list; **space junk** joins the Grand Hotel and the Sky Palace from Stage 2 (it was weekly-only).
+- **Longer gaps:** long gaps (see [[building-skills]]) start one building earlier per stage too.
+- **Prices and coins:** skill prices × (1 + 0.5 × (stage − 1)); the roof bonus and milestone coins × stage. The pacing simulation covers Stages 2 and 3 with the same per-building targets.
+
+**Map and menu.** The map's title shows the stage and its season ("Stage 2 · Autumn"); the menu's building line too ("Stage 2 · Apartment Block · best 62%"). The idle building behind the menu wears the season.
+
+**Save.** `stage` (1…) and `stageRewardsClaimed`. Clearing a stage moves to the next stage's Corner House and resets `buildingsCleared` for it; the per-building bests are kept per stage. Existing saves are on Stage 1.
+
+**Debug.** `--dart-define=STAGE=n` makes stage n the current one in debug builds.
 
 ## Copy
 
@@ -670,6 +702,8 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 - Design: the city map on an iPhone SE and a Pro Max: it scrolls sideways with the current building centred and the next one peeking in; every name fits in 2 lines; the three states are told apart in greyscale (flag, marker, padlock silhouette); the clear animation (flag, unlock, walk) and its skip; the Stage 1 ribbon after the Sky Palace; a locked tap shakes the padlock and shows the toast above the card's bottom, not over CLIMB!.
 - Design: the menu's building button at 1.6× (wraps, the MAP tag stays right) and its dot after going Home from the building-cleared screen; the HUD progress chip never changes width while climbing.
 - Regression: Weekly Climb keeps the zone facades, altitude sky, zone banners and the BEST chip in meters.
+
+- Phase 3, stages: unit — stage height, pace and hazard-list formulas, seasons cycle, rewards paid once, stage clear moves to Stage 2's Corner House with skills at 0 and gear kept, save migration (existing saves on Stage 1), `STAGE` debug define. Play: clear the Sky Palace (`START_METERS`), see STAGE 1 CLEARED!, the Rocket reward card, the autumn map; climb Stage 2's Corner House (75 m, pigeons) in autumn; check winter and rainy night looks with `STAGE=3` / `STAGE=4`.
 
 ---
 
