@@ -990,6 +990,14 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
           hazard.reached = true;
           _judgeDodge(hazard);
         }
+        if (hazard is NeonSign &&
+            hazard.passingDark &&
+            hazard.isBehind(player)) {
+          // Passed under it dark, unhurt.
+          hazard.passingDark = false;
+          stats.neonDarkPassed++;
+          _checkMissions();
+        }
       }
       if (!e.overlaps(left, top, right, bottom)) continue;
 
@@ -1000,6 +1008,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       if (e is! Hazard) continue;
       final Hazard hazard = e;
       if (!hazard.hits(player)) continue;
+      // Lit while the climber is under it: not a dark pass.
+      if (hazard is NeonSign) hazard.passingDark = false;
 
       if (isBoosting || _invulnerable > 0) {
         if (isBoosting) _smash(e);
@@ -1055,9 +1065,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     switch (hazard.dodge) {
       case Dodge.lane:
         if (hazard.coversLane(player.lane)) {
-          // A neon sign passed on its own ladder while dark.
-          if (hazard is NeonSign && !hazard.isLit) stats.neonDarkPassed++;
-          _checkMissions();
+          // Under a dark neon sign on its ladder: counted once passed.
+          if (hazard is NeonSign && !hazard.isLit) hazard.passingDark = true;
           return;
         }
         if (hazard is Pot) stats.potsDodged++;

@@ -394,6 +394,14 @@ class NeonSign extends Entity with Hazard, Telegraphed {
 
   bool get isLit => _cycle % _period < kNeonOnTime;
 
+  /// Set by the game: the climber went under it on its ladder while it was
+  /// dark and it hasn't touched them lit since. Counted once it's behind.
+  bool passingDark = false;
+
+  /// Its upper edge is below the climber: passed.
+  bool isBehind(Player player) =>
+      screenY - hitSize.height / 2 > player.hitBottom;
+
   @override
   Size get hitSize => const Size(_neonHalfW * 2, 60);
 

@@ -266,9 +266,8 @@ void main() {
     });
   });
 
-  testWidgets('a neon sign only hurts while lit; passing it dark counts', (
-    tester,
-  ) async {
+  testWidgets('a neon sign only hurts while lit; passing it dark counts '
+      'once it is behind the climber, unhurt', (tester) async {
     final game = await pumpGame(tester);
     game.startRun(startMeters: 1000);
     await emptyWorld(tester, game);
@@ -278,9 +277,30 @@ void main() {
     final sign = NeonSign(0, game.distance + 150, phase: kNeonOnTime);
     game.world.add(sign);
     await tester.pump();
+    final addedAt = game.elapsed;
     await advanceUntil(tester, game, () => sign.reached, seconds: 1);
+    final toReach = game.elapsed - addedAt;
     expect(sign.isLit, isFalse);
-    await advance(tester, game, 0.2);
+    expect(game.stats.neonDarkPassed, 0, reason: 'still under it');
+    await advanceUntil(tester, game, () => sign.isBehind(game.player));
+    await advance(tester, game, 1 / 60);
+    expect(game.status.value, GameStatus.playing);
+    expect(game.stats.neonDarkPassed, 1);
+
+    // Dark when it reaches the climber, lit while they're still under it:
+    // the helmet saves them, but it isn't a dark pass.
+    game.player.hasShield = true;
+    final late = NeonSign(
+      0,
+      game.distance + 150,
+      phase: kNeonOnTime + kNeonOffTime - toReach - 0.05,
+    );
+    game.world.add(late);
+    await tester.pump();
+    await advanceUntil(tester, game, () => late.reached, seconds: 1);
+    expect(late.isLit, isFalse);
+    await advance(tester, game, 0.5);
+    expect(game.player.hasShield, isFalse, reason: 'it lit up on the climber');
     expect(game.status.value, GameStatus.playing);
     expect(game.stats.neonDarkPassed, 1);
   });
