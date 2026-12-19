@@ -998,6 +998,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     final parts = [
       if (r.coinsPicked > 0) '${formatCount(r.coinsPicked)} picked up',
       if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
+      if (r.bigJumpCoins > 0) '${formatCount(r.bigJumpCoins)} big jumps',
       if (r.roofCoins > 0) '${formatCount(r.roofCoins)} roof bonus',
       if (r.milestoneCoins > 0) '${formatCount(r.milestoneCoins)} milestones',
       if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
