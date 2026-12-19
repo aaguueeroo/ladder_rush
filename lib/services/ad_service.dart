@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'ads_config.dart';
+import 'progress_repository.dart';
 
 /// How a rewarded video ended.
 enum VideoResult {
@@ -72,12 +73,20 @@ class NoRewardedAds implements RewardedAds {
 /// Nothing loads before consent is settled. Videos are requested as
 /// non-personalized unless consent was obtained or isn't required (the
 /// consent string then decides). No advertising ID is asked for on iOS.
+/// Supporters (no videos for good) never start the SDK, the consent form
+/// or a load; becoming one mid-session stops loading at once.
 class GoogleRewardedAds implements RewardedAds {
+  GoogleRewardedAds({required this._progress}) {
+    _progress.addListener(_onProgress);
+  }
+
+  final ProgressStore _progress;
   final _ready = ValueNotifier(false);
   final _privacy = ValueNotifier(false);
   final _consent = Completer<void>();
   RewardedAd? _ad;
   bool _started = false;
+  bool _initialized = false;
   final _loading = ValueNotifier(false);
   bool _personalized = false;
   int _failures = 0;
@@ -100,21 +109,48 @@ class GoogleRewardedAds implements RewardedAds {
     if (_started) return _consent.future;
     _started = true;
     _loading.value = true;
+    await _progress.ready;
+    if (_adFree) {
+      _loading.value = false;
+      _consent.complete();
+      return;
+    }
     try {
       await _gatherConsent();
     } catch (e) {
       if (kDebugMode) debugPrint('Ad consent failed: $e');
     }
     if (!_consent.isCompleted) _consent.complete();
+    if (!await _initializeIfAllowed()) _loading.value = false;
+  }
+
+  bool get _adFree => _progress.isLoaded && _progress.value.supporter;
+
+  /// Starts the SDK and the first load once consent allows ads. True when
+  /// a load is on its way.
+  Future<bool> _initializeIfAllowed() async {
+    if (_initialized) return true;
     try {
-      if (await ConsentInformation.instance.canRequestAds()) {
-        await MobileAds.instance.initialize();
-        _load(starting: true);
-        return;
+      if (_adFree || !await ConsentInformation.instance.canRequestAds()) {
+        return false;
       }
+      await MobileAds.instance.initialize();
+      _initialized = true;
+      _load(starting: true);
+      return true;
     } catch (e) {
       if (kDebugMode) debugPrint('Starting ads failed: $e');
+      return false;
     }
+  }
+
+  /// The Supporter Pack arrived: drop the loaded video, load no more.
+  void _onProgress() {
+    if (!_adFree) return;
+    _retry?.cancel();
+    _ad?.dispose();
+    _ad = null;
+    _ready.value = false;
     _loading.value = false;
   }
 
@@ -162,7 +198,7 @@ class GoogleRewardedAds implements RewardedAds {
   }
 
   void _load({bool starting = false}) {
-    if ((_loading.value && !starting) || _ad != null) return;
+    if (_adFree || (_loading.value && !starting) || _ad != null) return;
     _loading.value = true;
     _retry?.cancel();
     RewardedAd.load(
@@ -170,6 +206,11 @@ class GoogleRewardedAds implements RewardedAds {
       request: AdRequest(nonPersonalizedAds: !_personalized),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          if (_adFree) {
+            ad.dispose();
+            _loading.value = false;
+            return;
+          }
           _failures = 0;
           _ad = ad;
           _ready.value = true;
@@ -224,6 +265,8 @@ class GoogleRewardedAds implements RewardedAds {
       );
       final ok = await done.future;
       await _readConsent();
+      // Consent just allowed ads: start them in this session.
+      await _initializeIfAllowed();
       return ok;
     } catch (e) {
       if (kDebugMode) debugPrint('Privacy options failed: $e');

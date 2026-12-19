@@ -49,7 +49,7 @@ Legal basis: your consent for personalised ads and for storing or reading inform
 - How Google uses data from apps: https://policies.google.com/technologies/partner-sites
 - Google's privacy policy: https://policies.google.com/privacy
 
-If you buy the Supporter Pack, no more videos are requested.
+If you own the Supporter Pack, the game does not start Google's ads SDK or its consent form at all, and no videos are requested.
 
 ## Purchases: the Supporter Pack
 
@@ -75,7 +75,7 @@ Apple and Google may process data in the United States and other countries. They
 
 ## Children
 
-Ladder Rush is a game for a general audience and is not directed at children under 13 (under 14 in Spain). Where a player under that age plays, the videos are requested as non-personalised and we do not knowingly collect personal data from them.
+Ladder Rush is a game for a general audience and is not directed at children under 13 (under 14 in Spain). We do not knowingly collect personal data from children.
 
 ## Your rights
 

@@ -44,7 +44,7 @@ void main() {
       progress: progress,
       feedback: FeedbackService(settings: () => progress.value.settings),
       online: GamesServicesLeaderboard(),
-      ads: GoogleRewardedAds(),
+      ads: GoogleRewardedAds(progress: progress),
       pack: pack,
     ),
   );
