@@ -14,6 +14,7 @@ import 'design.dart';
 import 'format.dart';
 import 'name_dialog.dart';
 import 'supporter_pack_dialog.dart';
+import 'trophies_screen.dart';
 import 'widgets.dart';
 
 /// The settings sheet from the menu's gear: sound, vibration, motion, the
@@ -192,6 +193,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               const _SectionLabel('HOW YOU FELL'),
               const SizedBox(height: 8),
               _falls(p.stats.falls),
+              const SizedBox(height: 12),
+              TrophiesRow(game: game),
               const SizedBox(height: 24),
               ValueListenableBuilder(
                 valueListenable: game.ads.privacyOptionsRequired,

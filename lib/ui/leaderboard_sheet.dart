@@ -5,6 +5,7 @@ import '../game/palette.dart';
 import '../services/online_leaderboard.dart';
 import '../services/score_repository.dart';
 import 'design.dart';
+import 'trophies_screen.dart';
 import 'widgets.dart';
 
 /// "TOP CLIMBERS": the world (Game Center / Play Games) and the climbs on
@@ -92,6 +93,8 @@ class _LeaderboardState extends State<_Leaderboard> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            TrophiesRow(game: widget.game),
             const SizedBox(height: 16),
             Row(
               children: [

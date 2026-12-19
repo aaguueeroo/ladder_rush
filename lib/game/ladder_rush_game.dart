@@ -15,6 +15,7 @@ import '../services/online_leaderboard.dart';
 import '../services/progress_repository.dart';
 import '../services/score_repository.dart';
 import '../services/supporter_pack.dart';
+import 'achievements.dart';
 import 'close_call.dart';
 import 'components/building.dart';
 import 'components/effects.dart';
@@ -67,6 +68,7 @@ class RunResult {
     this.coinsPicked = 0,
     this.closeCallCoins = 0,
     this.zoneCoins = 0,
+    this.trophyCoins = 0,
     this.rankUp,
     this.missionsBefore = const [],
     this.missions = const [],
@@ -83,6 +85,12 @@ class RunResult {
   final int coinsPicked;
   final int closeCallCoins;
   final int zoneCoins;
+
+  /// Trophies unlocked in the climb: in [coins], never doubled.
+  final int trophyCoins;
+
+  /// What the game-over ×2 doubles: what the climb itself earned.
+  int get doubleableCoins => coins - trophyCoins;
 
   /// The rank-up the climb earned, already claimed and banked.
   final RankUp? rankUp;
@@ -273,6 +281,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   int _coinsPicked = 0;
   int _closeCallCoins = 0;
   int _zoneCoins = 0;
+  int _trophyCoins = 0;
+  int _bankedPigeons = 0;
+  int _bankedGaps = 0;
   int _lastMilestone = 0;
   bool _usedSecondWind = false;
 
@@ -465,7 +476,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _bankedSeconds = 0;
     _rocketZoom = 0;
     _coinsTowardBoost = 0;
-    _coinsPicked = _closeCallCoins = _zoneCoins = 0;
+    _coinsPicked = _closeCallCoins = _zoneCoins = _trophyCoins = 0;
+    _bankedPigeons = _bankedGaps = 0;
     _usedSecondWind = false;
     _secondWindEarned = false;
     _coinsDoubled = false;
@@ -648,10 +660,14 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         seconds: _runSeconds - _bankedSeconds,
         missions: missions ?? _tracker?.kept,
         cause: cause,
+        pigeonsDucked: stats.pigeonsDucked - _bankedPigeons,
+        gapsJumped: stats.gapsJumped - _bankedGaps,
       ),
     );
     _bankedCoins = coins.value;
     _bankedSeconds = _runSeconds;
+    _bankedPigeons = stats.pigeonsDucked;
+    _bankedGaps = stats.gapsJumped;
   }
 
   // --------------------------------------------------------------- input
@@ -1103,6 +1119,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   }
 
   void _checkMissions() {
+    _checkTrophies();
     final tracker = _tracker;
     if (tracker == null) return;
     final done = tracker.check(stats);
@@ -1110,6 +1127,36 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       _events.add(MissionCompleted(done[i]));
       feedback
         ..play(Sfx.mission)
+        ..haptic(HapticLevel.medium);
+    }
+  }
+
+  /// Trophies this climb earned: unlocked in the store at once (never
+  /// paid twice), their coins added to the climb's, a toast each.
+  void _checkTrophies() {
+    if (inTutorial || !progress.isLoaded) return;
+    final p = progress.value;
+    if (p.trophies.length == Trophy.values.length) return;
+    final met = trophiesMet(
+      p,
+      TrophyFacts.of(
+        p,
+        best: best,
+        run: stats,
+        unbanked: (
+          pigeons: stats.pigeonsDucked - _bankedPigeons,
+          gaps: stats.gapsJumped - _bankedGaps,
+        ),
+      ),
+    );
+    for (var i = 0; i < met.length; i++) {
+      final t = met[i];
+      if (!progress.unlockTrophy(t)) continue;
+      _trophyCoins += t.coins;
+      _addCoins(t.coins);
+      _events.add(TrophyUnlocked(t));
+      feedback
+        ..play(Sfx.trophy)
         ..haptic(HapticLevel.medium);
     }
   }
@@ -1308,6 +1355,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       coinsPicked: _coinsPicked,
       closeCallCoins: _closeCallCoins,
       zoneCoins: _zoneCoins,
+      trophyCoins: _trophyCoins,
       rankUp: rankUp,
       missionsBefore: _missionsAtStart,
       missions: missions ?? _missionsAtStart,
@@ -1353,7 +1401,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     return status.value == GameStatus.gameOver &&
         r != null &&
         !_coinsDoubled &&
-        r.coins >= kDoubleCoinsMinCoins;
+        r.doubleableCoins >= kDoubleCoinsMinCoins;
   }
 
   /// Banks the last climb's coins once more: after a video, or at once for
@@ -1369,7 +1417,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       return result == VideoResult.earned ? VideoResult.failed : result;
     }
     _coinsDoubled = true;
-    progress.addCoins(r.coins);
+    progress.addCoins(r.doubleableCoins);
     return result;
   }
 
@@ -1485,6 +1533,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       ..reset()
       ..meters = meters
       ..zoneIndex = zone;
+    _bankedPigeons = _bankedGaps = 0;
     _missionsAtStart = progress.value.missions;
     _tracker = MissionTracker(_missionsAtStart);
   }

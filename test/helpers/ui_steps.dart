@@ -9,8 +9,8 @@ import 'game_harness.dart';
 // Steps shared by the screen tests: a settled player, taps by what the
 // screen reader says, and waiting frame by frame.
 
-/// A player who has done the tutorial and claimed today's reward, so the
-/// daily popup stays away.
+/// A player who has done the tutorial, claimed today's reward and has
+/// every trophy, so neither the daily nor the trophies popup shows.
 Progress settledProgress({
   int coins = 0,
   String? name = 'Bo',
@@ -20,6 +20,8 @@ Progress settledProgress({
   coins: coins,
   playerName: name,
   missions: missions,
+  trophies: allTrophies,
+  trophiesBackfilled: true,
   daily: DailyState(day: 1, lastClaimDay: DailyState.dayNumber(DateTime.now())),
 );
 

@@ -66,7 +66,9 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   bool _missionCoinsIn = false;
   _Double _double = _Double.none;
   int get _coinsShown =>
-      (_coinsCounted ? r.coins * (_double.doubled ? 2 : 1) : 0) +
+      (_coinsCounted
+          ? r.coins + (_double.doubled ? r.doubleableCoins : 0)
+          : 0) +
       (_missionCoinsIn ? r.missionCoins : 0);
 
   /// Sampled once, when the screen opens: a supporter's automatic ×2, or
@@ -280,7 +282,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         : _newBest
         ? 'New best!'
         : '${r.previousBest - r.meters} meters to your best.';
-    final total = r.totalCoins + (_double.doubled ? r.coins : 0);
+    final total = r.totalCoins + (_double.doubled ? r.doubleableCoins : 0);
     final coins = total == 0
         ? 'No coins this time.'
         : switch (_double) {
@@ -508,9 +510,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
       if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
       if (r.missionCoins > 0) '${formatCount(r.missionCoins)} missions',
-      if (_double == _Double.video) '${formatCount(r.coins)} doubled',
+      if (r.trophyCoins > 0) '${formatCount(r.trophyCoins)} trophies',
+      if (_double == _Double.video) '${formatCount(r.doubleableCoins)} doubled',
       if (_double == _Double.supporter)
-        '${formatCount(r.coins)} supporter bonus',
+        '${formatCount(r.doubleableCoins)} supporter bonus',
     ];
     final onlyPicked =
         parts.length == 1 && r.coinsPicked > 0 && !_double.doubled;

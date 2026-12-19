@@ -291,3 +291,6 @@ Screen readers read "×5" as "times 5": the goal "Reach a ×5 combo" is spoken a
 - Pure Dart `lib/game/achievements.dart` (definitions + evaluator over `Progress` and `RunStats`); state in the progress store.
 - **One-climb skill goals have no progress bar** on purpose: a "best ever" bar would look like kept progress.
 - The medallion tints match the mission categories; the star is reserved for the Supporter Pack.
+- **Trophy coins are never doubled:** the game-over ×2 doubles `RunResult.doubleableCoins` (the climb's coins without its trophies).
+- **Lifetime pigeons and gaps** are counted from this version on (`PlayStats`); the backfill can't know older ones. A climb banked mid-way (the app going to the background) adds only what it hadn't banked yet.
+- **Who pays:** an unlock inside a climb goes through the game (toast, coins in the climb); any other change to the progress store is checked by the store itself after the backfill, paid to the balance and sent on `trophiesUnlocked` for the bottom toast.

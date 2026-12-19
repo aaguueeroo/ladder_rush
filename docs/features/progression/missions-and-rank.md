@@ -33,6 +33,7 @@ There are always **3 active missions**, shown with progress bars on the menu, th
 
 ## Design
 
+- **Achievements** ([[achievements]]): trophy toasts share the mission toast slot's queue.
 - **Zone hazards** ([[zone-hazards]]): the toast slot also shows hint pills, which go first; two more mission types (gusts, dark neon signs).
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.

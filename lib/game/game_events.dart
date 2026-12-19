@@ -1,3 +1,4 @@
+import 'achievements.dart';
 import 'missions.dart';
 import 'zone_hazards.dart';
 
@@ -56,4 +57,11 @@ class HazardHintShown extends GameEvent {
 
   /// True once the hazard is behind the climber.
   final bool Function() isPast;
+}
+
+/// A trophy unlocked mid-climb; its coins are in the climb's.
+class TrophyUnlocked extends GameEvent {
+  const TrophyUnlocked(this.trophy);
+
+  final Trophy trophy;
 }

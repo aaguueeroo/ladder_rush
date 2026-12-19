@@ -16,6 +16,7 @@ import 'missions_panel.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
 import 'supporter_pack_dialog.dart';
+import 'trophies_screen.dart';
 import 'widgets.dart';
 
 /// The home screen over the idle building: start a climb in one tap. The
@@ -113,6 +114,25 @@ class _MenuOverlayState extends State<MenuOverlay>
     for (final id in p.newUnlocks) {
       if (_toasted.add(id)) {
         Toast.show(context, '${climberById(id).name} unlocked!');
+      }
+    }
+    // Once after the update, before the daily reward: what past progress
+    // already earned.
+    if (!p.trophiesBackfilled) {
+      final best = await _best;
+      if (!mounted) return;
+      // The coins are banked now and fly in on COLLECT.
+      _coinChip.currentState?.hold();
+      final earned = game.progress.backfillTrophies(best: best);
+      if (earned.isEmpty) _coinChip.currentState?.release();
+      if (earned.isNotEmpty) {
+        await showBackfillPopup(
+          context,
+          game: game,
+          trophies: earned,
+          chip: _coinChip,
+        );
+        if (!mounted || game.status.value != GameStatus.menu) return;
       }
     }
     if (game.progress.dailyOffer != null && !p.supporter) {
@@ -321,6 +341,7 @@ class _MenuOverlayState extends State<MenuOverlay>
     final done = p.missions.where((m) => m.isDone).length;
     final rankUp = p.rankUpReady;
     final shopDot = p.shopHasNews;
+    final trophyDot = p.newTrophies.isNotEmpty;
     return Column(
       children: [
         SizedBox(
@@ -367,7 +388,8 @@ class _MenuOverlayState extends State<MenuOverlay>
             SquareIconButton(
               icon: Icons.emoji_events_rounded,
               label: 'SCORES',
-              semanticLabel: 'Scores',
+              semanticLabel: trophyDot ? 'Scores, new trophy' : 'Scores',
+              dot: trophyDot,
               onTap: () => showLeaderboard(context, game),
             ),
           ],

@@ -11,6 +11,7 @@ import '../game/palette.dart';
 import 'design.dart';
 import 'hazard_copy.dart';
 import 'mission_copy.dart';
+import 'trophies_screen.dart';
 import 'widgets.dart';
 
 /// One pill of the slot.
@@ -98,6 +99,10 @@ class _SlotToastsState extends State<SlotToasts>
         lineAlpha: 0.8,
       ),
       'Mission complete! ${missionDescription(mission)}',
+    ),
+    TrophyUnlocked(:final trophy) => _SlotItem(
+      trophyPill(trophy),
+      trophySpoken(trophy),
     ),
     _ => null,
   };

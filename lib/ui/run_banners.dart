@@ -104,7 +104,10 @@ class _BannerQueueState extends State<BannerQueue>
         const Duration(milliseconds: 1600),
         "You're ready! $coins coins.",
       ),
-      CloseCallMade() || MissionCompleted() || HazardHintShown() => null,
+      CloseCallMade() ||
+      MissionCompleted() ||
+      HazardHintShown() ||
+      TrophyUnlocked() => null,
     };
     if (banner == null) return;
     if (_waiting.length >= _maxWaiting) _waiting.removeFirst();

@@ -18,6 +18,8 @@ updated: 2026-12-19
 
 ## Design
 
+- **Achievements** ([[achievements]]): a trophies row between the list area and the bottom buttons opens TROPHIES.
+
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
 
 **Purpose:** "How do I compare?" Your own row is found at once.
