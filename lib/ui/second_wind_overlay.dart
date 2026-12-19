@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
+import '../services/feedback.dart';
+import 'design.dart';
+import 'format.dart';
 import 'widgets.dart';
 
 /// "SECOND WIND?": continue the climb for coins, within 5 seconds.
@@ -19,16 +25,54 @@ class SecondWindOverlay extends StatefulWidget {
 }
 
 class _SecondWindOverlayState extends State<SecondWindOverlay>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// Taps are ignored at first, so a swipe in progress can't hit a button.
   static const _tapGuard = Duration(milliseconds: 300);
 
+  /// The coin chip counts the cost down before the dialog fades.
+  static const _payTime = Duration(milliseconds: 300);
+
+  late final SecondWindOffer? offer = widget.game.secondWindOffer;
   late final _ring = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: (kSecondWindSeconds * 1000) ~/ 1),
+    duration: Duration(milliseconds: (kSecondWindSeconds * 1000).round()),
   )..addStatusListener(_onRing);
-  final _opened = Stopwatch()..start();
+  late final _shown = AnimationController(
+    vsync: this,
+    duration: Motion.dialogIn,
+    reverseDuration: Motion.dialogOut,
+  )..forward();
+  late final AnimationController _punch;
+
+  /// False for the first [_tapGuard].
+  bool _armed = false;
+  Timer? _arming;
+  late int _balance = offer?.balance ?? 0;
+  int _secondsLeft = kSecondWindSeconds.ceil();
   bool _done = false;
+
+  LadderRushGame get game => widget.game;
+
+  @override
+  void initState() {
+    super.initState();
+    _punch = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+      value: 1,
+    );
+    _ring.addListener(_onTick);
+    _arming = Timer(_tapGuard, () => _armed = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final o = offer;
+      if (!mounted || o == null) return;
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Second wind. Continue for ${o.cost} coins, or choose No thanks.',
+        Directionality.of(context),
+      );
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -42,7 +86,10 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
 
   @override
   void dispose() {
+    _arming?.cancel();
     _ring.dispose();
+    _shown.dispose();
+    _punch.dispose();
     super.dispose();
   }
 
@@ -50,40 +97,65 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
     if (s == AnimationStatus.completed) _finish(accept: false);
   }
 
+  /// Each second the number punches, with a tick.
+  void _onTick() {
+    final left = (kSecondWindSeconds * (1 - _ring.value)).ceil();
+    if (left == _secondsLeft || left <= 0) return;
+    setState(() => _secondsLeft = left);
+    if (!reduceMotionOf(context)) _punch.forward(from: 0);
+    game.feedback
+      ..play(Sfx.countdown)
+      ..haptic(HapticLevel.light);
+  }
+
   void _tap({required bool accept}) {
-    if (_opened.elapsed < _tapGuard) return;
+    if (!_armed) return;
     _finish(accept: accept);
   }
 
-  void _finish({required bool accept}) {
-    if (_done) return;
+  Future<void> _finish({required bool accept}) async {
+    final o = offer;
+    if (_done || o == null) return;
     _done = true;
-    if (!accept || !widget.game.acceptSecondWind()) {
-      widget.game.declineSecondWind();
+    _ring.stop();
+    if (accept && o.canAfford) {
+      setState(() => _balance -= o.cost);
+      await Future<void>.delayed(_payTime);
     }
+    if (!mounted) return;
+    await _shown.reverse();
+    if (!accept || !game.acceptSecondWind()) game.declineSecondWind();
   }
 
   @override
   Widget build(BuildContext context) {
-    final offer = widget.game.secondWindOffer;
-    if (offer == null) return const SizedBox.shrink();
-    final toBest = offer.toBest;
+    final o = offer;
+    if (o == null) return const SizedBox.shrink();
+    final toBest = o.toBest;
     final paused = MediaQuery.accessibleNavigationOf(context);
-    return Container(
-      color: Palette.scrim,
-      alignment: Alignment.center,
-      child: Panel(
-        padding: const EdgeInsets.all(24),
-        child: Semantics(
-          liveRegion: true,
-          label:
-              'Second wind. Continue for ${offer.cost} coins, or choose '
-              'No thanks.',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    final reduce = reduceMotionOf(context);
+    final curve = CurvedAnimation(
+      parent: _shown,
+      curve: Curves.easeOutBack,
+      reverseCurve: Curves.linear,
+    );
+    return FadeTransition(
+      opacity: _shown,
+      child: Container(
+        color: Palette.scrim,
+        child: AnimatedBuilder(
+          animation: curve,
+          builder: (_, child) => Transform.scale(
+            scale: reduce || _shown.status == AnimationStatus.reverse
+                ? 1
+                : 0.85 + 0.15 * curve.value,
+            child: child,
+          ),
+          child: AppDialog(
             children: [
               const Text(
                 'SECOND WIND?',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w900,
@@ -91,94 +163,50 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
                 ),
               ),
               const SizedBox(height: 8),
-              StatChip(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CoinIcon(size: 20),
-                    const SizedBox(width: 6),
-                    Text('${offer.balance}'),
-                  ],
-                ),
-              ),
+              Center(child: CoinChip(coins: _balance)),
               const SizedBox(height: 16),
-              SizedBox.square(
-                dimension: 120,
-                child: AnimatedBuilder(
-                  animation: _ring,
-                  builder: (_, _) {
-                    final left = (kSecondWindSeconds * (1 - _ring.value))
-                        .ceil();
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox.expand(
-                          child: CircularProgressIndicator(
-                            value: 1 - _ring.value,
-                            strokeWidth: 10,
-                            color: Palette.uiAccent,
-                            backgroundColor: Palette.creamDeep,
-                          ),
-                        ),
-                        Semantics(
-                          label: paused ? 'Timer paused' : '$left seconds left',
-                          child: paused
-                              ? const Icon(
-                                  Icons.pause_rounded,
-                                  size: 48,
-                                  color: Palette.uiInk,
-                                )
-                              : OutlinedText('$left', size: 56),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+              Center(child: _ringView(paused)),
               const SizedBox(height: 16),
-              OutlinedText(
-                '${offer.meters}m',
-                size: 32,
-                color: Palette.uiAccent,
-              ),
+              OutlinedText('${o.meters}m', size: 32, color: Palette.uiAccent),
               if (toBest != null) ...[
                 const SizedBox(height: 4),
                 Text(
                   '${toBest}m to your best',
+                  textAlign: TextAlign.center,
+                  style: bodyTextStyle,
+                ),
+              ],
+              const SizedBox(height: 24),
+              ChunkyButton(
+                label: 'CONTINUE',
+                coins: o.cost,
+                semanticLabel: o.canAfford
+                    ? 'Continue for ${o.cost} coins'
+                    : 'Continue for ${o.cost} coins, you have '
+                          '${formatCount(o.balance)}',
+                big: true,
+                enabled: o.canAfford,
+                color: Palette.uiGold,
+                textColor: Palette.uiInk,
+                onPressed: () => _tap(accept: true),
+              ),
+              if (!o.canAfford) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'You have ${formatCount(o.balance)}',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: Palette.uiInk,
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
-              Semantics(
-                label: 'Continue for ${offer.cost} coins',
-                excludeSemantics: true,
-                child: ChunkyButton(
-                  label: 'CONTINUE · ${offer.cost}',
-                  big: true,
-                  color: Palette.uiGold,
-                  textColor: Palette.uiInk,
-                  onPressed: () => _tap(accept: true),
-                ),
-              ),
+              // Part 2: the "Watch ad" button goes here, 12 below.
               const SizedBox(height: 12),
-              SizedBox(
-                height: 44,
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => _tap(accept: false),
-                  child: Text(
-                    'No thanks',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: Palette.uiInk.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
+              QuietButton(
+                label: 'No thanks',
+                onPressed: () => _tap(accept: false),
               ),
             ],
           ),
@@ -186,4 +214,38 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
       ),
     );
   }
+
+  Widget _ringView(bool paused) => SizedBox.square(
+    dimension: 120,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        SizedBox.expand(
+          child: AnimatedBuilder(
+            animation: _ring,
+            builder: (_, _) => CircularProgressIndicator(
+              value: 1 - _ring.value,
+              strokeWidth: 10,
+              color: Palette.uiAccent,
+              backgroundColor: Palette.creamDeep,
+            ),
+          ),
+        ),
+        Semantics(
+          label: paused ? 'Timer paused' : '$_secondsLeft seconds left',
+          excludeSemantics: true,
+          child: paused
+              ? const Icon(Icons.pause_rounded, size: 48, color: Palette.uiInk)
+              : AnimatedBuilder(
+                  animation: _punch,
+                  builder: (_, child) => Transform.scale(
+                    scale: 1.2 - 0.2 * Curves.easeOut.transform(_punch.value),
+                    child: child,
+                  ),
+                  child: OutlinedText('$_secondsLeft', size: 56, stroke: 8),
+                ),
+        ),
+      ],
+    ),
+  );
 }
