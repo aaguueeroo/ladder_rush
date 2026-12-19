@@ -309,7 +309,10 @@ The short names for the stats are in [[settings-and-sound]].
 
 ## Screens
 
-(QA adds the screens as built.)
+![Run HUD: zone banner, coins, NEW BEST chip](screens/climbing-run-run-hud.png)
+
+Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

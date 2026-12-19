@@ -93,7 +93,10 @@ English only. Coins over 999 take a comma. `{n}` marks a number. "Day" is capita
 
 ## Screens
 
-(QA adds the screens as built.)
+![Daily reward, day 1](screens/daily-reward-daily-day1.png)
+
+Daily reward, day 1. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

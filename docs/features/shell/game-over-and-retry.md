@@ -156,7 +156,14 @@ The breakdown names the source in each part, so "50 zones" reads as "50 coins fr
 
 ## Screens
 
-(QA adds the screens as built.)
+![Game over after the first climb](screens/game-over-and-retry-gameover-first.png)
+
+Game over after the first climb. iPhone 18 Pro, iOS simulator.
+
+![Game over with a new best](screens/game-over-and-retry-gameover-new-best.png)
+
+Game over with a new best. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

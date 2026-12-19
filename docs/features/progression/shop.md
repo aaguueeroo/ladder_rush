@@ -225,7 +225,14 @@ Lucky finds shows only the chance in the card: it is the number players feel, an
 
 ## Screens
 
-(QA adds the screens as built.)
+![Upgrades tab, with coins short](screens/shop-shop-upgrades.png)
+
+Upgrades tab, with coins short. iPhone 18 Pro, iOS simulator.
+
+![Climbers tab](screens/shop-shop-climbers.png)
+
+Climbers tab. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

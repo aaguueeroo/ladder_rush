@@ -199,7 +199,14 @@ For the new-zone mission the count is 0 / 1 until it's done.
 
 ## Screens
 
-(QA adds the screens as built.)
+![Missions panel](screens/missions-and-rank-missions-panel.png)
+
+Missions panel. iPhone 18 Pro, iOS simulator.
+
+![Rank-up popup](screens/missions-and-rank-rank-up.png)
+
+Rank-up popup. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

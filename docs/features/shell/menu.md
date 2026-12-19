@@ -248,7 +248,10 @@ The player-facing word for a run is **climb** everywhere (CLIMB!, "Leave this cl
 
 ## Screens
 
-(QA adds the screens as built.)
+![Menu, rank 2 climber with best height](screens/menu-menu.png)
+
+Menu, rank 2 climber with best height. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

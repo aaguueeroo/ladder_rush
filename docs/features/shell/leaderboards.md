@@ -105,7 +105,10 @@ English only. Heights: "612m". `{n}` marks a number. The menu button that opens 
 
 ## Screens
 
-(QA adds the screens as built.)
+![Top climbers (this phone)](screens/leaderboards-leaderboard.png)
+
+Top climbers (this phone). iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 
