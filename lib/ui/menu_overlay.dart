@@ -52,6 +52,14 @@ class _MenuOverlayState extends State<MenuOverlay>
     _shown.forward().whenComplete(_settled);
   }
 
+  /// The shop covers the whole screen: the menu steps aside under it,
+  /// leaving the world, and comes back when it closes.
+  Future<void> _openShop() async {
+    _shown.reverse();
+    await showShop(context, game);
+    if (mounted && game.status.value == GameStatus.menu) _shown.forward();
+  }
+
   @override
   void dispose() {
     game.status.removeListener(_onStatus);
@@ -184,9 +192,14 @@ class _MenuOverlayState extends State<MenuOverlay>
     final next = best == null ? null : _nextZone(best);
     return Column(
       children: [
-        const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: OutlinedText('LADDER\nRUSH', size: 64, stroke: 10),
+        Semantics(
+          header: true,
+          label: 'Ladder Rush',
+          excludeSemantics: true,
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: OutlinedText('LADDER\nRUSH', size: 64, stroke: 10),
+          ),
         ),
         const SizedBox(height: 12),
         AnimatedOpacity(
@@ -301,7 +314,7 @@ class _MenuOverlayState extends State<MenuOverlay>
               label: 'SHOP',
               semanticLabel: shopDot ? 'Shop, something new to buy' : 'Shop',
               dot: shopDot,
-              onTap: () => showShop(context, game),
+              onTap: _openShop,
             ),
             const SizedBox(width: 16),
             SquareIconButton(
