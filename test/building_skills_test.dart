@@ -182,5 +182,26 @@ void main() {
       final events = spawner.generateUpTo(kUnitsPerMeter * 3000);
       expect(events.where((e) => e.floors > 1), isEmpty);
     });
+
+    test('a Weekly seed lays out exactly what it did before skills', () {
+      // The fingerprint of seed 202651's first 2,000m, taken on main before
+      // long gaps existed: everyone's week must stay the same climb.
+      final events =
+          (Spawner(random: math.Random(1))
+                ..reset(seed: 202651, course: const EndlessCourse()))
+              .generateUpTo(kUnitsPerMeter * 2000);
+      var hash = 17;
+      for (final e in events) {
+        for (final v in [
+          e.kind.index,
+          e.lane,
+          e.height.round(),
+          if (e.fromLeft) 1 else 0,
+        ]) {
+          hash = (hash * 31 + v) & 0x3fffffff;
+        }
+      }
+      expect((events.length, hash), (983, 331026111));
+    });
   });
 }

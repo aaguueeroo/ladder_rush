@@ -116,6 +116,23 @@ void main() {
       expect(game.status.value, GameStatus.playing);
     });
 
+    testWidgets('"Grip low" is said once: a coin over 20% doesn\'t say it '
+        'again', (tester) async {
+      final game = await _onBuilding(tester);
+      final events = <GameEvent>[];
+      game.events.listen(events.add);
+      game.startRun();
+      await emptyWorld(tester, game);
+      game.grip = kGripLowShare + 0.01;
+      await advanceUntil(tester, game, () => game.gripLow);
+      for (var i = 0; i < 5; i++) {
+        game.collectCoin();
+      }
+      expect(game.gripLow, isFalse);
+      await advanceUntil(tester, game, () => game.gripLow);
+      expect(events.whereType<GripLow>(), hasLength(1));
+    });
+
     testWidgets('no grip in the Weekly Climb', (tester) async {
       final game = await _onBuilding(tester);
       game.startRun(weekly: true);

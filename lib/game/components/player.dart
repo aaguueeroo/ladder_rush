@@ -212,9 +212,11 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
       laneVisual += (lane > laneVisual ? 1 : -1) * step;
     }
     if (jumpTime > 0) {
-      // Held at the top of the arc over a long gap.
-      final floor = holdJump ? kJumpTime / 2 : 0.0;
-      jumpTime = math.max(math.min(jumpTime, floor), jumpTime - dt);
+      // Over a long gap the jump comes up to the top of its arc and holds
+      // there.
+      jumpTime = holdJump
+          ? math.max(kJumpTime / 2, jumpTime - dt)
+          : math.max(0, jumpTime - dt);
     }
     if (duckTime > 0) duckTime = math.max(0, duckTime - dt);
     if (boostTime > 0) boostTime = math.max(0, boostTime - dt);

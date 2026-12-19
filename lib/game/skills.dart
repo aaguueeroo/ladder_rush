@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'config.dart';
 import 'json_read.dart';
+import 'nice_round.dart';
 
 /// The four skills bought between climbs, for the current building only
 /// (building-skills spec). The name is stored in the save: never rename
@@ -56,19 +57,6 @@ int? skillPrice(int level, int building) {
       math.pow(kSkillCostGrowth, level) *
       (1 + kSkillBuildingStep * building);
   return niceRound(raw);
-}
-
-/// [x] rounded to a number that reads well as a price: to 5 under 100, to
-/// 10 under 1,000, to 50 under 10,000, to 100 above.
-int niceRound(double x) {
-  final step = x < 100
-      ? 5
-      : x < 1000
-      ? 10
-      : x < 10000
-      ? 50
-      : 100;
-  return math.max(step, (x / step).round() * step);
 }
 
 /// [level] of [kMaxSkillLevel] along a straight line from [at0] to [atMax].

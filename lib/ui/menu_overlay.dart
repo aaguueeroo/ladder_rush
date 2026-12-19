@@ -473,7 +473,13 @@ class _MenuOverlayState extends State<MenuOverlay>
   /// reach.
   Widget _bottom() => Column(
     children: [
-      SkillsRow(key: _skills, game: game, chip: _coinChip, rollFrom: _rollFrom),
+      SkillsRow(
+        key: _skills,
+        game: game,
+        chip: _coinChip,
+        rollFrom: _rollFrom,
+        enabled: game.progress.isLoaded,
+      ),
       const SizedBox(height: _tileGap),
       SizedBox(
         width: double.infinity,

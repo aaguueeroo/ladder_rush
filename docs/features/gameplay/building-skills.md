@@ -36,7 +36,7 @@ On each building the climber trains from zero: four **skills**, bought with coin
 
 **Agility.** Leap time and close-call windows as in the table. When a pigeon would hit a climber who isn't ducking, a roll against the dodge chance: on success the climber ducks by themselves at the last moment, a **DODGE!** pop, no close call coins. Never during the tutorial.
 
-**Income.** Multiplies coins picked up, close calls, quarter-mark and roof bonuses. Not mission, trophy, daily or weekly coins.
+**Income.** Multiplies coins picked up, close calls, quarter-mark and roof bonuses. Not mission, trophy, daily or weekly coins. Income is coins only: the rocket still charges by a close call's coins before Income, as before.
 
 **Prices.** Each level costs more, and each building costs more than the one before: price(level k → k+1, building b) = round to a nice number of `kSkillBaseCost × kSkillCostGrowth^k × (1 + kSkillBuildingStep × b)`. The numbers are tuned with a pacing simulation (`tool/pacing_sim.dart`, a dart script that plays average climbs: average coins per metre and fall chance per metre from the current game, the skills' effects, buying the cheapest useful skill after each climb) to these targets:
 - The first roof (Corner House) on the 3rd to 5th climb.
