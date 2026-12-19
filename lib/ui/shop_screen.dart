@@ -18,8 +18,8 @@ import 'widgets.dart';
 
 /// The shop: upgrades and climbers bought with coins. Opening it clears
 /// the menu's SHOP dot.
-/// [showcase] opens it on the Climbers tab scrolled to show every card
-/// above the pinned button (store screenshots).
+/// [showcase] opens it on the Climbers tab without the pinned button, so
+/// every card shows whole (store screenshots).
 Future<void> showShop(
   BuildContext context,
   LadderRushGame game, {
@@ -183,7 +183,7 @@ class _ShopScreenState extends State<_ShopScreen> {
                         game: game,
                         progress: p,
                         chip: _chip,
-                        scrolledToEnd: widget.showcase,
+                        showcase: widget.showcase,
                       ),
               ),
             ),
@@ -538,13 +538,15 @@ class _ClimbersTab extends StatefulWidget {
     required this.game,
     required this.progress,
     required this.chip,
-    this.scrolledToEnd = false,
+    this.showcase = false,
   });
 
   final LadderRushGame game;
   final Progress progress;
   final GlobalKey<CoinChipState> chip;
-  final bool scrolledToEnd;
+
+  /// Store screenshots: no pinned button, so every card shows whole.
+  final bool showcase;
 
   @override
   State<_ClimbersTab> createState() => _ClimbersTabState();
@@ -554,35 +556,23 @@ class _ClimbersTabState extends State<_ClimbersTab> {
   /// The climber in use is focused when the shop opens.
   late String _focused = widget.progress.selectedClimber;
   final _cards = {for (final c in kClimbers) c.id: GlobalKey()};
-  final _scroll = ScrollController();
-  double _previewHeight = 0;
-  static const _previewMin = 150.0;
+
+  /// Showcase only: the height of everything else on screen (header, tabs,
+  /// name, both rows of cards), so the preview takes what is left and the
+  /// climber scales down to stay whole.
+  static const _showcaseRest = 780.0;
+
+  /// Showcase only: scrolled to the end, so the last row shows on short
+  /// screens too.
+  late final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    if (widget.scrolledToEnd) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _showAllCards());
-    }
-  }
-
-  /// Scrolls just enough for the last row's pictures to clear the pinned
-  /// button (names and status may stay under it), so the preview keeps as
-  /// much of the climber as it can.
-  void _showAllCards() {
-    final card = _cards[kClimbers.last.id]!.currentContext;
-    if (!_scroll.hasClients || card == null || !mounted) return;
-    final box = card.findRenderObject()! as RenderBox;
-    final cardBottom = box.localToGlobal(Offset(0, box.size.height * 0.45)).dy;
-    final media = MediaQuery.of(context);
-    final clear = media.size.height - (media.padding.bottom + _pinnedArea);
-    // The preview keeps at least its smallest height on screen: the
-    // climber stays the subject (on a short screen nothing scrolls).
-    final double to = (_scroll.offset + cardBottom - clear).clamp(
-      0.0,
-      math.min(_scroll.position.maxScrollExtent, _previewHeight - _previewMin),
-    );
-    _scroll.jumpTo(to);
+    if (!widget.showcase) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
   }
 
   /// The pinned button's area above the bottom inset, kept free at the end
@@ -642,10 +632,10 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     final size = MediaQuery.sizeOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final c = focused;
-    final double previewHeight = _previewHeight = (size.height * 0.26).clamp(
-      _previewMin,
-      260.0,
-    );
+    // The showcase keeps the preview small, so the cards fit below it.
+    final previewHeight = widget.showcase
+        ? (size.height - _showcaseRest).clamp(80.0, 260.0)
+        : (size.height * 0.26).clamp(150.0, 260.0);
     final freeAtZone = c.freeAtZone;
     final pack = widget.game.pack;
     final showPack = pack != null && !p.supporter;
@@ -659,7 +649,12 @@ class _ClimbersTabState extends State<_ClimbersTab> {
         ListView(
           controller: _scroll,
           // Room for the pinned button.
-          padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + _pinnedArea),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            0,
+            24,
+            bottom + (widget.showcase ? 16 : _pinnedArea),
+          ),
           children: [
             if (showPack) ...[
               ValueListenableBuilder(
@@ -744,7 +739,13 @@ class _ClimbersTabState extends State<_ClimbersTab> {
             ),
           ],
         ),
-        Positioned(left: 24, right: 24, bottom: bottom + 16, child: _action(c)),
+        if (!widget.showcase)
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: bottom + 16,
+            child: _action(c),
+          ),
       ],
     );
   }
