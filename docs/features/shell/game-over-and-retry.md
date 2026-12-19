@@ -22,6 +22,7 @@ From death to running again takes **one tap**.
 
 ## Design
 
+- **Buildings and stages** ([[buildings-and-stages]]): in building climbs the bar goes to the roof and the status line says the share climbed; the building-cleared screen is a variant of this panel.
 - **Weekly climb** ([[weekly-climb]]): the weekly strip after a weekly climb, the breakdown part "{n} from weekly goals", and PLAY AGAIN keeps the weekly mode.
 - **Achievements** ([[achievements]]): the breakdown part "{n} from trophies"; trophy coins are never doubled.
 - **Zone hazards** ([[zone-hazards]]): five more fall causes.

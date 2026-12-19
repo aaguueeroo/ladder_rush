@@ -22,6 +22,7 @@ The home screen, over the idle building.
 
 ## Design
 
+- **Buildings and stages** ([[buildings-and-stages]]): the next-zone pill becomes the building button with its MAP tag (it opens the city map); the world behind the menu is the current building's.
 - **Weekly climb** ([[weekly-climb]]): the WEEKLY tile first in the square-button row, whose gap goes from 16 to 12.
 - **Achievements** ([[achievements]]): the SCORES dot can mean a new trophy; the trophies backfill popup comes after the consent form and before the daily reward, once.
 
