@@ -2,7 +2,7 @@
 type: feature
 project: Ladder Rush
 tags: [feature, project/ladder-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-19
 ---
 
