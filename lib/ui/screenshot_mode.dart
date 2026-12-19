@@ -13,6 +13,7 @@ import '../game/ladder_rush_game.dart';
 import '../game/missions.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
+import '../game/weekly.dart';
 import '../game/shop.dart';
 import '../game/spawner.dart';
 import 'shop_screen.dart';
@@ -46,6 +47,8 @@ class ScreenshotDirector {
     // Every trophy already in: no popup or trophy toast in a scene.
     trophies: {for (final t in Trophy.values) t: now},
     trophiesBackfilled: true,
+    // This week's dialog already opened: no dot on WEEKLY.
+    weekly: WeeklyState(weekKey: WeekId.of(now).key, seen: true),
     // Counted when a climb ends: only the game-over climb ends, so the
     // panel shows it completing there and nowhere else.
     missions: const [
