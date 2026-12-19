@@ -701,16 +701,10 @@ class _ClimberCard extends StatelessWidget {
             ),
           )
         : _PriceChip(price: c.price, affordable: affordable);
-    Widget thumb = _ClimberThumb(look: c.look);
-    if (!owned && !affordable) {
-      thumb = ColorFiltered(
-        colorFilter: ColorFilter.mode(
-          Palette.uiInk.withValues(alpha: 0.35),
-          BlendMode.srcIn,
-        ),
-        child: thumb,
-      );
-    }
+    final thumb = _ClimberThumb(
+      look: c.look,
+      silhouette: !owned && !affordable,
+    );
     final card = AnimatedContainer(
       duration: Motion.small,
       transform: Matrix4.translationValues(0, focused ? -4 : 0, 0),
@@ -826,22 +820,37 @@ class _PriceChip extends StatelessWidget {
 
 /// The climber's top half at 1.2× in a `creamDeep` circle of 72.
 class _ClimberThumb extends StatelessWidget {
-  const _ClimberThumb({required this.look});
+  const _ClimberThumb({required this.look, required this.silhouette});
 
   final ClimberLook look;
 
+  /// Locked and out of reach: the climber shows as an ink shape only.
+  final bool silhouette;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: 72,
-    height: 72,
-    decoration: const BoxDecoration(
-      color: Palette.creamDeep,
-      shape: BoxShape.circle,
-    ),
-    child: ClipOval(
-      child: CustomPaint(painter: _ClimberPainter(look, scale: 1.2, dy: 0.25)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    Widget climber = CustomPaint(
+      painter: _ClimberPainter(look, scale: 1.2, dy: 0.25),
+    );
+    if (silhouette) {
+      climber = ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          Palette.uiInk.withValues(alpha: 0.35),
+          BlendMode.srcIn,
+        ),
+        child: climber,
+      );
+    }
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: const BoxDecoration(
+        color: Palette.creamDeep,
+        shape: BoxShape.circle,
+      ),
+      child: ClipOval(child: climber),
+    );
+  }
 }
 
 /// Paints one climber with the game's own art, centred, at [scale];
