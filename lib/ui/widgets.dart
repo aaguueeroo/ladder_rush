@@ -153,6 +153,7 @@ class ChunkyButton extends StatelessWidget {
     final size = big ? 26.0 : 20.0;
     final ink = enabled ? textColor : Palette.uiInk.withValues(alpha: 0.45);
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       label: semanticLabel ?? label,
@@ -211,6 +212,7 @@ class QuietButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     button: true,
     label: label,
     excludeSemantics: true,
@@ -289,6 +291,7 @@ class RoundIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = color == Palette.uiInk ? Palette.uiCream : Palette.uiInk;
     return Semantics(
+      container: true,
       button: true,
       label: semanticLabel,
       excludeSemantics: true,
@@ -355,6 +358,7 @@ class SquareIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     button: true,
     label: semanticLabel,
     excludeSemantics: true,
@@ -589,15 +593,9 @@ class CoinChip extends StatefulWidget {
 class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
   static const _spendTime = Duration(milliseconds: 300);
 
-  late final _count = AnimationController(vsync: this);
-  late final _bump = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 140),
-  );
-  late final _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-  );
+  late final AnimationController _count;
+  late final AnimationController _bump;
+  late final AnimationController _spin;
   late int _from = widget.coins;
   late int _to = widget.coins;
 
@@ -611,6 +609,20 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
               (_to - _from) *
                   Curves.easeOutCubic.transform(_count.value.clamp(0, 1)))
           .round();
+
+  @override
+  void initState() {
+    super.initState();
+    _count = AnimationController(vsync: this);
+    _bump = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 140),
+    );
+    _spin = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+  }
 
   @override
   void dispose() {
@@ -710,6 +722,7 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
       ],
     );
     return Semantics(
+      container: true,
       label: coinsSpoken(widget.coins),
       excludeSemantics: true,
       child: AnimatedBuilder(
@@ -942,10 +955,16 @@ class ProgressBar extends StatefulWidget {
 
 class _ProgressBarState extends State<ProgressBar>
     with SingleTickerProviderStateMixin {
-  late final _anim = AnimationController(
-    vsync: this,
-    value: (widget.value ?? 0).clamp(0, 1),
-  );
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      value: (widget.value ?? 0).clamp(0, 1),
+    );
+  }
 
   @override
   void didUpdateWidget(ProgressBar oldWidget) {
@@ -1523,7 +1542,13 @@ class Pulse extends StatefulWidget {
 }
 
 class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: Motion.pulse);
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: Motion.pulse);
+  }
 
   @override
   void didChangeDependencies() {
@@ -1584,10 +1609,7 @@ class _ConfettiState extends State<Confetti>
     Palette.skyDayTop,
     Palette.uiCream,
   ];
-  late final _t = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  )..forward();
+  late final AnimationController _t;
   final _pieces = List.generate(24, (i) {
     final r = math.Random(i * 7 + 3);
     return (
@@ -1598,6 +1620,15 @@ class _ConfettiState extends State<Confetti>
       color: _colors[i % _colors.length],
     );
   });
+
+  @override
+  void initState() {
+    super.initState();
+    _t = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..forward();
+  }
 
   @override
   void dispose() {
