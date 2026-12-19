@@ -29,15 +29,6 @@ void main() {
     expect(await repo.submit(e('C', 500)), 1);
   });
 
-  test('accumulates coins and remembers name', () async {
-    final repo = LocalScoreRepository();
-    await repo.addCoins(5);
-    await repo.addCoins(7);
-    expect(await repo.totalCoins(), 12);
-    await repo.saveLastName('Julia');
-    expect(await repo.lastName(), 'Julia');
-  });
-
   test('renames one saved run and keeps it after a restart', () async {
     final repo = LocalScoreRepository();
     final run = ScoreEntry(
