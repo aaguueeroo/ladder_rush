@@ -6,6 +6,7 @@ import 'package:ladder_rush/game/missions.dart';
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/game/shop.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
+import 'package:ladder_rush/services/supporter_pack.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
@@ -189,16 +190,22 @@ void main() {
     final progress = fakeProgress(
       const Progress(tutorialDone: true, coins: 100, playerName: 'Bo'),
     );
+    final pack = SupporterPack(purchases: FakePurchases(), progress: progress);
+    await pack.start();
+    final ads = FakeRewardedAds();
     final game = await pumpApp(
       tester,
       progress: progress,
       online: FakeOnlineLeaderboard(),
+      // A video is ready for the daily popup; none by the climb's end.
+      ads: ads,
+      pack: pack,
       size: const Size(375, 667),
       textScale: 3,
     );
 
     await wait(tester);
-    expect(find.bySemanticsLabel(RegExp('^Claim ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Claim ')), findsWidgets);
     await tester.tapAt(const Offset(8, 8));
     await wait(tester, 2000);
 
@@ -211,6 +218,10 @@ void main() {
     await wait(tester, 400);
     await tester.tap(find.text('CLIMBERS'));
     await wait(tester, 400);
+    await tapLabel(tester, RegExp('^Supporter Pack, '));
+    await wait(tester);
+    await tapLabel(tester, 'Not now');
+    await wait(tester);
     await tapLabel(tester, 'Back');
     await wait(tester, 400);
 
@@ -226,6 +237,7 @@ void main() {
     await tester.tapAt(const Offset(8, 8));
     await wait(tester);
 
+    ads.isReady = false;
     await climbAndFall(tester, game, 120);
     await wait(tester, 3000);
     // Layout errors fail the test on their own; this checks we got here.

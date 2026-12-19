@@ -14,6 +14,7 @@ import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
+import 'supporter_pack_dialog.dart';
 import 'widgets.dart';
 
 /// The home screen over the idle building: start a climb in one tap. The
@@ -49,7 +50,15 @@ class _MenuOverlayState extends State<MenuOverlay>
   void initState() {
     super.initState();
     game.status.addListener(_onStatus);
+    game.pack?.celebrationDue.addListener(_celebrate);
     _shown.forward().whenComplete(_settled);
+  }
+
+  /// A purchase that went through later is thanked on the menu.
+  void _celebrate() {
+    if (mounted && game.status.value == GameStatus.menu) {
+      showDueCelebration(context, game);
+    }
   }
 
   /// The shop covers the whole screen: the menu steps aside under it,
@@ -63,6 +72,7 @@ class _MenuOverlayState extends State<MenuOverlay>
   @override
   void dispose() {
     game.status.removeListener(_onStatus);
+    game.pack?.celebrationDue.removeListener(_celebrate);
     _dailyTimer?.cancel();
     _shown.dispose();
     super.dispose();
@@ -91,6 +101,7 @@ class _MenuOverlayState extends State<MenuOverlay>
     // Google's consent form comes first: no popup opens over it.
     await game.ads.consentSettled;
     if (!mounted) return;
+    _celebrate();
     final p = game.progress.value;
     for (final id in p.newUnlocks) {
       if (_toasted.add(id)) {
@@ -232,7 +243,8 @@ class _MenuOverlayState extends State<MenuOverlay>
                   ),
                 ),
               Semantics(
-                label: 'Rank ${p.rank} Climber',
+                label:
+                    'Rank ${p.rank} Climber${p.supporter ? ', Supporter' : ''}',
                 excludeSemantics: true,
                 child: StatChip(
                   child: Row(
@@ -241,6 +253,10 @@ class _MenuOverlayState extends State<MenuOverlay>
                       RankBadge(rank: p.rank),
                       const SizedBox(width: 6),
                       Flexible(child: Text('Rank ${p.rank} Climber')),
+                      if (p.supporter) ...[
+                        const SizedBox(width: 6),
+                        const SupporterStar(),
+                      ],
                     ],
                   ),
                 ),

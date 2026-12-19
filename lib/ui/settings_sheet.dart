@@ -7,10 +7,13 @@ import '../game/palette.dart';
 import '../game/progress.dart';
 import '../services/app_info.dart';
 import '../services/feedback.dart';
+import '../services/purchase_service.dart';
 import '../services/score_repository.dart';
+import '../services/supporter_pack.dart';
 import 'design.dart';
 import 'format.dart';
 import 'name_dialog.dart';
+import 'supporter_pack_dialog.dart';
 import 'widgets.dart';
 
 /// The settings sheet from the menu's gear: sound, vibration, motion, the
@@ -139,7 +142,11 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   icon: Icons.person_rounded,
                   label: 'Name',
                   value: p.playerName ?? ScoreEntry.defaultName,
-                  trailing: Icons.edit_rounded,
+                  trailing: const Icon(
+                    Icons.edit_rounded,
+                    size: 20,
+                    color: Palette.uiInk,
+                  ),
                   spoken:
                       'Name, ${p.playerName ?? ScoreEntry.defaultName}, edit',
                   onTap: () =>
@@ -148,7 +155,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 _LinkRow(
                   icon: Icons.replay_rounded,
                   label: 'Replay tutorial',
-                  trailing: Icons.chevron_right_rounded,
+                  trailing: _chevron,
                   spoken: 'Replay tutorial',
                   onTap: () {
                     game.progress.setTutorialDone(false);
@@ -159,6 +166,16 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   },
                 ),
               ]),
+              if (game.pack case final pack?) ...[
+                const SizedBox(height: 16),
+                _rows([
+                  ValueListenableBuilder(
+                    valueListenable: pack.listing,
+                    builder: (context, l, _) => _packRow(p.supporter, l),
+                  ),
+                  _RestoreRow(pack: pack),
+                ]),
+              ],
               const SizedBox(height: 24),
               const _SectionLabel('STATS'),
               const SizedBox(height: 8),
@@ -170,6 +187,41 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               const _SectionLabel('HOW YOU FELL'),
               const SizedBox(height: 8),
               _falls(p.stats.falls),
+              const SizedBox(height: 24),
+              ValueListenableBuilder(
+                valueListenable: game.ads.privacyOptionsRequired,
+                builder: (context, required, _) => _rows([
+                  if (required)
+                    _LinkRow(
+                      icon: Icons.privacy_tip_rounded,
+                      label: 'Privacy choices',
+                      trailing: _chevron,
+                      spoken: 'Privacy choices, opens the consent form',
+                      onTap: () async {
+                        if (!await game.ads.showPrivacyOptions() &&
+                            context.mounted) {
+                          Toast.show(context, _cantOpen);
+                        }
+                      },
+                    ),
+                  _LinkRow(
+                    icon: Icons.description_rounded,
+                    label: 'Privacy policy',
+                    trailing: const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 20,
+                      color: Palette.uiInk,
+                    ),
+                    spoken: 'Privacy policy, opens in your browser',
+                    onTap: () async {
+                      if (!await openInBrowser(kPrivacyPolicyUrl) &&
+                          context.mounted) {
+                        Toast.show(context, _cantOpen);
+                      }
+                    },
+                  ),
+                ]),
+              ),
               const SizedBox(height: 24),
               FutureBuilder(
                 future: _version,
@@ -187,6 +239,66 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The Supporter Pack row: the price, Pending, Not available or Owned.
+  Widget _packRow(bool owned, PackListing l) {
+    final Widget trailing;
+    final String spoken;
+    if (owned) {
+      spoken = 'Supporter Pack, owned';
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Palette.success,
+              shape: BoxShape.circle,
+              border: Border.all(color: Palette.uiInk, width: 2),
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              size: 16,
+              color: Palette.uiInk,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text('Owned', style: _trailingStyle(0.7)),
+        ],
+      );
+    } else if (l.pending) {
+      spoken = 'Supporter Pack, purchase pending';
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: 14,
+            color: Palette.uiInk.withValues(alpha: 0.7),
+          ),
+          const SizedBox(width: 4),
+          Text('Pending', style: _trailingStyle(0.7)),
+        ],
+      );
+    } else if (l.status == PackStatus.unavailable) {
+      spoken = 'Supporter Pack, not available';
+      trailing = Text('Not available', style: _trailingStyle(0.6));
+    } else {
+      spoken =
+          'Supporter Pack${l.price == null ? '' : ', ${l.price}'}, '
+          'opens details';
+      trailing = PackPriceChip(listing: l);
+    }
+    return _LinkRow(
+      icon: Icons.star_rounded,
+      leading: const SupporterStar(size: 28, icon: 18),
+      label: 'Supporter Pack',
+      trailing: trailing,
+      spoken: spoken,
+      onTap: owned ? null : () => showSupporterPack(context, game),
     );
   }
 
@@ -317,7 +429,8 @@ class _SectionLabel extends StatelessWidget {
   );
 }
 
-/// A row that opens something: label, optional value, trailing icon.
+/// A row that opens something: label, optional value, trailing widget. A
+/// row without [onTap] is not a button.
 class _LinkRow extends StatelessWidget {
   const _LinkRow({
     required this.icon,
@@ -326,18 +439,23 @@ class _LinkRow extends StatelessWidget {
     required this.spoken,
     required this.onTap,
     this.value,
+    this.leading,
   });
 
   final IconData icon;
+
+  /// Drawn instead of [icon] (the Supporter star).
+  final Widget? leading;
   final String label;
   final String? value;
-  final IconData trailing;
+  final Widget trailing;
   final String spoken;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    button: true,
+    container: true,
+    button: onTap != null,
     label: spoken,
     excludeSemantics: true,
     child: GestureDetector(
@@ -347,7 +465,7 @@ class _LinkRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 56),
         child: Row(
           children: [
-            Icon(icon, size: 24, color: Palette.uiInk),
+            leading ?? Icon(icon, size: 24, color: Palette.uiInk),
             const SizedBox(width: 12),
             Expanded(child: Text(label, style: rowTextStyle)),
             if (value != null) ...[
@@ -364,10 +482,70 @@ class _LinkRow extends StatelessWidget {
               ),
               const SizedBox(width: 6),
             ],
-            Icon(trailing, size: 20, color: Palette.uiInk),
+            trailing,
           ],
         ),
       ),
     ),
+  );
+}
+
+const _chevron = Icon(
+  Icons.chevron_right_rounded,
+  size: 20,
+  color: Palette.uiInk,
+);
+
+const _cantOpen = "Can't open that right now";
+
+TextStyle _trailingStyle(double alpha) => TextStyle(
+  fontSize: 13,
+  fontWeight: FontWeight.w800,
+  color: Palette.uiInk.withValues(alpha: alpha),
+);
+
+/// Restore purchases: a spinner while the store answers, then a toast.
+class _RestoreRow extends StatefulWidget {
+  const _RestoreRow({required this.pack});
+
+  final SupporterPack pack;
+
+  @override
+  State<_RestoreRow> createState() => _RestoreRowState();
+}
+
+class _RestoreRowState extends State<_RestoreRow> {
+  bool _working = false;
+
+  Future<void> _restore() async {
+    if (_working) return;
+    setState(() => _working = true);
+    final (:result, :coins) = await widget.pack.restore();
+    if (!mounted) return;
+    setState(() => _working = false);
+    Toast.show(context, switch (result) {
+      RestoreResult.restored when coins > 0 =>
+        'Supporter Pack restored, plus ${formatCount(coins)} coins',
+      RestoreResult.restored => 'Supporter Pack restored',
+      RestoreResult.nothing => 'Nothing to restore',
+      RestoreResult.failed => "Can't reach the store. Try again later.",
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => _LinkRow(
+    icon: Icons.restore_rounded,
+    label: 'Restore purchases',
+    spoken: _working ? 'Restoring purchases' : 'Restore purchases',
+    trailing: _working
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              color: Palette.uiInk,
+            ),
+          )
+        : _chevron,
+    onTap: _restore,
   );
 }

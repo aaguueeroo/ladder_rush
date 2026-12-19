@@ -283,3 +283,7 @@ const int kDoubleCoinsMinCoins = 10;
 
 /// Coins the Supporter Pack gives, once per install.
 const int kSupporterCoins = 2000;
+
+/// `--dart-define=SCREENSHOTS=true`: the store screenshots mode (seeded
+/// progress, staged moments, caption bands; no prices, no videos).
+const bool kScreenshots = bool.fromEnvironment('SCREENSHOTS');

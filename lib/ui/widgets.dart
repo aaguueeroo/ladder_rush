@@ -88,6 +88,34 @@ class _ChunkyState extends State<_Chunky> {
   }
 }
 
+/// A whole card that presses like a [ChunkyButton] (the Supporter Pack
+/// card): radius 18, 3 px ink border, sinks by [depth].
+class ChunkySurface extends StatelessWidget {
+  const ChunkySurface({
+    super.key,
+    required this.color,
+    required this.onTap,
+    required this.child,
+    this.depth = 5,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final Color color;
+  final VoidCallback onTap;
+  final Widget child;
+  final double depth;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => _Chunky(
+    color: color,
+    depth: depth,
+    onTap: onTap,
+    padding: padding,
+    child: child,
+  );
+}
+
 /// A button label: white labels get a 3 px ink stroke, because plain white
 /// on the accent is too faint.
 class ButtonLabel extends StatelessWidget {
@@ -1496,12 +1524,16 @@ class AppDialog extends StatelessWidget {
     this.title,
     required this.children,
     this.maxWidth = 360,
+    this.foreground,
   });
 
   /// Ink w900 26; celebrations put their own title in [children].
   final String? title;
   final List<Widget> children;
   final double maxWidth;
+
+  /// Drawn over the panel, such as [Confetti].
+  final Widget? foreground;
 
   @override
   Widget build(BuildContext context) {
@@ -1522,22 +1554,28 @@ class AppDialog extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: maxWidth),
                 child: Material(
                   type: MaterialType.transparency,
-                  child: Panel(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (title != null) ...[
-                          Text(
-                            title!,
-                            textAlign: TextAlign.center,
-                            style: dialogTitleStyle,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        ...children,
-                      ],
-                    ),
+                  child: Stack(
+                    children: [
+                      Panel(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (title != null) ...[
+                              Text(
+                                title!,
+                                textAlign: TextAlign.center,
+                                style: dialogTitleStyle,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            ...children,
+                          ],
+                        ),
+                      ),
+                      if (foreground != null)
+                        Positioned.fill(child: foreground!),
+                    ],
                   ),
                 ),
               ),
