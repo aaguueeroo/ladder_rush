@@ -71,6 +71,7 @@ class SkillsRow extends StatefulWidget {
     this.suggested,
     this.onTapFirst,
     this.rollFrom,
+    this.enabled = true,
   });
 
   static const gap = 6.0;
@@ -89,6 +90,9 @@ class SkillsRow extends StatefulWidget {
   /// Levels shown first, then rolled down to the saved ones (the first
   /// menu after a clear).
   final SkillLevels? rollFrom;
+
+  /// False until the save has loaded (the menu, like CLIMB!).
+  final bool enabled;
 
   @override
   State<SkillsRow> createState() => SkillsRowState();
@@ -152,6 +156,7 @@ class SkillsRowState extends State<SkillsRow> {
   }
 
   void _tap(Skill s) {
+    if (!widget.enabled) return;
     widget.onTapFirst?.call();
     final p = game.progress.value;
     final price = p.skillPriceOf(s);
@@ -219,6 +224,7 @@ class SkillsRowState extends State<SkillsRow> {
       price: price,
       state: state,
       sizedLike: SkillInfo.longestName,
+      enabled: widget.enabled,
       semanticLabel: s == widget.suggested
           ? '$label, suggested for this fall'
           : label,

@@ -1261,7 +1261,6 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       1,
       grip + kGripMetersPerCoin * kUnitsPerMeter / _gripCapacity,
     );
-    if (grip >= kGripLowShare) _gripLowSaid = false;
   }
 
   /// Copies the run's state to the HUD, at most [kHudUpdatesPerSecond]
@@ -1458,13 +1457,15 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   /// A close call's combo, stats and coins (with Income); its combo.
   ({int combo, int reward}) _countCloseCall({int factor = 1}) {
     final c = _combo.register(elapsed);
-    final reward = _withIncome(kCloseCallCoinsPerCombo * c * factor);
+    final base = kCloseCallCoinsPerCombo * c * factor;
+    final reward = _withIncome(base);
     stats
       ..closeCalls += 1
       ..maxCombo = math.max(stats.maxCombo, c);
     _closeCallCoins += reward;
     _addCoins(reward);
-    _chargeBoost(reward);
+    // The rocket charges as before Income: Income is coins only.
+    _chargeBoost(base);
     combo.value = c;
     return (combo: c, reward: reward);
   }

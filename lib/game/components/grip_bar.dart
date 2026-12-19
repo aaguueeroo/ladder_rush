@@ -38,7 +38,12 @@ class GripBar extends Component with HasGameReference<ParkourRushGame> {
   static final _border = Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = 2;
-  static final _alpha = AlphaRamp.of(const Color(0xFF000000));
+  // Only its alpha counts: the layer fades what is drawn in it.
+  static final _alpha = AlphaRamp.of(Palette.uiInk);
+
+  /// One unit wide, the bar's height: the fill and its refill glow are it,
+  /// scaled, so nothing is allocated per frame.
+  static const _unit = Rect.fromLTWH(0, 0, 1, _height);
   final _layer = Paint();
 
   double _opacity = 0;
@@ -103,7 +108,7 @@ class GripBar extends Component with HasGameReference<ParkourRushGame> {
     canvas
       ..save()
       ..translate(x, y);
-    label.paint(canvas, Offset(0, _height / 2 - label.height / 2));
+    label.paint(canvas);
     canvas.translate(label.width + _gap, 0);
     if (low && !game.reduceMotion) {
       // 1 → 1.08 → 1 over 600 ms, around the bar's centre.
@@ -121,14 +126,17 @@ class GripBar extends Component with HasGameReference<ParkourRushGame> {
       canvas
         ..save()
         ..clipRRect(_track)
-        ..drawRect(Rect.fromLTWH(0, 0, fill, _height), _p);
+        ..save()
+        ..scale(fill, 1)
+        ..drawRect(_unit, _p)
+        ..restore();
       if (_refillLeft > 0 && !low) {
         // A coin's refill: the fill's end brightens.
         _p.color = Palette.successSoft;
-        canvas.drawRect(
-          Rect.fromLTWH(math.max(0, fill - 6), 0, math.min(6, fill), _height),
-          _p,
-        );
+        canvas
+          ..translate(math.max(0, fill - 6), 0)
+          ..scale(math.min(6, fill), 1)
+          ..drawRect(_unit, _p);
       }
       canvas.restore();
     }
@@ -176,8 +184,11 @@ class _OutlinedLabel {
   double get width => _fill.width;
   double get height => _fill.height;
 
-  void paint(Canvas canvas, Offset at) {
-    _stroke.paint(canvas, at);
-    _fill.paint(canvas, at);
+  /// Where it is drawn: left of the bar, centred on its height.
+  late final _at = Offset(0, GripBar._height / 2 - height / 2);
+
+  void paint(Canvas canvas) {
+    _stroke.paint(canvas, _at);
+    _fill.paint(canvas, _at);
   }
 }

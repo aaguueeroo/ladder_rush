@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'config.dart';
 import 'json_read.dart';
+import 'nice_round.dart';
 
 /// What happened in one climb, counted by the game and read by missions,
 /// stats and the game-over screen. Reset at the start of every climb.
@@ -223,14 +224,6 @@ class MissionGenerator {
   /// [roofMeters] tall.
   static int heightGoalCap(int roofMeters) =>
       niceRound(roofMeters * kHeightMissionRoofShare);
-
-  /// Rounds to a whole number under 10, to 5 under 100, to 10 under 1,000
-  /// and to 50 above.
-  static int niceRound(double v) {
-    if (v < 10) return v.round();
-    final step = v < 100 ? 5 : (v < 1000 ? 10 : 50);
-    return (v / step).round() * step;
-  }
 }
 
 /// Follows the three missions through one climb.

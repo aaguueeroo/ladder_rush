@@ -721,6 +721,7 @@ class SkillButton extends StatefulWidget {
     required this.onTap,
     this.sizedLike,
     this.footKey,
+    this.enabled = true,
   });
 
   static const height = 96.0;
@@ -749,6 +750,10 @@ class SkillButton extends StatefulWidget {
 
   /// On the price foot, where a purchase's coins fly to.
   final Key? footKey;
+
+  /// False until it can be used (the save is loading): drawn disabled, no
+  /// taps.
+  final bool enabled;
 
   @override
   State<SkillButton> createState() => SkillButtonState();
@@ -817,8 +822,8 @@ class SkillButtonState extends State<SkillButton>
       depth: SkillButton._depth,
       flat: w.state != SkillTileState.canBuy,
       borderColor: _flashing ? Palette.uiGold : Palette.uiInk,
-      onTap: w.state == SkillTileState.max ? null : w.onTap,
-      enabled: w.state != SkillTileState.max,
+      onTap: w.state == SkillTileState.max || !w.enabled ? null : w.onTap,
+      enabled: w.state != SkillTileState.max && w.enabled,
       height: SkillButton.height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
@@ -834,6 +839,7 @@ class SkillButtonState extends State<SkillButton>
     return Semantics(
       container: true,
       button: w.state != SkillTileState.max,
+      enabled: w.enabled,
       label: w.semanticLabel,
       excludeSemantics: true,
       child: MediaQuery.withClampedTextScaling(

@@ -495,7 +495,14 @@ class Gap extends Entity with Hazard {
   double get topEdge => h + hitSize.height / 2;
 
   @override
-  Size get hitSize => Size(40, (floors - 1) * kFloorHeight + length - 24);
+  late final Size hitSize = Size(40, (floors - 1) * kFloorHeight + length - 24);
+
+  /// Its sign, read once: skills don't change during a climb, so the state
+  /// never flips on screen.
+  late final _LongGapSign _sign = _LongGapSign.of(
+    floors,
+    tooFar: !game.skills.clears(floors),
+  );
 
   @override
   Color get debrisColor => Palette.warning;
@@ -532,10 +539,7 @@ class Gap extends Entity with Hazard {
       _drawArrowSign(canvas, _jumpSignX, signY);
       return;
     }
-    // Skills don't change during a climb: the state never flips on screen.
-    final reach = !game.skills.clears(floors);
-    final x = math.max(_jumpSignX, _longSignMinX - x0);
-    _LongGapSign.of(floors, tooFar: reach).paint(canvas, Offset(x, signY));
+    _sign.paint(canvas, math.max(_jumpSignX, _longSignMinX - x0), signY);
   }
 }
 
@@ -588,10 +592,14 @@ class _LongGapSign {
   final bool tooFar;
   final TextPainter _text;
 
-  void paint(Canvas canvas, Offset at) {
+  /// The arrow's and the count's width together, centred on the sign.
+  late final double _contentWidth = 8 + 3 + _text.width;
+  late final _textAt = Offset(-_contentWidth / 2 + 11, -_text.height / 2);
+
+  void paint(Canvas canvas, double x, double y) {
     canvas
       ..save()
-      ..translate(at.dx, at.dy)
+      ..translate(x, y)
       ..save()
       ..translate(_shadowOffset.dx, _shadowOffset.dy)
       ..drawRRect(_plate, _shadowPaint)
@@ -599,13 +607,12 @@ class _LongGapSign {
       ..drawRRect(_plate, _fill(tooFar ? Palette.locked : Palette.warning))
       ..drawRRect(_plate, _border);
     // The arrow and the count side by side, centred.
-    final w = 8 + 3 + _text.width;
     canvas
       ..save()
-      ..translate(-w / 2 + 4, 0)
+      ..translate(-_contentWidth / 2 + 4, 0)
       ..drawPath(_arrow, tooFar ? _arrowDim : _arrowInk)
       ..restore();
-    _text.paint(canvas, Offset(-w / 2 + 11, -_text.height / 2));
+    _text.paint(canvas, _textAt);
     if (tooFar) {
       // The ✕ badge on the top-right corner: never colour alone.
       canvas
