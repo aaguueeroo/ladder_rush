@@ -71,7 +71,7 @@ Left column                                   Right column
 - **Boost meter:**
   - 18 tall, radius 9, ink at 60% track, 2 px ink border;
   - fill `uiGold`, or `flame` while boosting;
-  - a "BOOST" label (13 w900, ink at 50%) inside the track, on the left;
+  - a "ROCKET" label (13 w900, ink at 50%) inside the track, on the left;
   - the rocket icon (18) sits at its left.
   - Above 80% charge: the fill pulses (alpha 0.7↔1.0, 1.2 s) and the icon wiggles ±6°.
 - **Combo chip:**
@@ -89,7 +89,7 @@ Left column                                   Right column
     - "CLOSE CALL!": 20, white; on combo, "×2", "×3"… at 26 in `uiGold`;
     - then "+4" (17, `uiGold`) just below it;
     - "SAVED!": 20, `#9BE7FF`;
-    - "Try again!" in the tutorial: 20, cream `uiCream`;
+    - "No harm done" in the tutorial: 20, cream `uiCream`;
     - "100 m": 17, cream.
 - **`BannerQueue`:** a Flutter overlay centred at 30% of the screen height. `IgnorePointer`.
   - One banner at a time, first in first out, at most 3 waiting (when full, the oldest 100 m pop is dropped first).
@@ -122,7 +122,7 @@ AppDialog
 4
 [15 w800 ink: "28m to your best"  (only when it applies)]
 24
-[Main: ChunkyButton big, uiGold, ink label: CoinIcon "CONTINUE · 200"]
+[Main: ChunkyButton big, uiGold, ink label: "CONTINUE" CoinIcon "200"]
    (Part 2: the "Watch ad" button (success, ink label) goes right here, 12 below; the buttons are a Column, so adding it only pushes "No thanks" down)
 12
 [Text button, 44 tall, full width, 15 w800 ink 70%: "No thanks"]
@@ -219,6 +219,93 @@ These apply to the code-drawn art now and to the PNGs later (`docs/ASSETS.md`). 
 | above | `facadeScaffold #2A2F4A` |
 
 The facade cross-fades over one floor at each zone start.
+
+## Copy
+
+English only. Heights are written with no space before the unit ("612m"), as the HUD already does; coin amounts over 999 take a comma ("1,000"). `{n}` marks a number. Screen reader labels never contain the "·" or "×" symbols: they spell things out.
+
+### HUD
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Height | always | {n}m | 7 |
+| BEST chip | a best exists and isn't passed yet | BEST {n}m | 12 |
+| BEST chip, passed | after passing the best in this climb | NEW BEST | 10 |
+| Rocket meter label | always | ROCKET | 8 |
+| Combo chip | combo 2 or more | ×{n} | 3 |
+| Screen reader: height | | {n} meters | |
+| Screen reader: BEST chip | | Best, {n} meters / New best | |
+| Screen reader: coin chip | 0 / 1 / many | 0 coins / 1 coin / {n} coins | |
+| Screen reader: pause button | | Pause | |
+| Screen reader: rocket meter | charging / flying | Rocket, {n} percent charged / Rocket on | |
+| Screen reader: combo chip | | Combo, times {n} | |
+| Screen reader: power-up badges | while active | Magnet on / Helmet on | |
+
+### Pop texts (above the climber)
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Close call | first close call of a combo | CLOSE CALL! | 12 |
+| Combo | each close call while the combo rises | ×2 / ×3 / ×4 / ×5 | 3 |
+| Close-call coins | under the pop | +{n} | 4 |
+| Helmet breaks | the helmet takes a hit | SAVED! | 8 |
+| Every 100m | not a zone start | {n}m | 7 |
+| Hit in the tutorial | see [[first-run-tutorial]] | No harm done | 14 |
+
+### Banners
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Zone name | crossing 150m | DOWNTOWN | 14 |
+| Zone name | crossing 400m | SKYLINE | 14 |
+| Zone name | crossing 900m | SUNSET HEIGHTS | 14 |
+| Zone name | crossing 1,600m | NIGHT TOWER | 14 |
+| Zone name | crossing 2,600m | STRATOSPHERE | 14 |
+| Zone name (never on a banner: the start zone, used in stats and missions) | | STREET | 14 |
+| Zone line | under the zone name | {n}m · +{coins} (with the coin icon) | 16 |
+| New best | passing the best | NEW BEST! | 10 |
+| Rocket | the rocket fires | ROCKET! | 8 |
+| Screen reader announcement: zone | | {Zone}, {n} meters, {coins} coins | |
+| Screen reader announcement: new best | | New best! | |
+
+Zone names are written in capitals on screen; a screen reader reads them in normal case ("Skyline"), so labels use normal case.
+
+### Second Wind dialog
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | SECOND WIND? | 14 |
+| Coin chip | always | {n} | |
+| Countdown | 5 s | 5 / 4 / 3 / 2 / 1 | |
+| Height | always | {n}m | 7 |
+| Distance to best | below the best only | {n}m to your best (1m to your best) | 24 |
+| Main button | always | CONTINUE (coin icon) 200 | 16 |
+| Caption under the button | Part 2, can't afford | You have {n} | 20 |
+| Text button | always | No thanks | 14 |
+| Screen reader announcement | the dialog opens | Second wind. Continue for 200 coins, or choose No thanks. | |
+| Screen reader: main button | | Continue for 200 coins | |
+| Screen reader: main button, disabled | Part 2 | Continue for 200 coins, dimmed, you have {n} | |
+| Screen reader: ring | normally / screen reader on | {n} seconds left / Timer paused | |
+
+### CountdownOverlay
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Digits | each beat | 3 / 2 / 1 | 1 |
+| Screen reader announcement | the countdown starts | Get ready | |
+
+### Game-over cause (the existing death messages, kept)
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Shutters | | Smacked by open shutters | 36 |
+| AC unit | | Head-first into an air conditioner | 36 |
+| Balcony | | Crashed into a balcony | 36 |
+| Missing rungs | | Missed the rungs and slipped | 36 |
+| Flower pot | | Bonked by a flower pot | 36 |
+| Pigeon | | Ambushed by a pigeon | 36 |
+
+The short names for the stats are in [[settings-and-sound]].
 
 ## Screens
 

@@ -39,7 +39,7 @@ AppDialog, 340 wide
 [CLAIM: ChunkyButton big, uiAccent, full width]
    (Part 2: "CLAIM ×2" (success, ink label) goes 12 below; the column just grows)
 8
-[13 w700 ink 60%, centred: "Tomorrow: +200 · miss a day and you start again at Day 1"]
+[13 w700 ink 60%, centred, up to 2 lines: "Come back tomorrow for 200 more. Miss a day and it starts again at Day 1."]
 ```
 
 **Tile states.** None relies on colour alone.
@@ -66,6 +66,30 @@ Reduce motion: no pulse and no pop; the chip counts up.
 **Accessibility**
 - It announces "Daily reward. Day 4 of 7. 200 coins."
 - Each tile reads, for example, "Day 3, 150 coins, claimed".
+
+## Copy
+
+English only. Coins over 999 take a comma. `{n}` marks a number. "Day" is capitalised, as on the tiles.
+
+### Daily reward popup
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | DAILY REWARD | 14 |
+| Subtitle | days 1–7 | Day {n} of 7 | 24 |
+| Subtitle | Day 1 after a missed day | Welcome back! Day 1 of 7 | 24 |
+| Tile label | each tile | Day {n} | 6 |
+| Tile amount | each tile | +{coins} | 5 |
+| Today ribbon | today's tile | TODAY | 6 |
+| Main button | always | CLAIM | 10 |
+| Tomorrow line | days 1–6 | Come back tomorrow for {coins} more. Miss a day and it starts again at Day 1. | 2 lines |
+| Tomorrow line | day 7 | Come back tomorrow for 50 more and a new week. | 2 lines |
+| Screen reader announcement | the popup opens | Daily reward. Day {n} of 7. {coins} coins. | |
+| Screen reader announcement | Day 1 after a missed day | Daily reward. Welcome back! Day 1 of 7. 50 coins. | |
+| Screen reader: tile | claimed / today / coming | Day {n}, {coins} coins, claimed / Day {n}, {coins} coins, today / Day {n}, {coins} coins | |
+| Screen reader: CLAIM | | Claim {coins} coins | |
+
+"Welcome back!" greets the player after a missed day instead of pointing at what they lost: nothing earned is taken away, and the streak simply starts again. The tomorrow line states the rule plainly once, without pressure.
 
 ## Screens
 

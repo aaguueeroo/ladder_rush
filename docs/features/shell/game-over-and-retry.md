@@ -12,7 +12,7 @@ updated: 2026-12-19
 
 From death to running again takes **one tap**.
 
-- The game-over screen shows, top to bottom: the cause ("Bonked by a flower pot"), the height, "NEW BEST!" or "Xm to your best", coins earned this run (run coins + close-call, zone and mission coins), the missions panel with this run's progress (see [[missions-and-rank]]), a big **PLAY AGAIN** button, then two round icon buttons: **Ranks** and **Home**.
+- The game-over screen shows, top to bottom: the cause ("Bonked by a flower pot"), the height, "NEW BEST!" or "Xm to your best", coins earned this run (run coins + close-call, zone and mission coins), the missions panel with this run's progress (see [[missions-and-rank]]), a big **PLAY AGAIN** button, then two round icon buttons: **Scores** and **Home**.
 - The score counts up (0.6 s), a progress-to-best bar fills alongside and turns gold on a new best (with confetti); coins count up, or "No coins this time".
 - Taps are ignored for the first 0.3 s after the screen appears, so a swipe in progress can't hit PLAY AGAIN.
 - No name field. The name is asked **once**, in a small dialog, the first time a run makes the on-phone top 10 and no name is stored. The default is the Game Center / Play Games alias when signed in, else empty ("Climber" if left empty). It can be changed in [[settings-and-sound]]; renaming updates past on-phone entries made under the old name.
@@ -40,14 +40,14 @@ Panel, at most 380 wide, 24 padding
 16
 [Coins row, centred: CoinIcon 22 + "+46" (20 w900 ink, counting up)]
 4
-[Breakdown: 13 w700 ink 60%, only the parts that aren't zero: "31 picked up · 10 close calls · 5 zone"]
+[Breakdown: 13 w700 ink 60%, only the parts that aren't zero, up to 2 lines: "31 picked up, 10 close calls, 50 zones, 20 missions"]
    (Part 2: the "×2" ad button is added at the end of the coins row; nothing else moves)
 16
 [Missions well: creamDeep, radius 18, padding 12: 3 compact mission rows ([[missions-and-rank]])]
 24
 [PLAY AGAIN: ChunkyButton big, uiAccent, replay icon, full width]
 16
-[Row, centred, 32 gap: RoundIconButton 56 uiGold trophy, label "Ranks" · RoundIconButton 56 uiInk home, label "Home"]
+[Row, centred, 32 gap: RoundIconButton 56 uiGold trophy, label "Scores" · RoundIconButton 56 uiInk home, label "Home"]
 ```
 
 **Sequence** (Reduce motion: everything shows at its final value, with a 150 ms fade):
@@ -75,7 +75,7 @@ Panel, at most 380 wide, 24 padding
 **Accessibility.**
 - The top of the panel is one Semantics summary: "Game over. 612 meters. 28 meters to your best. 46 coins."
 - The count-ups are excluded from semantics; it reads only the final values.
-- The two round buttons read "Leaderboards" and "Home".
+- The two round buttons read "Scores" and "Home" (the words they show).
 
 ### Name dialog
 
@@ -105,6 +105,54 @@ AppDialog
 - The wide RANKS and MENU buttons became two round icon buttons.
 - The "Your best: · to go" sentence became the progress bar.
 - The cause text colour changed from `danger` to `dangerText` (contrast).
+
+## Copy
+
+English only. Heights: "612m". Coins over 999 take a comma. `{n}` marks a number. The cause line uses the death messages in [[climbing-run]] (Copy).
+
+### Game-over screen
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Cause | always | (the death message, e.g. Bonked by a flower pot) | 36 |
+| Score | always | {n}m | 7 |
+| Best under the flag | a best existed before | {n}m | 7 |
+| Status chip | new best | NEW BEST! | 10 |
+| Status line | not a new best | {n}m to your best (1m to your best) | 24 |
+| Status line | first climb ever | First climb done! Now beat it. | 32 |
+| Coins row | coins earned | +{n} | 6 |
+| Breakdown part | picked-up coins above 0 | {n} picked up | |
+| Breakdown part | close-call coins above 0 | {n} close calls | |
+| Breakdown part | zone coins above 0 | {n} zones | |
+| Breakdown part | mission coins above 0 | {n} missions | |
+| Breakdown | parts joined | the parts above, joined by ", " (e.g. 31 picked up, 10 close calls, 50 zones) | 2 lines |
+| Coins row, none | 0 coins | No coins this time | 24 |
+| Main button | always | PLAY AGAIN | 12 |
+| Round button label | always | Scores | 8 |
+| Round button label | always | Home | 8 |
+| Screen reader: summary | not a new best | Game over. {cause}. {n} meters. {n} meters to your best. {n} coins. | |
+| Screen reader: summary | new best | Game over. {cause}. {n} meters. New best! {n} coins. | |
+| Screen reader: summary | first climb ever | Game over. {cause}. {n} meters. Your first climb. {n} coins. | |
+| Screen reader: summary | no coins | (as above, ending with) No coins this time. | |
+| Screen reader: coins, 1 | | 1 coin | |
+| Screen reader: PLAY AGAIN | | Play again | |
+| Screen reader: round buttons | | Scores / Home | |
+
+The breakdown names the source in each part, so "50 zones" reads as "50 coins from zones" next to the coin icon. When only picked-up coins are above zero, the breakdown is hidden (it would repeat the coins row).
+
+### Name dialog
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | first top-10 climb | Name your climber | 22 |
+| Subtitle | first top-10 climb | You made the top 10! | 32 |
+| Title | from Settings | Your name | 22 |
+| Subtitle | from Settings | It shows in your top 10 on this phone. | 40 |
+| Field hint | the field is empty | Climber | 14 |
+| Main button | always | SAVE | 10 |
+| Text button | always | Not now | 12 |
+| Toast | after saving | Name saved | 30 |
+| Screen reader: field | | Climber name, 14 characters at most | |
 
 ## Screens
 

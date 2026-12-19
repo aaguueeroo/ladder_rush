@@ -15,7 +15,7 @@ The home screen, over the idle building.
 - **Top bar:** coin balance (left), settings gear (right).
 - **Title:** LADDER RUSH, the best-height chip, "Rank N Climber", and "Next zone: SKYLINE · Xm above your best" (while a zone is left).
 - **The climber stays visible** in the middle (with the selected climber's look); nothing covers it.
-- **Bottom, in thumb reach:** CLIMB! (big), then three square icon buttons: **Shop**, **Missions**, **Ranks**. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
+- **Bottom, in thumb reach:** CLIMB! (big), then three square icon buttons: **Shop**, **Missions**, **Scores**. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
 - The old "how to play" strip is gone (the tutorial teaches it).
 - The daily reward popup shows over the menu once a day (see [[daily-reward]]), never before the tutorial is done.
 - Starting a run animates the title up and the buttons down (250 ms) while the HUD slides in.
@@ -159,7 +159,7 @@ SafeArea
 [Flexible empty space: the climber, idle, in the selected look]
 [CLIMB! : ChunkyButton big, accent, play icon, width = screen − 48]
 16
-[Row, centred, 16 gap: SquareIconButton SHOP (cream) · MISSIONS (gold) · RANKS (cream)]
+[Row, centred, 16 gap: SquareIconButton SHOP (cream) · MISSIONS (gold) · SCORES (cream)]
 24 + bottom safe area
 ```
 
@@ -190,7 +190,7 @@ SafeArea
 **Interactions**
 - **CLIMB!** starts a run, or the tutorial when it isn't done.
 - **Gear:** opens the settings sheet ([[settings-and-sound]]).
-- **SHOP:** opens [[shop]]. **MISSIONS:** opens the missions panel. **RANKS:** opens [[leaderboards]].
+- **SHOP:** opens [[shop]]. **MISSIONS:** opens the missions panel. **SCORES:** opens [[leaderboards]].
 - **Start transition (250 ms):**
   - the title group moves 80 pt up and fades (`easeIn`);
   - the bottom group moves 120 pt down and fades;
@@ -203,10 +203,10 @@ SafeArea
 **Accessibility.** The reading order is top bar, title, chips, CLIMB!, then the three buttons. Labels:
 - "209 coins";
 - "Settings";
-- "Climb, start a run";
-- "Shop" (plus ", something new" when it has a dot);
+- "Climb, start climbing";
+- "Shop" (plus ", something new to buy" when it has a dot);
 - "Missions, 2 of 3 done", or "Missions, rank up ready";
-- "Ranks".
+- "Scores".
 
 ### Changes to existing screens
 
@@ -215,6 +215,36 @@ The menu layout above replaces the old one:
 - the LEADERBOARD button became RANKS;
 - the tagline and the how-to-play strip are gone;
 - the gear is new.
+
+## Copy
+
+English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` marks a number. The leaderboard button is **SCORES**, not RANKS: "Rank" already means the mission level ("Rank 7 Climber"), and one word can't mean two things.
+
+### Menu
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | LADDER RUSH (two lines: LADDER / RUSH) | |
+| BEST chip | best above 0 | BEST {n}m | 12 |
+| Rank chip | always | Rank {n} Climber | 16 |
+| Next-zone pill | a best exists and a zone is left | Next zone: {ZONE}, {n}m above your best (1m above your best) | 44 |
+| Next-zone pill | no best yet | Next zone: DOWNTOWN at 150m | 44 |
+| Main button | always | CLIMB! | 10 |
+| Square button | always | SHOP | 7 |
+| Square button | always | MISSIONS | 8 |
+| Square button | always | SCORES | 7 |
+| Toast | the Astronaut was unlocked by reaching STRATOSPHERE | Astronaut unlocked! | 30 |
+| Screen reader: coin chip | 0 / 1 / many | 0 coins / 1 coin / {n} coins | |
+| Screen reader: gear | | Settings | |
+| Screen reader: BEST chip | | Best, {n} meters | |
+| Screen reader: rank chip | | Rank {n} Climber | |
+| Screen reader: next-zone pill | | Next zone, {Zone}, {n} meters above your best / Next zone, Downtown, at 150 meters | |
+| Screen reader: CLIMB! | | Climb, start climbing | |
+| Screen reader: SHOP | no dot / dot | Shop / Shop, something new to buy | |
+| Screen reader: MISSIONS | in progress / rank-up waiting | Missions, {n} of 3 done / Missions, rank up ready | |
+| Screen reader: SCORES | | Scores | |
+
+The player-facing word for a run is **climb** everywhere (CLIMB!, "Leave this climb?", "in one climb", "No climbs yet"); "run" stays a team word.
 
 ## Screens
 

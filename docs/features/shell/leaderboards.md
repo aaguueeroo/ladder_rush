@@ -42,7 +42,7 @@ AppDialog
 
 **States**
 - **Loading:** 6 skeleton rows, 40 tall, 6 apart. Each is a `creamDeep` rounded bar (radius 12) with a 28 circle on the left. Together they pulse (alpha 0.6↔1, 1.2 s); with reduce motion they don't move. No spinner.
-- **MY BEST, empty:** centred in the list area, a flag icon (40, ink 40%) over "No climbs yet. Be the first one up!" (15 w800).
+- **MY BEST, empty:** centred in the list area, a flag icon (40, ink 40%) over "No climbs yet. Your best climbs show up here." (15 w800).
 - **WORLD, signed out:** a globe icon (40) over the sign-in message, then a SIGN IN button (`uiAccent`).
 - **WORLD, no scores or no connection:** a cloud-off icon (40) over the message, then TRY AGAIN (`uiGold`).
 - **You, below the top 10:** the existing "···" row, then your row, highlighted.
@@ -63,6 +63,45 @@ AppDialog
 
 - The leaderboard dialog: a fixed list height, skeletons instead of the spinner, the gold "you" row, the tab renamed MY BEST, and the WORLD tab hidden while it isn't configured.
 - The building markers: outlined pills and the waving flag on the YOUR BEST line.
+
+## Copy
+
+English only. Heights: "612m". `{n}` marks a number. The menu button that opens this dialog is **SCORES** ([[menu]]). The sign-in texts name the player's own platform: Game Center on iOS, Google Play Games on Android.
+
+### Dialog
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | TOP CLIMBERS | 16 |
+| Tab | WORLD configured | WORLD | 10 |
+| Tab | always | MY BEST | 10 |
+| Button | WORLD, signed in | SEE ALL | 10 |
+| Button | always | CLOSE | 10 |
+| Row | each entry | {rank} · {name} · {n}m (as the existing row lays them out) | name 14 |
+| Screen reader: row | | {rank}, {name}, {n} meters | |
+| Screen reader: your row | | {rank}, {name}, {n} meters, you | |
+| Screen reader: "···" row | | (excluded) | |
+| Screen reader: loading | skeleton rows | Loading scores | |
+| Screen reader: tabs | | World, tab 1 of 2 / My best, tab 2 of 2 (the platform adds "tab" and the position) | |
+
+### States
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| MY BEST, empty | no climbs on this phone | No climbs yet. Your best climbs show up here. | 2 lines |
+| WORLD, signed out, iOS | | Sign in to Game Center to see the world's best climbers. | 3 lines |
+| WORLD, signed out, Android | | Sign in to Google Play Games to see the world's best climbers. | 3 lines |
+| Button | signed out | SIGN IN | 10 |
+| WORLD, no connection | loading fails | Can't load world scores right now. Check your connection and try again. | 3 lines |
+| WORLD, no scores | the list comes back empty | No world scores yet. Yours could be the first. | 3 lines |
+| Button | no connection or no scores | TRY AGAIN | 10 |
+
+### Building markers
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Your best line | a best exists | YOUR BEST | 10 |
+| Leaderboard line | each on-phone top-10 height | {name} (the existing pill) | 14 |
 
 ## Screens
 

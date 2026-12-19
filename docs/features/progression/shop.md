@@ -146,6 +146,83 @@ In Part 2 a "Get coins" button stacks under it, and the grid's bottom padding al
 - Card: "Firefighter, 2,500 coins, locked", or "Builder, in use".
 - Upgrade card: "Magnet time, level 1 of 5, next 12 seconds, buy for 750 coins".
 
+## Copy
+
+English only. Coins over 999 take a comma ("1,000"). `{n}` marks a number. Seconds are written "10 s" with a space, as the spec does; whole seconds drop the ".0".
+
+### Top bar and tabs
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | SHOP | 10 |
+| Screen reader: back | | Back | |
+| Tab | always | UPGRADES | 10 |
+| Tab | always | CLIMBERS | 10 |
+
+### Upgrades tab
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Name | | Magnet time | 16 |
+| Description (not shown in Part 1) | | Pull in coins for longer. | 36 |
+| Next level | levels 0–4 | {now} s → {next} s (8 s → 10 s … 16 s → 18 s) | 16 |
+| At max | level 5 | 18 s | 16 |
+| Name | | Rocket time | 16 |
+| Description | | Fly the rocket for longer. | 36 |
+| Next level | levels 0–4 | {now} s → {next} s (3.2 s → 3.7 s … 5.2 s → 5.7 s) | 16 |
+| At max | level 5 | 5.7 s | 16 |
+| Name | | Rocket fuel | 16 |
+| Description | | Fewer coins to charge the rocket. | 36 |
+| Next level | levels 0–4 | {now} → {next} coins (25 → 23 coins) | 16 |
+| At max | level 5 | 15 coins | 16 |
+| Name | | Lucky finds | 16 |
+| Description | | Find power-ups more often. | 36 |
+| Next level | levels 0–4 | {now}% → {next}% (25% → 28%) | 16 |
+| At max | level 5 | 40% | 16 |
+| Buy button | levels 0–4 | (coin icon) {price} | 7 |
+| Caption | can't afford | Need {n} more | 18 |
+| Max chip | level 5 | MAX | 4 |
+| Screen reader: card | can buy | {name}, level {n} of 5, next {value}, buy for {price} coins | |
+| Screen reader: card | can't afford | {name}, level {n} of 5, next {value}, buy for {price} coins, dimmed, need {n} more | |
+| Screen reader: card | level 5 | {name}, level 5 of 5, {value}, maxed out | |
+| Screen reader: {value} per track | | Magnet and Rocket time: {n} seconds; Rocket fuel: {n} coins to charge; Lucky finds: {n} percent chance of power-ups | |
+| Screen reader announcement: bought | | {name}, level {n} | |
+
+Lucky finds shows only the chance in the card: it is the number players feel, and the row interval doesn't fit at 15 px. The description says what both do.
+
+**Descriptions and flavour lines:** the flavour line goes in the Climbers preview as a 13 w800 cream line under the climber's name (the Astronaut pill, when shown, goes under it). Upgrade descriptions are not shown in Part 1: the next-level line says what the upgrade does.
+
+### Climbers tab
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Name | | Builder | 14 |
+| Flavour line | | Built half this city. Now climbing it. | 40 |
+| Name | | Window Washer | 14 |
+| Flavour line | | Knows every window on the block. | 40 |
+| Name | | Firefighter | 14 |
+| Flavour line | | Runs toward trouble, then climbs past it. | 40 |
+| Name | | Night Owl | 14 |
+| Flavour line | | Does the best climbing after dark. | 40 |
+| Name | | Astronaut | 14 |
+| Flavour line | | Thinks the sky is only the warm-up. | 40 |
+| Preview pill | Astronaut, locked | Or reach STRATOSPHERE to get it free | 40 |
+| Card status | in use | In use | 10 |
+| Card status | owned | Owned | 10 |
+| Price chip | locked | (coin icon) {price} | 7 |
+| Bottom button | owned, not in use | SELECT | 16 |
+| Bottom button | in use | IN USE | 16 |
+| Bottom button | locked, affordable | BUY (coin icon) {price} | 16 |
+| Bottom button | locked, can't afford | NEED {n} MORE | 16 |
+| Toast | Astronaut unlocked by reaching STRATOSPHERE (on the next menu) | Astronaut unlocked! | 30 |
+| Screen reader: card | in use / owned | {name}, in use / {name}, owned | |
+| Screen reader: card | locked | {name}, {price} coins, locked | |
+| Screen reader: Astronaut card | locked | Astronaut, 10,000 coins or reach Stratosphere, locked | |
+| Screen reader: BUY | | Buy {name} for {price} coins | |
+| Screen reader: NEED MORE | | Need {n} more coins, dimmed | |
+| Screen reader: SELECT | | Select {name} | |
+| Screen reader announcement: bought or selected | | {name} in use | |
+
 ## Screens
 
 (QA adds the screens as built.)

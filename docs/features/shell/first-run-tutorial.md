@@ -23,7 +23,7 @@ The first run on a fresh install teaches the four moves inside the real game, wi
 - **Slow motion:** when a tutorial hazard is less than **1.3 floors** above the climber and the needed move hasn't happened, the game eases to **0.2×** speed over 0.15 s and the prompt pulses. After the right move it returns to 1× over 0.25 s.
 - A **ghost hand** loops the needed swipe next to the climber, the prompt card sits in the top third with progress dots, and a correct move turns the card green ("Nice!") for 0.5 s; a wrong move shakes the card.
 - **Skip** (top right) ends the tutorial and marks it done.
-- **Hits don't kill** during the tutorial: the obstacle is smashed, a small shake, "Try again!" shows, and the run continues.
+- **Hits don't kill** during the tutorial: the obstacle is smashed, a small shake, "No harm done" shows, and the run continues.
 - The tutorial ends after row 5, "You're ready!" shows with +50 coins, and it's saved as done. Close calls, missions and Second Wind don't apply until then.
 - Quitting during the tutorial doesn't mark it done.
 
@@ -90,7 +90,7 @@ The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_o
 **Hit during the tutorial:**
 - the obstacle bursts into debris;
 - a small shake (0.15; none with reduce motion);
-- the pop text "Try again!" ([[climbing-run]]);
+- the pop text "No harm done" ([[climbing-run]]);
 - the card shakes.
 
 **End:**
@@ -105,6 +105,40 @@ The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_o
 - The Skip pill reads "Skip tutorial".
 - The ghost hand is excluded from semantics.
 - The text scale of the whole overlay is clamped to 1.3× like the HUD.
+
+## Copy
+
+English only. The arrows on screen are shorter than words; the screen reader gets the words instead (it would read "←" as "left arrow").
+
+### Prompt card (in order)
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Row 1 prompt | shutters coming | Swipe ← or → to switch ladders | 40 |
+| Row 2 prompt | gaps on all three ladders | Swipe ↑ to jump the gap | 40 |
+| Row 3 prompt | pigeon coming | Swipe ↓ to duck the pigeon | 40 |
+| Row 4 prompt | pot thrower above | A flower pot is coming. Switch ladders | 40 |
+| Row 5 prompt | coin arc | Grab coins to charge your rocket | 40 |
+| Correct move | 0.5 s after the right move | Nice! | 10 |
+| Screen reader: row 1 | live region | Swipe left or right to switch ladders | |
+| Screen reader: row 2 | live region | Swipe up to jump the gap | |
+| Screen reader: row 3 | live region | Swipe down to duck the pigeon | |
+| Screen reader: row 4 | live region | A flower pot is coming. Switch ladders | |
+| Screen reader: row 5 | live region | Grab coins to charge your rocket | |
+| Screen reader: correct move | live region | Nice! | |
+| Screen reader: progress dots | | Step {n} of 5 | |
+
+### Skip, hits and the end
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Skip pill | always | Skip | 8 |
+| Screen reader: Skip pill | | Skip tutorial | |
+| Pop text | a hit during the tutorial | No harm done | 14 |
+| End banner | after row 5 | You're ready! | 14 |
+| Screen reader announcement: end | | You're ready! 50 coins. | |
+
+"No harm done" replaces the placeholder "Try again!": the hazard is smashed and the climb goes on, so there is nothing to try again, and the player learns that a hit is safe here.
 
 ## Screens
 

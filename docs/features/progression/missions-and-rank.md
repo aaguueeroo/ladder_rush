@@ -79,7 +79,7 @@ AppDialog
 16
 [3 full mission rows, 10 apart]
 16
-[Footer: 15 w800 ink 70%, centred: "Finish all 3 to reach Rank 4 · +400" with a CoinIcon 16]
+[Footer: 15 w800 ink 70%, centred: "Finish all 3 for Rank 4 and" CoinIcon 16 "400"]
 16
 [CLOSE: ChunkyButton, uiInk, full width]
 ```
@@ -127,6 +127,75 @@ AppDialog (scrim; shows over game over or the menu)
   - the popup fades out (150 ms) as the coins land.
 - **Reduce motion:** no pop, no confetti.
 - **Accessibility:** it announces "Rank up. You're now Rank 4. 400 coins. 3 new missions."
+
+## Copy
+
+English only. Heights: "612m". Coins over 999 take a comma. `{n}` is the mission's number after scaling; `{zone}` a zone name. The player-facing word for a run is **climb**: "in one climb", never "in one run". Each mission ends in "in one climb" or "in total", so the player knows whether progress resets.
+
+### Mission descriptions
+
+The pool's wording for each type is in **bold**. The other column is there in case a type's scope changes; "—" means it doesn't make sense.
+
+| Type | In one climb | In total | Limit |
+|:--|:--|:--|:--|
+| Height | **Reach {n}m in one climb** | Climb {n}m in total | 40 |
+| Coins | **Collect {n} coins in one climb** | Collect {n} coins in total | 40 |
+| Gaps | Jump {n} gaps in one climb | **Jump {n} gaps in total** | 40 |
+| Pigeons | Duck {n} pigeons in one climb | **Duck {n} pigeons in total** | 40 |
+| Flower pots | Dodge {n} flower pots in one climb | **Dodge {n} flower pots in total** | 40 |
+| Close calls | **Get {n} close calls in one climb** | Get {n} close calls in total | 40 |
+| Combo | **Reach a ×{n} combo in one climb** | — | 40 |
+| Rocket | **Launch the rocket {n} times in one climb** | Launch the rocket {n} times in total | 40 |
+| Helmets | Get saved by a helmet {n} times in one climb | **Get saved by a helmet {n} times in total** | 44 |
+| New zone | **Reach {zone} for the first time** (the next zone not reached yet, e.g. Reach SKYLINE for the first time) | — | 40 |
+| Climbs | — | **Play {n} climbs in total** | 40 |
+| Total height | — | **Climb {n}m in total** | 40 |
+
+**Singular** (when `{n}` is 1): Jump 1 gap · Duck 1 pigeon · Dodge 1 flower pot · Get 1 close call · Launch the rocket once · Get saved by a helmet once · Play 1 climb · Collect 1 coin.
+
+### Mission rows
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Count | in progress | {done} / {goal} (e.g. 87 / 150) | 11 |
+| Count | done | Done! | 6 |
+| Screen reader: row | in progress | {description}, {done} of {goal} | |
+| Screen reader: row | done | {description}, done | |
+
+For the new-zone mission the count is 0 / 1 until it's done.
+
+### Missions panel
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | MISSIONS | 12 |
+| Rank line | always | Rank {n} Climber | 18 |
+| Footer | not all done | Finish all 3 for Rank {next} and (coin icon) {coins} | 40 |
+| Footer | all 3 done, rank-up waiting | All done! | 12 |
+| Button | not all done | CLOSE | 12 |
+| Button | rank-up waiting | RANK UP! | 12 |
+| Screen reader: footer | not all done | Finish all 3 for Rank {next} and {coins} coins | |
+| Screen reader: rank badge | | (excluded: the rank line says it) | |
+
+### In-run toast
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | a mission is completed mid-climb | Mission complete! | 20 |
+| Line under it | | {description} | 1 line |
+| Screen reader announcement | | Mission complete! {description} | |
+
+### Rank-up popup
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Badge | always | {n} | 3 |
+| Title | always | RANK UP! | 10 |
+| Line | always | You're now a Rank {n} Climber | 30 |
+| Coins row | always | +{coins} | 6 |
+| Caption | always | 3 new missions | 20 |
+| Button | always | NICE! | 10 |
+| Screen reader announcement | the popup opens | Rank up! You're now a Rank {n} Climber. {coins} coins. 3 new missions. | |
 
 ## Screens
 

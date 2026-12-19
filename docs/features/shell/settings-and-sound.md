@@ -48,7 +48,7 @@ Panel, 300 wide, 24 padding
 [QUIT: ChunkyButton, uiInk, home icon, same width]
 20
 [Row 48: speaker icon 22 · "Sound" 17 w800 · spacer · ChunkyToggle]
-[Row 48: vibration icon 22 · "Haptics" 17 w800 · spacer · ChunkyToggle]
+[Row 48: vibration icon 22 · "Vibration" 17 w800 · spacer · ChunkyToggle]
 ```
 
 - **RESUME:** the panel fades out (150 ms), then the `CountdownOverlay` plays ([[climbing-run]]).
@@ -58,7 +58,7 @@ Panel, 300 wide, 24 padding
 AppDialog
 [Title, ink w900 26: "Leave this climb?"]
 8
-[15 w800 ink 70%: "Your 34 coins are kept."]
+[15 w800 ink 70%: "You keep the 34 coins from this climb."]
 20
 [KEEP CLIMBING: ChunkyButton, uiAccent, full width]
 12
@@ -82,7 +82,7 @@ AppDialog
 16
 [Well 1 (creamDeep, radius 18, 16 side padding), rows 56 tall, divided by 2 px ink 10% lines:
    speaker icon 24 · "Sound" 17 w800 ............ ChunkyToggle
-   vibration icon 24 · "Haptics" ................ ChunkyToggle
+   vibration icon 24 · "Vibration" .............. ChunkyToggle
    motion icon 24 · "Reduce motion" + caption 13 ink 60% "Less shaking and flashing" ... ChunkyToggle]
 16
 [Well 2:
@@ -93,8 +93,8 @@ AppDialog
 [Section label: 13 w900 ink 60%, letter spacing 1.5: "STATS"]
 8
 [Stats well: a 2-column grid of tiles, 12 gap; each tile is a value (20 w900 ink) over a label (13 w700 ink 60%):
-   Runs played · Time played ("2 h 14 min") · Best height · Best zone · Coins earned
- then "Deaths by cause": up to 5 rows (15 w800), the cause's short name on the left, the count on the right, most frequent first]
+   Climbs · Time played ("2 h 14 min") · Best height · Best zone · Coins earned
+ then the section label "HOW YOU FELL": up to 5 rows (15 w800), the cause's short name on the left, the count on the right, most frequent first]
 24
 [Footer: 13 ink 50%, centred: "Version 1.0.0 (1)"]
 ```
@@ -110,11 +110,83 @@ AppDialog
 - **Large text:** the rows grow taller (minimum 56) and the labels wrap to 2 lines; the toggles stay at their size.
 
 **Accessibility**
-- Each toggle row is one control: "Sound, on". The Name row reads "Name, Julia, edit". Each stats tile reads "Runs played, 42".
+- Each toggle row is one control: "Sound, on". The Name row reads "Name, Julia, edit". Each stats tile reads "Climbs, 42".
 
 ### Changes to existing screens
 
 The pause panel gains the missions well, the toggles and the QUIT confirm. RESUME and QUIT are now the same width.
+
+## Copy
+
+English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a number. **Vibration** replaces "Haptics" on screen: it's the plainer word for casual players, and Android calls it that too.
+
+### Pause screen
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | PAUSED | 12 |
+| Main button | always | RESUME | 12 |
+| Second button | always | QUIT | 12 |
+| Toggle row | always | Sound | 18 |
+| Toggle row | always | Vibration | 18 |
+| Screen reader: toggle rows | | Sound, on / Sound, off; Vibration, on / Vibration, off | |
+
+### QUIT confirm
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | Leave this climb? | 22 |
+| Body | many / 1 / 0 coins this climb | You keep the {n} coins from this climb. / You keep the 1 coin from this climb. / You can start a new climb anytime. | 2 lines |
+| Main button | always | KEEP CLIMBING | 16 |
+| Second button | always | LEAVE | 12 |
+
+### Settings sheet
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | SETTINGS | 14 |
+| Screen reader: ✕ | | Close | |
+| Toggle row | always | Sound | 18 |
+| Toggle row | always | Vibration | 18 |
+| Toggle row | always | Reduce motion | 18 |
+| Caption under Reduce motion | always | Less shaking and flashing | 30 |
+| Row | always | Name | 14 |
+| Row value | always | {name} | 14 |
+| Row | always | Replay tutorial | 20 |
+| Toast | Replay tutorial tapped | The tutorial plays on your next climb | 40 |
+| Footer | always | Version {version} ({build}) | |
+| Screen reader: toggle rows | | Sound, on / off; Vibration, on / off; Reduce motion, less shaking and flashing, on / off | |
+| Screen reader: Name row | | Name, {name}, edit | |
+| Screen reader: Replay tutorial | | Replay tutorial | |
+
+### Stats
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Section label | always | STATS | 12 |
+| Tile label | always | Climbs | 14 |
+| Tile label | always | Time played | 14 |
+| Tile label | always | Best height | 14 |
+| Tile label | always | Best zone | 14 |
+| Tile label | always | Coins earned | 14 |
+| Tile value: Climbs | | {n} (0 when none) | 8 |
+| Tile value: Time played | none / under a minute / under an hour / more | — / Under 1 min / {m} min / {h} h {m} min | 12 |
+| Tile value: Best height | none / some | — / {n}m | 8 |
+| Tile value: Best zone | none / some | — / {ZONE} (e.g. SKYLINE) | 14 |
+| Tile value: Coins earned | | {n} (0 when none) | 8 |
+| Section label | always | HOW YOU FELL | 16 |
+| Fall row: shutters | | Shutters | 18 |
+| Fall row: AC unit | | Air conditioners | 18 |
+| Fall row: balcony | | Balconies | 18 |
+| Fall row: missing rungs | | Gaps | 18 |
+| Fall row: flower pot | | Flower pots | 18 |
+| Fall row: pigeon | | Pigeons | 18 |
+| Fall row count | | {n} | 6 |
+| Empty | no falls yet | No falls yet | 24 |
+| Screen reader: stats tile | | {label}, {value} (e.g. Climbs, 42; Time played, 2 hours 14 minutes; Best zone, Skyline) | |
+| Screen reader: fall row | 1 / many | {cause}, 1 fall / {cause}, {n} falls | |
+
+"Climbs" replaces "Runs played": the player-facing word is climb. "HOW YOU FELL" replaces "Deaths by cause": the game is a cartoon fall, never a death, and it matches "No falls yet". Screen readers get "hours" and "minutes" in full, not "h" and "min".
 
 ## Screens
 
