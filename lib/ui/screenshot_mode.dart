@@ -205,15 +205,16 @@ class ScreenshotDirector {
       await _wait(30);
     }
     // The panel's animations all but stop just after the mission turns
-    // done, with the NEW BEST confetti halfway down.
+    // done, with the NEW BEST confetti fallen past the chip.
     await _wait(_confettiMidFall);
     timeDilation = 200;
   }
 
   /// From the game-over screen opening: the score counts up (280 + 600 ms),
-  /// the confetti starts and falls for 1,200 ms, the first mission turns
-  /// done at about 1,300 ms.
-  static const _confettiMidFall = 1400;
+  /// the confetti starts as it passes the best (about 600 ms) and falls for
+  /// 1,200 ms, the first mission turns done at about 1,300 ms. At 1,550 ms
+  /// every piece is below the NEW BEST! chip, still well visible.
+  static const _confettiMidFall = 1550;
 
   /// The caption band over [child], which lays out below it.
   Widget frame(Widget child) => ValueListenableBuilder(

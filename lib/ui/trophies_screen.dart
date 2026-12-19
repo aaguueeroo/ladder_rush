@@ -210,13 +210,19 @@ class TrophiesRow extends StatelessWidget {
                         locked: latest == null,
                       ),
                       const SizedBox(width: 12),
+                      // One word: it scales down rather than break.
                       const Expanded(
-                        child: Text(
-                          'Trophies',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            color: Palette.uiInk,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            'Trophies',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              color: Palette.uiInk,
+                            ),
                           ),
                         ),
                       ),
@@ -447,6 +453,8 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
     );
   }
 
+  static const _cardGap = 12.0;
+
   Widget _content(Progress p, TrophyFacts facts) {
     var row = 0;
     final children = <Widget>[];
@@ -464,25 +472,31 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
           ..add(
             _Stagger(
               delay: delay,
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var j = i; j < i + 2; j++) ...[
-                      if (j > i) const SizedBox(width: 12),
-                      Expanded(
-                        child: j < list.length
-                            ? _TrophyCard(
-                                trophy: list[j],
-                                progress: p,
-                                facts: facts,
-                                isNew: widget.fresh.contains(list[j]),
-                                newDelay: delay,
-                              )
-                            : const SizedBox.shrink(),
-                      ),
+              // Measured out here: inside IntrinsicHeight nothing can be.
+              child: LayoutBuilder(
+                builder: (_, c) => IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var j = i; j < i + 2; j++) ...[
+                        if (j > i) const SizedBox(width: _cardGap),
+                        Expanded(
+                          child: j < list.length
+                              ? _TrophyCard(
+                                  trophy: list[j],
+                                  progress: p,
+                                  facts: facts,
+                                  isNew: widget.fresh.contains(list[j]),
+                                  newDelay: delay,
+                                  titleWidth:
+                                      (c.maxWidth - _cardGap) / 2 -
+                                      2 * _TrophyCard.padding,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -712,13 +726,19 @@ class _TrophyCard extends StatelessWidget {
     required this.facts,
     required this.isNew,
     required this.newDelay,
+    required this.titleWidth,
   });
+
+  static const padding = 12.0;
 
   final Trophy trophy;
   final Progress progress;
   final TrophyFacts facts;
   final bool isNew;
   final Duration newDelay;
+
+  /// The room its name has: the card's width inside its padding.
+  final double titleWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -756,21 +776,15 @@ class _TrophyCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(padding),
               child: Column(
                 children: [
                   Medallion(trophy: trophy, size: 56, locked: locked),
                   const SizedBox(height: 8),
-                  Text(
+                  _CardTitle(
                     copy.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: locked ? ink60 : Palette.uiInk,
-                    ),
+                    width: titleWidth,
+                    color: locked ? ink60 : Palette.uiInk,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1106,6 +1120,44 @@ class _BackfillPopupState extends State<_BackfillPopup> {
           QuietButton(label: 'See trophies', onPressed: () => _close(true)),
         ],
       ),
+    );
+  }
+}
+
+/// A card's name on up to 2 lines. At large text sizes it shrinks just
+/// enough for its longest word to fit [width], so no word is cut.
+class _CardTitle extends StatelessWidget {
+  const _CardTitle(this.name, {required this.width, required this.color});
+
+  final String name;
+  final double width;
+  final Color color;
+
+  static const _style = TextStyle(fontSize: 15, fontWeight: FontWeight.w900);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style.merge(_style);
+    final scaler = MediaQuery.textScalerOf(context);
+    var widest = 0.0;
+    for (final word in name.split(' ')) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    // A hair under, so rounding never pushes the word over.
+    final fit = widest > width ? width / widest * 0.98 : 1.0;
+    return Text(
+      name,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: _style.copyWith(color: color, fontSize: _style.fontSize! * fit),
     );
   }
 }
