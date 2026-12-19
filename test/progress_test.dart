@@ -7,6 +7,7 @@ import 'package:ladder_rush/game/missions.dart';
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/game/shop.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
+import 'package:ladder_rush/services/score_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fakes.dart';
@@ -159,6 +160,58 @@ void main() {
       expect(store.value.coins, 77);
       expect(store.value.rank, 3);
       expect(store.value.missions, hasLength(kMissionCount));
+    });
+
+    test('a wrongly typed field falls back alone; whole numbers stored as '
+        'decimals still read', () async {
+      final json = const Progress(coins: 77, tutorialDone: true).toJson()
+        ..['rank'] = 3.0
+        ..['coins'] = '77'
+        ..['selectedClimber'] = 5
+        ..['stats'] = {'climbs': 'many', 'bestZone': 2};
+      SharedPreferences.setMockInitialValues({
+        LocalProgressRepository.key: jsonEncode(json),
+      });
+      final store = ProgressStore(LocalProgressRepository());
+      await store.ready;
+      expect(store.value.rank, 3);
+      expect(store.value.coins, 0);
+      expect(store.value.tutorialDone, isTrue);
+      expect(store.value.stats.bestZone, 2);
+      expect(store.value.stats.climbs, 0);
+    });
+
+    test(
+      'a blob that can\'t be read is kept aside, never overwritten',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          LocalProgressRepository.key: '{"coins": 12',
+        });
+        final store = ProgressStore(LocalProgressRepository());
+        await store.ready;
+        store.addCoins(5);
+        await store.flush();
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getString(LocalProgressRepository.unreadableKey),
+          '{"coins": 12',
+        );
+        expect(store.value.tutorialDone, isTrue, reason: 'a returning player');
+      },
+    );
+
+    test('a player of the old version skips the tutorial', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalScoreRepository.bestKey: 80,
+      });
+      final store = ProgressStore(LocalProgressRepository());
+      await store.ready;
+      expect(store.value.tutorialDone, isTrue);
+
+      SharedPreferences.setMockInitialValues({});
+      final fresh = ProgressStore(LocalProgressRepository());
+      await fresh.ready;
+      expect(fresh.value.tutorialDone, isFalse);
     });
 
     test('changes made before the load finishes are kept', () async {

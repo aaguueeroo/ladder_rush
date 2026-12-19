@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'config.dart';
+import 'json_read.dart';
 import 'daily_reward.dart';
 import 'fall_cause.dart';
 import 'missions.dart';
@@ -34,9 +35,9 @@ class GameSettings {
   };
 
   factory GameSettings.fromJson(Map<String, dynamic> j) => GameSettings(
-    sound: (j['sound'] as bool?) ?? true,
-    haptics: (j['haptics'] as bool?) ?? true,
-    reduceMotion: (j['reduceMotion'] as bool?) ?? false,
+    sound: jsonBool(j['sound']) ?? true,
+    haptics: jsonBool(j['haptics']) ?? true,
+    reduceMotion: jsonBool(j['reduceMotion']) ?? false,
   );
 }
 
@@ -89,14 +90,15 @@ class PlayStats {
     if (raw is Map) {
       for (final e in raw.entries) {
         final cause = causes[e.key];
-        if (cause != null && e.value is int) falls[cause] = e.value as int;
+        final n = jsonInt(e.value);
+        if (cause != null && n != null) falls[cause] = n;
       }
     }
     return PlayStats(
-      climbs: (j['climbs'] as int?) ?? 0,
-      secondsPlayed: (j['secondsPlayed'] as int?) ?? 0,
-      bestZone: (j['bestZone'] as int?) ?? -1,
-      coinsEarned: (j['coinsEarned'] as int?) ?? 0,
+      climbs: jsonInt(j['climbs']) ?? 0,
+      secondsPlayed: jsonInt(j['secondsPlayed']) ?? 0,
+      bestZone: jsonInt(j['bestZone']) ?? -1,
+      coinsEarned: jsonInt(j['coinsEarned']) ?? 0,
       falls: falls,
     );
   }
@@ -347,8 +349,8 @@ class Progress {
     final tracks = UpgradeTrack.values.asNameMap();
     final upgrades = <UpgradeTrack, int>{
       for (final e in obj('upgrades').entries)
-        if (tracks[e.key] != null && e.value is int)
-          tracks[e.key]!: (e.value as int).clamp(0, kMaxUpgradeLevel),
+        if (tracks[e.key] != null && jsonInt(e.value) != null)
+          tracks[e.key]!: jsonInt(e.value)!.clamp(0, kMaxUpgradeLevel),
     };
     final owned = {
       kDefaultClimberId,
@@ -357,27 +359,27 @@ class Progress {
     };
     final selected = j['selectedClimber'];
     return Progress(
-      coins: math.max(0, (j['coins'] as int?) ?? 0),
+      coins: math.max(0, jsonInt(j['coins']) ?? 0),
       upgrades: upgrades,
       ownedClimbers: owned,
       selectedClimber: selected is String && owned.contains(selected)
           ? selected
           : kDefaultClimberId,
-      rank: math.max(1, (j['rank'] as int?) ?? 1),
+      rank: math.max(1, jsonInt(j['rank']) ?? 1),
       missions: [
         for (final m in list('missions'))
           if (m is Map) ?Mission.fromJson(Map<String, dynamic>.from(m)),
       ],
       daily: DailyState.fromJson(obj('daily')),
       settings: GameSettings.fromJson(obj('settings')),
-      tutorialDone: (j['tutorialDone'] as bool?) ?? false,
-      playerName: j['playerName'] as String?,
+      tutorialDone: jsonBool(j['tutorialDone']) ?? false,
+      playerName: jsonString(j['playerName']),
       stats: PlayStats.fromJson(obj('stats')),
       newUnlocks: [
         for (final id in list('newUnlocks'))
           if (id is String) id,
       ],
-      shopSeenCoins: math.max(0, (j['shopSeenCoins'] as int?) ?? 0),
+      shopSeenCoins: math.max(0, jsonInt(j['shopSeenCoins']) ?? 0),
     );
   }
 }

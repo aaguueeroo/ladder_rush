@@ -71,12 +71,13 @@ class LocalScoreRepository implements ScoreRepository {
 
   final Future<SharedPreferences> _prefsReady;
 
-  static const _kBest = 'best_meters';
+  /// Also read by [LocalProgressRepository] to spot a returning player.
+  static const bestKey = 'best_meters';
   static const _kBoard = 'leaderboard_v1';
   static const maxEntries = 10;
 
   @override
-  Future<int> bestScore() async => (await _prefsReady).getInt(_kBest) ?? 0;
+  Future<int> bestScore() async => (await _prefsReady).getInt(bestKey) ?? 0;
 
   @override
   Future<List<ScoreEntry>> topScores({int limit = maxEntries}) async {
@@ -97,7 +98,7 @@ class LocalScoreRepository implements ScoreRepository {
   Future<int?> submit(ScoreEntry entry) async {
     final prefs = await _prefsReady;
     if (entry.meters > await bestScore()) {
-      await prefs.setInt(_kBest, entry.meters);
+      await prefs.setInt(bestKey, entry.meters);
     }
     if (entry.meters <= 0) return null;
     final list = await topScores(limit: 1000)

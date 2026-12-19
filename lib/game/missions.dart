@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'config.dart';
+import 'json_read.dart';
 
 /// What happened in one climb, counted by the game and read by missions,
 /// stats and the game-over screen. Reset at the start of every climb.
@@ -99,13 +100,13 @@ class Mission {
   /// Null when the stored mission is not one this version knows.
   static Mission? fromJson(Map<String, dynamic> json) {
     final type = MissionType.values.asNameMap()[json['type']];
-    final goal = json['goal'];
-    if (type == null || goal is! int || goal <= 0) return null;
+    final goal = jsonInt(json['goal']);
+    if (type == null || goal == null || goal <= 0) return null;
     return Mission(
       type: type,
       goal: goal,
-      progress: (json['progress'] as int?) ?? 0,
-      zone: (json['zone'] as int?) ?? 0,
+      progress: jsonInt(json['progress']) ?? 0,
+      zone: jsonInt(json['zone']) ?? 0,
     );
   }
 
@@ -159,7 +160,12 @@ class MissionGenerator {
     ];
     final type = pool[_rng.nextInt(pool.length)];
     return switch (type) {
-      MissionType.newZone => Mission(type: type, goal: 1, zone: bestZone + 1),
+      // Before any climb (-1) the next zone is still DOWNTOWN, not STREET.
+      MissionType.newZone => Mission(
+        type: type,
+        goal: 1,
+        zone: math.max(bestZone, 0) + 1,
+      ),
       MissionType.combo => Mission(type: type, goal: rank <= 5 ? 3 : 5),
       _ => Mission(type: type, goal: goalFor(type, rank)),
     };

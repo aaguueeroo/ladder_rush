@@ -9,6 +9,7 @@ import '../game/daily_reward.dart';
 import '../game/missions.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import 'score_repository.dart';
 
 /// Where the player's [Progress] is kept.
 abstract class ProgressRepository {
@@ -35,6 +36,10 @@ class LocalProgressRepository implements ProgressRepository {
   static const legacyCoinsKey = 'total_coins';
   static const legacyNameKey = 'last_name';
 
+  /// Where a stored blob that could not be read is kept, so the next save
+  /// never destroys it.
+  static const unreadableKey = '${key}_bad';
+
   @override
   Future<Progress> load() async {
     final prefs = await _prefsReady;
@@ -43,12 +48,19 @@ class LocalProgressRepository implements ProgressRepository {
       try {
         return Progress.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       } catch (e) {
-        if (kDebugMode) debugPrint('Progress unreadable, migrating: $e');
+        if (kDebugMode) debugPrint('Progress unreadable, kept aside: $e');
+        await prefs.setString(unreadableKey, raw);
       }
     }
+    // A player of the version before the store already knows how to play.
+    final returning =
+        raw != null ||
+        prefs.containsKey(legacyCoinsKey) ||
+        prefs.containsKey(LocalScoreRepository.bestKey);
     return Progress(
       coins: prefs.getInt(legacyCoinsKey) ?? 0,
       playerName: prefs.getString(legacyNameKey),
+      tutorialDone: returning,
     );
   }
 

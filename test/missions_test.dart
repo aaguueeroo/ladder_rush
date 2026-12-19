@@ -49,6 +49,10 @@ void main() {
         for (final m in g.newSet(rank: 1, bestZone: 1)) {
           if (m.type == MissionType.newZone) expect(m.zone, 2);
         }
+        // Before any climb (best zone -1), the next zone is DOWNTOWN.
+        for (final m in g.newSet(rank: 1, bestZone: -1)) {
+          if (m.type == MissionType.newZone) expect(m.zone, 1);
+        }
       }
     });
   });

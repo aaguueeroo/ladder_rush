@@ -1,4 +1,5 @@
 import 'config.dart';
+import 'json_read.dart';
 
 /// The 7-day streak as stored: the last day claimed (1 to 7, 0 before the
 /// first claim) and the calendar day it was claimed on.
@@ -13,8 +14,8 @@ class DailyState {
   Map<String, dynamic> toJson() => {'day': day, 'lastClaimDay': lastClaimDay};
 
   factory DailyState.fromJson(Map<String, dynamic> json) => DailyState(
-    day: ((json['day'] as int?) ?? 0).clamp(0, kDailyRewards.length),
-    lastClaimDay: json['lastClaimDay'] as int?,
+    day: (jsonInt(json['day']) ?? 0).clamp(0, kDailyRewards.length),
+    lastClaimDay: jsonInt(json['lastClaimDay']),
   );
 
   /// Days since an epoch for the local calendar date of [t], so a day is
