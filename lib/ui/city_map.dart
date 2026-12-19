@@ -501,6 +501,20 @@ class _CityMapScreenState extends State<_CityMapScreen>
                         if (looks[i].lock > 0)
                           _padlock(i, box.maxHeight, looks[i].lock),
                       _marker(box.maxHeight),
+                      // Each building's whole slot, padlock and marker
+                      // included, takes its tap (its label reads it).
+                      for (var i = 0; i < _map.length; i++)
+                        Positioned(
+                          left: _Scene.margin + _Scene.slot * i,
+                          width: _Scene.slot,
+                          top: 0,
+                          bottom: 0,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            onTap: () => _onSlot(i),
+                          ),
+                        ),
                     ],
                   ),
                 ),
