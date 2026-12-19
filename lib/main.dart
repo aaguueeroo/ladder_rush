@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'game/config.dart';
 import 'game/ladder_rush_game.dart';
 import 'game/palette.dart';
 import 'services/ad_service.dart';
@@ -18,6 +19,7 @@ import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/menu_overlay.dart';
 import 'ui/pause_overlay.dart';
+import 'ui/screenshot_mode.dart';
 import 'ui/second_wind_overlay.dart';
 import 'ui/swipe_detector.dart';
 import 'ui/tutorial_overlay.dart';
@@ -29,6 +31,7 @@ void main() {
   unawaited(
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
   );
+  if (kScreenshots) return _runScreenshots();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   final progress = ProgressStore(LocalProgressRepository());
   final pack = SupporterPack(purchases: StorePurchases(), progress: progress);
@@ -47,6 +50,24 @@ void main() {
   );
 }
 
+/// Store screenshot mode: seeded progress in memory, nothing saved, no
+/// videos, no store, no sign-in.
+void _runScreenshots() {
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+  final progress = ProgressStore(
+    MemoryProgressRepository(ScreenshotDirector.seed(DateTime.now())),
+  );
+  runApp(
+    LadderRushApp(
+      scores: MemoryScoreRepository(best: ScreenshotDirector.seedBest),
+      progress: progress,
+      feedback: FeedbackService(settings: () => progress.value.settings),
+      online: OfflineLeaderboard(),
+      screenshots: ScreenshotDirector(),
+    ),
+  );
+}
+
 class LadderRushApp extends StatelessWidget {
   const LadderRushApp({
     super.key,
@@ -56,6 +77,7 @@ class LadderRushApp extends StatelessWidget {
     required this.online,
     this.ads,
     this.pack,
+    this.screenshots,
   });
 
   final ScoreRepository scores;
@@ -64,6 +86,7 @@ class LadderRushApp extends StatelessWidget {
   final OnlineLeaderboard online;
   final RewardedAds? ads;
   final SupporterPack? pack;
+  final ScreenshotDirector? screenshots;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -77,7 +100,7 @@ class LadderRushApp extends StatelessWidget {
         progress: progress,
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: kPanelMaxTextScale,
-          child: child!,
+          child: screenshots?.frame(child!) ?? child!,
         ),
       ),
     ),
@@ -88,6 +111,7 @@ class LadderRushApp extends StatelessWidget {
       online: online,
       ads: ads,
       pack: pack,
+      screenshots: screenshots,
     ),
   );
 }
@@ -124,6 +148,7 @@ class GameScreen extends StatefulWidget {
     required this.online,
     this.ads,
     this.pack,
+    this.screenshots,
   });
 
   final ScoreRepository scores;
@@ -132,6 +157,7 @@ class GameScreen extends StatefulWidget {
   final OnlineLeaderboard online;
   final RewardedAds? ads;
   final SupporterPack? pack;
+  final ScreenshotDirector? screenshots;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -162,6 +188,7 @@ class _GameScreenState extends State<GameScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_game.feedback.preload());
       unawaited(_game.ads.start());
+      unawaited(widget.screenshots?.run(context, _game));
     });
     _signInTimer = Timer(_signInDelay, _signInWhenIdle);
     _game.status.addListener(_applySystemUi);
@@ -203,7 +230,8 @@ class _GameScreenState extends State<GameScreen> {
   bool? _immersive;
 
   void _applySystemUi() {
-    final live = _game.status.value.isLive;
+    // Screenshots never show the status bar.
+    final live = _game.status.value.isLive || widget.screenshots != null;
     if (live == _immersive) return;
     _immersive = live;
     if (live) {

@@ -20,6 +20,19 @@ abstract class ProgressRepository {
   Future<void> save(Progress progress);
 }
 
+/// Progress kept in memory only: tests and store screenshot mode.
+class MemoryProgressRepository implements ProgressRepository {
+  MemoryProgressRepository([this.saved]);
+
+  Progress? saved;
+
+  @override
+  Future<Progress> load() async => saved ?? const Progress();
+
+  @override
+  Future<void> save(Progress progress) async => saved = progress;
+}
+
 /// One versioned JSON blob in SharedPreferences.
 class LocalProgressRepository implements ProgressRepository {
   /// Storage opens in the background, like [LocalScoreRepository].

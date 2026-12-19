@@ -18,15 +18,21 @@ import 'widgets.dart';
 
 /// The shop: upgrades and climbers bought with coins. Opening it clears
 /// the menu's SHOP dot.
-Future<void> showShop(BuildContext context, LadderRushGame game) {
+/// [climbers] opens it on the Climbers tab (store screenshots).
+Future<void> showShop(
+  BuildContext context,
+  LadderRushGame game, {
+  bool climbers = false,
+}) {
   game.progress.markUnlocksSeen();
-  return Navigator.of(context).push(_ShopRoute(game));
+  return Navigator.of(context).push(_ShopRoute(game, climbers: climbers));
 }
 
 class _ShopRoute extends PageRoute<void> {
-  _ShopRoute(this.game);
+  _ShopRoute(this.game, {required this.climbers});
 
   final LadderRushGame game;
+  final bool climbers;
 
   @override
   bool get opaque => false;
@@ -48,7 +54,7 @@ class _ShopRoute extends PageRoute<void> {
 
   @override
   Widget buildPage(context, animation, secondaryAnimation) =>
-      _ShopScreen(game: game);
+      _ShopScreen(game: game, climbers: climbers);
 
   @override
   Widget buildTransitions(context, animation, secondaryAnimation, child) {
@@ -75,9 +81,10 @@ class _ShopRoute extends PageRoute<void> {
 enum _Tab { upgrades, climbers }
 
 class _ShopScreen extends StatefulWidget {
-  const _ShopScreen({required this.game});
+  const _ShopScreen({required this.game, required this.climbers});
 
   final LadderRushGame game;
+  final bool climbers;
 
   @override
   State<_ShopScreen> createState() => _ShopScreenState();
@@ -85,7 +92,7 @@ class _ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<_ShopScreen> {
   final _chip = GlobalKey<CoinChipState>();
-  var _tab = _Tab.upgrades;
+  late var _tab = widget.climbers ? _Tab.climbers : _Tab.upgrades;
 
   LadderRushGame get game => widget.game;
 
