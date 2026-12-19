@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import 'purchase_config.dart';
 
@@ -80,19 +83,90 @@ abstract class Purchases {
   Future<RestoreResult> restore();
 }
 
-class StorePurchases implements Purchases {
-  StorePurchases([InAppPurchase? store]) : _storeOverride = store;
+/// The few store calls [StorePurchases] needs: the seam the tests fake.
+abstract class StoreClient {
+  Stream<List<PurchaseDetails>> get purchaseStream;
+  Future<bool> isAvailable();
 
-  final InAppPurchase? _storeOverride;
-  InAppPurchase get _store => _storeOverride ?? InAppPurchase.instance;
+  /// The product, or null when the store doesn't sell it here.
+  Future<ProductDetails?> product(String id);
+  Future<bool> buyNonConsumable(ProductDetails product);
+  Future<void> restorePurchases();
+  Future<void> completePurchase(PurchaseDetails purchase);
+
+  /// Purchases the store already holds for this account. Android only:
+  /// Google Play doesn't send them on the stream by itself (a purchase
+  /// paid later, or one never acknowledged because the app was closed).
+  /// StoreKit re-sends unfinished transactions on its own.
+  Future<List<PurchaseDetails>> pastPurchases();
+
+  /// Whether the money is in. A Google Play purchase still waiting for
+  /// payment can arrive as "restored"; it must not be granted.
+  bool isPaid(PurchaseDetails purchase);
+}
+
+/// [StoreClient] on in_app_purchase.
+class InAppPurchaseClient implements StoreClient {
+  InAppPurchase get _store => InAppPurchase.instance;
+
+  @override
+  Stream<List<PurchaseDetails>> get purchaseStream => _store.purchaseStream;
+
+  @override
+  Future<bool> isAvailable() => _store.isAvailable();
+
+  @override
+  Future<ProductDetails?> product(String id) async {
+    final response = await _store.queryProductDetails({id});
+    return response.productDetails.where((p) => p.id == id).firstOrNull;
+  }
+
+  @override
+  Future<bool> buyNonConsumable(ProductDetails product) => _store
+      .buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product));
+
+  @override
+  Future<void> restorePurchases() => _store.restorePurchases();
+
+  @override
+  Future<void> completePurchase(PurchaseDetails purchase) =>
+      _store.completePurchase(purchase);
+
+  @override
+  Future<List<PurchaseDetails>> pastPurchases() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return const [];
+    final android = _store
+        .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+    final response = await android.queryPastPurchases();
+    return response.pastPurchases;
+  }
+
+  @override
+  bool isPaid(PurchaseDetails purchase) => isPaidPurchase(purchase);
+}
+
+/// A Google Play purchase is paid only in the `purchased` state; every
+/// other store reports paid purchases only.
+bool isPaidPurchase(PurchaseDetails purchase) => switch (purchase) {
+  GooglePlayPurchaseDetails(:final billingClientPurchase) =>
+    billingClientPurchase.purchaseState == PurchaseStateWrapper.purchased,
+  _ => true,
+};
+
+class StorePurchases implements Purchases {
+  StorePurchases([StoreClient? store])
+    : _store = store ?? InAppPurchaseClient();
+
+  final StoreClient _store;
 
   /// Restored purchases arrive on the stream right after `restorePurchases`
   /// returns; this is how long to wait for them.
-  static const _restoreGrace = Duration(milliseconds: 800);
+  static const restoreGrace = Duration(milliseconds: 800);
 
   final _listing = ValueNotifier(const PackListing());
   void Function(PackGrant)? _onGrant;
   StreamSubscription<List<PurchaseDetails>>? _sub;
+  AppLifecycleListener? _lifecycle;
   ProductDetails? _product;
   Completer<BuyResult>? _buying;
   bool _restoring = false;
@@ -111,7 +185,28 @@ class StorePurchases implements Purchases {
         if (kDebugMode) debugPrint('Purchase stream: $e');
       },
     );
+    // A purchase paid while the app was away is picked up on return.
+    _lifecycle ??= AppLifecycleListener(onResume: _checkPast);
     await refresh();
+    await _checkPast();
+  }
+
+  /// Grants and acknowledges what the store already holds (Android).
+  Future<void> _checkPast() async {
+    try {
+      final past = await _store.pastPurchases();
+      for (final p in past) {
+        if (p.productID != kSupporterPackId) continue;
+        if (!_store.isPaid(p)) {
+          _listing.value = _listing.value.copyWith(pending: true);
+          continue;
+        }
+        _grant(PackGrant.completedLater);
+        if (p.pendingCompletePurchase) await _complete(p);
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('Past purchases: $e');
+    }
   }
 
   @override
@@ -119,10 +214,7 @@ class StorePurchases implements Purchases {
     if (_product != null) return;
     try {
       if (!await _store.isAvailable()) return _unavailable();
-      final response = await _store.queryProductDetails({kSupporterPackId});
-      final product = response.productDetails
-          .where((p) => p.id == kSupporterPackId)
-          .firstOrNull;
+      final product = await _store.product(kSupporterPackId);
       if (product == null) return _unavailable();
       _product = product;
       _listing.value = _listing.value.copyWith(
@@ -144,10 +236,9 @@ class StorePurchases implements Purchases {
     if (product == null || _buying != null) return BuyResult.failed;
     final buying = _buying = Completer<BuyResult>();
     try {
-      final sent = await _store.buyNonConsumable(
-        purchaseParam: PurchaseParam(productDetails: product),
-      );
-      if (!sent) _finishBuy(BuyResult.failed);
+      if (!await _store.buyNonConsumable(product)) {
+        _finishBuy(BuyResult.failed);
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('Buying failed: $e');
       _finishBuy(BuyResult.failed);
@@ -168,8 +259,12 @@ class StorePurchases implements Purchases {
     _restoredAny = false;
     _restoreFailed = false;
     try {
-      await _store.restorePurchases();
-      await Future<void>.delayed(_restoreGrace);
+      if (!await _store.isAvailable()) {
+        _restoreFailed = true;
+      } else {
+        await _store.restorePurchases();
+        await Future<void>.delayed(restoreGrace);
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('Restoring failed: $e');
       _restoreFailed = true;
@@ -182,10 +277,12 @@ class StorePurchases implements Purchases {
   Future<void> _onUpdates(List<PurchaseDetails> updates) async {
     for (final p in updates) {
       if (p.productID != kSupporterPackId) continue;
+      final paid = _store.isPaid(p);
       switch (p.status) {
         case PurchaseStatus.pending:
-          _listing.value = _listing.value.copyWith(pending: true);
-          _finishBuy(BuyResult.pending);
+          _pending();
+        case PurchaseStatus.purchased || PurchaseStatus.restored when !paid:
+          _pending();
         case PurchaseStatus.purchased:
           _grant(_buying != null ? PackGrant.bought : PackGrant.completedLater);
           _finishBuy(BuyResult.purchased);
@@ -200,13 +297,21 @@ class StorePurchases implements Purchases {
           _listing.value = _listing.value.copyWith(pending: false);
           _finishBuy(BuyResult.failed);
       }
-      if (p.pendingCompletePurchase) {
-        try {
-          await _store.completePurchase(p);
-        } catch (e) {
-          if (kDebugMode) debugPrint('Completing the purchase failed: $e');
-        }
-      }
+      // Never finish a purchase that isn't paid: Play would drop it.
+      if (paid && p.pendingCompletePurchase) await _complete(p);
+    }
+  }
+
+  void _pending() {
+    _listing.value = _listing.value.copyWith(pending: true);
+    _finishBuy(BuyResult.pending);
+  }
+
+  Future<void> _complete(PurchaseDetails p) async {
+    try {
+      await _store.completePurchase(p);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Completing the purchase failed: $e');
     }
   }
 
