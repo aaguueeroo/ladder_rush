@@ -53,9 +53,18 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     game.skipTutorial();
   }
 
+  /// The Skip pill's top, below the HUD's right column (from the safe area).
+  static const _skipTop = 80.0;
+  static const _skipHeight = 44.0;
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    // 22% down, but never under the Skip pill on short screens.
+    final cardTop = math.max(
+      size.height * 0.22,
+      MediaQuery.paddingOf(context).top + _skipTop + _skipHeight + 12,
+    );
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: kHudMaxTextScale,
       child: FadeTransition(
@@ -69,7 +78,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
             Positioned(
               left: 24,
               right: 24,
-              top: size.height * 0.22,
+              top: cardTop,
               child: IgnorePointer(
                 child: Center(
                   child: ConstrainedBox(
@@ -90,7 +99,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
               child: Align(
                 alignment: Alignment.topRight,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 120, right: 16),
+                  padding: const EdgeInsets.only(top: _skipTop, right: 16),
                   child: _SkipPill(onTap: _skip),
                 ),
               ),
@@ -115,9 +124,8 @@ class _SkipPill extends StatelessWidget {
     child: GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 44,
+        height: _TutorialOverlayState._skipHeight,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Palette.uiInk.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(22),
@@ -501,7 +509,7 @@ class _GhostHandState extends State<_GhostHand>
         climber +
         switch (p.step.move) {
           TutorialMove.lane => const Offset(0, 80),
-          TutorialMove.jump => const Offset(0, 60),
+          TutorialMove.jump => const Offset(70, 45),
           _ => const Offset(70, -45),
         };
     return IgnorePointer(
