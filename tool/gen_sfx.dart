@@ -21,7 +21,9 @@ import 'dart:typed_data';
 
 import 'package:parkour_rush/game/config.dart' show kSfxVariants;
 
-const _rate = 44100;
+import 'audio_dsp.dart';
+
+const _rate = kSampleRate;
 
 /// Every sound is first scaled to this peak, before its group's gain.
 const _authorPeakDb = -3.0;
@@ -136,24 +138,24 @@ void main() {
     var samples = _scaled(s.loop ? raw : _shaped(raw), _authorPeakDb);
     // Limiting lowers the RMS too: again until the crest holds.
     for (var i = 0; !s.loop && i < 8; i++) {
-      if (_peakDb(samples) - _rmsDb(samples) <= _maxCrestDb + 0.2) break;
+      if (peakDb(samples) - rmsDb(samples) <= _maxCrestDb + 0.2) break;
       samples = _limited(samples);
     }
     rendered[s.name] = samples;
   }
 
   // Loudness: each sound's RMS that many dB from the coin's.
-  final coinRms = _rmsDb(rendered['coin']!);
+  final coinRms = rmsDb(rendered['coin']!);
   final gains = <String, double>{
     for (final s in _sounds)
-      s.name: coinRms + s.mix.db - _rmsDb(rendered[s.name]!),
+      s.name: coinRms + s.mix.db - rmsDb(rendered[s.name]!),
   };
   // Then all of them down together, so no peak is above the ceiling.
   var headroom = 0.0;
   for (final s in _sounds) {
     headroom = math.min(
       headroom,
-      _ceilingDb - (_peakDb(rendered[s.name]!) + gains[s.name]!),
+      _ceilingDb - (peakDb(rendered[s.name]!) + gains[s.name]!),
     );
   }
 
@@ -165,11 +167,11 @@ void main() {
   final finalCoinRms = coinRms + gains['coin']! + headroom;
   for (final s in _sounds) {
     final samples = _gain(rendered[s.name]!, gains[s.name]! + headroom);
-    File('${out.path}/${s.name}.wav').writeAsBytesSync(_wav(samples));
-    final rms = _rmsDb(samples);
+    File('${out.path}/${s.name}.wav').writeAsBytesSync(wavBytes([samples]));
+    final rms = rmsDb(samples);
     stdout.writeln(
       '${s.name.padRight(18)} ${s.mix.name.padRight(11)} '
-      '${_peakDb(samples).toStringAsFixed(1).padLeft(6)} '
+      '${peakDb(samples).toStringAsFixed(1).padLeft(6)} '
       '${rms.toStringAsFixed(1).padLeft(6)} '
       '${_fixed(rms - finalCoinRms).padLeft(8)} '
       '${_dcDb(samples).toStringAsFixed(0).padLeft(7)} '
@@ -206,15 +208,15 @@ Float64List _shaped(Float64List raw) {
 
 /// Two passes of a 2nd-order Butterworth high-pass (24 dB per octave).
 Float64List _highPassed(Float64List raw) {
-  final a = _Biquad()..highPass(_highPassHz);
-  final b = _Biquad()..highPass(_highPassHz);
+  final a = Biquad()..highPass(_highPassHz);
+  final b = Biquad()..highPass(_highPassHz);
   return Float64List.fromList([for (final s in raw) b.run(a.run(s))]);
 }
 
 /// Peaks over [_maxCrestDb] above the RMS brought down: the gain looks 2 ms
 /// ahead, eases in over those 2 ms and recovers over 40 ms.
 Float64List _limited(Float64List s) {
-  final threshold = math.pow(10, (_rmsDb(s) + _maxCrestDb) / 20).toDouble();
+  final threshold = math.pow(10, (rmsDb(s) + _maxCrestDb) / 20).toDouble();
   const ahead = _rate * 2 ~/ 1000;
   final release = 1 - math.exp(-1 / (0.04 * _rate));
   final need = Float64List(s.length);
@@ -239,40 +241,16 @@ Float64List _limited(Float64List s) {
   return out;
 }
 
-Float64List _scaled(Float64List s, double peakDb) =>
-    _gain(s, peakDb - _peakDb(s));
+Float64List _scaled(Float64List s, double toPeakDb) =>
+    _gain(s, toPeakDb - peakDb(s));
 
 Float64List _gain(Float64List s, double db) {
   final k = math.pow(10, db / 20).toDouble();
   return Float64List.fromList([for (final v in s) v * k]);
 }
 
-double _db(double v) => v <= 0 ? -120 : 20 * math.log(v) / math.ln10;
-
-double _peakDb(Float64List s) =>
-    _db(s.fold(0.0, (m, v) => math.max(m, v.abs())));
-
-/// RMS over the audible part: 10 ms blocks within 30 dB of the loudest
-/// block, so silence between notes and long quiet tails don't count.
-double _rmsDb(Float64List s) {
-  const block = _rate ~/ 100;
-  final blocks = <double>[];
-  for (var i = 0; i + block <= s.length; i += block) {
-    var sum = 0.0;
-    for (var j = i; j < i + block; j++) {
-      sum += s[j] * s[j];
-    }
-    blocks.add(sum / block);
-  }
-  if (blocks.isEmpty) return -120;
-  final loudest = blocks.reduce(math.max);
-  final gate = loudest / 1000;
-  final heard = blocks.where((b) => b >= gate).toList();
-  return _db(math.sqrt(heard.reduce((a, b) => a + b) / heard.length));
-}
-
 /// The mean, as dBFS: under -90 is no DC.
-double _dcDb(Float64List s) => _db(s.reduce((a, b) => a + b).abs() / s.length);
+double _dcDb(Float64List s) => toDb(s.reduce((a, b) => a + b).abs() / s.length);
 
 /// The first or last sample, or for a loop the jump from its end to its
 /// start, against the largest step inside the sound.
@@ -291,57 +269,6 @@ String _edge(Float64List s, bool loop, {required bool start}) {
 }
 
 // ------------------------------------------------------------- filters
-
-/// An RBJ biquad; its coefficients can change per sample for sweeps.
-class _Biquad {
-  double _b0 = 1, _b1 = 0, _b2 = 0, _a1 = 0, _a2 = 0;
-  double _x1 = 0, _x2 = 0, _y1 = 0, _y2 = 0;
-
-  void _set(double b0, double b1, double b2, double a0, double a1, double a2) {
-    _b0 = b0 / a0;
-    _b1 = b1 / a0;
-    _b2 = b2 / a0;
-    _a1 = a1 / a0;
-    _a2 = a2 / a0;
-  }
-
-  ({double cos, double alpha}) _w(double f, double q) {
-    final w = 2 * math.pi * f.clamp(10.0, _rate * 0.45) / _rate;
-    return (cos: math.cos(w), alpha: math.sin(w) / (2 * q));
-  }
-
-  void lowPass(double f, [double q = math.sqrt1_2]) {
-    final (:cos, :alpha) = _w(f, q);
-    _set((1 - cos) / 2, 1 - cos, (1 - cos) / 2, 1 + alpha, -2 * cos, 1 - alpha);
-  }
-
-  void highPass(double f, [double q = math.sqrt1_2]) {
-    final (:cos, :alpha) = _w(f, q);
-    _set(
-      (1 + cos) / 2,
-      -(1 + cos),
-      (1 + cos) / 2,
-      1 + alpha,
-      -2 * cos,
-      1 - alpha,
-    );
-  }
-
-  /// 0 dB at [f].
-  void bandPass(double f, double q) {
-    final (:cos, :alpha) = _w(f, q);
-    _set(alpha, 0, -alpha, 1 + alpha, -2 * cos, 1 - alpha);
-  }
-
-  double run(double x) {
-    final y = _b0 * x + _b1 * _x1 + _b2 * _x2 - _a1 * _y1 - _a2 * _y2;
-    _x2 = _x1;
-    _x1 = x;
-    _y2 = _y1;
-    _y1 = y;
-    return y;
-  }
-}
 
 // ---------------------------------------------------------- generators
 
@@ -437,8 +364,8 @@ Float64List _whoosh(
   double Function(double t)? amp,
 }) {
   final out = _silence(seconds);
-  final a = _Biquad();
-  final b = _Biquad();
+  final a = Biquad();
+  final b = Biquad();
   for (var i = 0; i < out.length; i++) {
     final t = i / _rate;
     final f = centre(t);
@@ -459,8 +386,8 @@ Float64List _band(
   double Function(double t)? amp,
 }) {
   final out = _silence(seconds);
-  final hp = _Biquad()..highPass(low);
-  final lp = _Biquad();
+  final hp = Biquad()..highPass(low);
+  final lp = Biquad();
   for (var i = 0; i < out.length; i++) {
     final t = i / _rate;
     lp.lowPass(high(t));
@@ -476,7 +403,7 @@ Float64List _band(
 Float64List _click(math.Random rng) {
   const seconds = 0.002;
   final out = _silence(seconds);
-  final hp = _Biquad()..highPass(3000);
+  final hp = Biquad()..highPass(3000);
   for (var i = 0; i < out.length; i++) {
     final w = 0.5 - 0.5 * math.cos(2 * math.pi * i / out.length);
     out[i] = hp.run(rng.nextDouble() * 2 - 1) * w;
@@ -530,8 +457,8 @@ Float64List _seamless(
     }
   }
   // The high-pass runs inside the loop too: two passes.
-  final a = _Biquad()..highPass(_highPassHz);
-  final b = _Biquad()..highPass(_highPassHz);
+  final a = Biquad()..highPass(_highPassHz);
+  final b = Biquad()..highPass(_highPassHz);
   for (var pass = 0; pass < 2; pass++) {
     for (var i = 0; i < n; i++) {
       final y = b.run(a.run(out[i]));
@@ -678,8 +605,8 @@ Float64List _duck(math.Random rng, int v) {
     rustle[i] *= 0.35 * level * _env(t, seconds, attack: 0.01, power: 1.2);
   }
   _mix(out, rustle);
-  final a = _Biquad()..highPass(300);
-  final b = _Biquad()..highPass(300);
+  final a = Biquad()..highPass(300);
+  final b = Biquad()..highPass(300);
   return Float64List.fromList([for (final s in out) b.run(a.run(s))]);
 }
 
@@ -740,7 +667,7 @@ Float64List _magnet() {
 /// A soft hum, tremolo 6 Hz, a second voice 1 Hz apart: every rate a whole
 /// number of cycles per second, so a 1 s loop repeats exactly.
 Float64List _magnetLoop(math.Random rng) {
-  final lp = _Biquad()..lowPass(2500);
+  final lp = Biquad()..lowPass(2500);
   return _seamless(1, (i, t) {
     var v = 0.0;
     const harmonics = [0.6, 1.0, 0.6, 0.3, 0, 0.15];
@@ -791,10 +718,10 @@ Float64List _rocketStart(math.Random rng) {
 Float64List _rocketLoop(math.Random rng) {
   final n = _rate;
   final noise = _noiseTable(rng, n);
-  final hp1 = _Biquad()..highPass(400);
-  final hp2 = _Biquad()..highPass(400);
-  final lp1 = _Biquad()..lowPass(3000);
-  final lp2 = _Biquad()..lowPass(3000);
+  final hp1 = Biquad()..highPass(400);
+  final hp2 = Biquad()..highPass(400);
+  final lp1 = Biquad()..lowPass(3000);
+  final lp2 = Biquad()..lowPass(3000);
   return _seamless(
     1,
     (i, t) => noise[i] * (1 - 0.35 * (0.5 + 0.5 * _sine(18 * t))),
@@ -1089,7 +1016,7 @@ Float64List _cantAfford() {
       at,
     );
   }
-  final lp = _Biquad()..lowPass(1500);
+  final lp = Biquad()..lowPass(1500);
   return Float64List.fromList([for (final s in out) lp.run(s)]);
 }
 
@@ -1183,32 +1110,3 @@ Float64List _sheet(math.Random rng, {required bool rising}) {
 }
 
 // ------------------------------------------------------------------ WAV
-
-Uint8List _wav(Float64List samples) {
-  final data = ByteData(44 + samples.length * 2);
-  void ascii(int at, String s) {
-    for (var i = 0; i < s.length; i++) {
-      data.setUint8(at + i, s.codeUnitAt(i));
-    }
-  }
-
-  ascii(0, 'RIFF');
-  data.setUint32(4, 36 + samples.length * 2, Endian.little);
-  ascii(8, 'WAVE');
-  ascii(12, 'fmt ');
-  data
-    ..setUint32(16, 16, Endian.little)
-    ..setUint16(20, 1, Endian.little) // PCM
-    ..setUint16(22, 1, Endian.little) // mono
-    ..setUint32(24, _rate, Endian.little)
-    ..setUint32(28, _rate * 2, Endian.little)
-    ..setUint16(32, 2, Endian.little)
-    ..setUint16(34, 16, Endian.little);
-  ascii(36, 'data');
-  data.setUint32(40, samples.length * 2, Endian.little);
-  for (var i = 0; i < samples.length; i++) {
-    final v = (samples[i].clamp(-1.0, 1.0) * 32767).round();
-    data.setInt16(44 + i * 2, v, Endian.little);
-  }
-  return data.buffer.asUint8List();
-}
