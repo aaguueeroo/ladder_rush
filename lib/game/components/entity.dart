@@ -41,17 +41,18 @@ abstract class Entity extends PositionComponent
     height: hitSize.height,
   );
 
-  /// Same as `hitRect.overlaps(other)`, without building a [Rect]: it runs
-  /// for every entity on every frame.
-  bool overlaps(Rect other) {
+  /// Whether [hitRect] overlaps the box from [left], [top] to [right],
+  /// [bottom] (touching edges don't count, as in [Rect.overlaps]), without
+  /// building a [Rect]: it runs for every entity on every frame.
+  bool overlaps(double left, double top, double right, double bottom) {
     final size = hitSize;
     final halfW = size.width / 2;
     final halfH = size.height / 2;
     final y = screenY;
-    return x0 + halfW > other.left &&
-        other.right > x0 - halfW &&
-        y + halfH > other.top &&
-        other.bottom > y - halfH;
+    return x0 + halfW > left &&
+        right > x0 - halfW &&
+        y + halfH > top &&
+        bottom > y - halfH;
   }
 
   @override

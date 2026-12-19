@@ -69,9 +69,6 @@ class LocalScoreRepository implements ScoreRepository {
   LocalScoreRepository([Future<SharedPreferences>? prefs])
     : _prefsReady = prefs ?? SharedPreferences.getInstance();
 
-  static Future<LocalScoreRepository> create() async =>
-      LocalScoreRepository(Future.value(await SharedPreferences.getInstance()));
-
   final Future<SharedPreferences> _prefsReady;
 
   static const _kBest = 'best_meters';

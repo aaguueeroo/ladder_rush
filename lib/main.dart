@@ -70,21 +70,47 @@ class _GameScreenState extends State<GameScreen> {
   /// Game Center / Play Games sign-in waits until the menu has settled, so
   /// the platform's work doesn't compete with the first frames.
   static const _signInDelay = Duration(seconds: 2);
-  Timer? _signIn;
+  Timer? _signInTimer;
+  bool _signInWaiting = false;
 
   @override
   void initState() {
     super.initState();
-    // Silent if already signed in on the device; otherwise the platform
-    // shows its own sign-in prompt once.
-    _signIn = Timer(_signInDelay, _game.online.signIn);
+    _signInTimer = Timer(_signInDelay, _signInWhenIdle);
   }
 
   @override
   void dispose() {
-    _signIn?.cancel();
+    _signInTimer?.cancel();
+    _stopWaitingForIdle();
     super.dispose();
   }
+
+  /// Signs in now if no run is live, else as soon as the run ends: the
+  /// platform's sign-in sheet must never cover live play. Silent if already
+  /// signed in on the device; otherwise the platform asks once.
+  void _signInWhenIdle() {
+    if (_isLive(_game.status.value)) {
+      if (!_signInWaiting) {
+        _signInWaiting = true;
+        _game.status.addListener(_signInWhenIdle);
+      }
+      return;
+    }
+    _stopWaitingForIdle();
+    _game.online.signIn();
+  }
+
+  void _stopWaitingForIdle() {
+    if (!_signInWaiting) return;
+    _signInWaiting = false;
+    _game.status.removeListener(_signInWhenIdle);
+  }
+
+  static bool _isLive(GameStatus status) => switch (status) {
+    GameStatus.playing || GameStatus.paused || GameStatus.dying => true,
+    GameStatus.menu || GameStatus.gameOver => false,
+  };
 
   void _onSwipe(SwipeDirection direction) => switch (direction) {
     SwipeDirection.left => _game.moveLeft(),

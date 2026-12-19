@@ -2,7 +2,7 @@
 type: feature
 project: Ladder Rush
 tags: [feature, project/ladder-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-19
 ---
 
@@ -29,6 +29,8 @@ Correctness rules that come with it:
 - When a rocket boost ends, the climber has 0.5 s of grace before obstacles hit.
 - Quitting from pause still banks the run's coins.
 - The rocket charges from 25 coins collected in total during the run (not in a row); the README says so.
+
+Store basics that came with it: iOS declares no non-exempt encryption (`ITSAppUsesNonExemptEncryption` false) and full screen on iPad (`UIRequiresFullScreen`, needed for portrait-only); Android release builds are signed with the upload key from `android/key.properties` when it exists (steps in the README), otherwise with the debug key.
 
 ## How to test
 
