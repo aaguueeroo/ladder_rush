@@ -288,7 +288,7 @@ Future<void> showTrophies(
   return nav.push(route).whenComplete(() => game.trophiesOpen.value = false);
 }
 
-class _TrophiesRoute extends PageRoute<void> {
+class _TrophiesRoute extends PageRoute<void> with SheetSounds<void> {
   _TrophiesRoute({
     required this.game,
     required this.fresh,
@@ -301,6 +301,9 @@ class _TrophiesRoute extends PageRoute<void> {
 
   @override
   bool get opaque => false;
+
+  @override
+  GameFeedback get feedback => game.feedback;
 
   @override
   Color get barrierColor => Palette.scrim;
@@ -414,6 +417,7 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
           children: [
             RoundIconButton(
               icon: Icons.arrow_back_rounded,
+              sound: PressSound.back,
               semanticLabel: 'Back',
               onTap: () => Navigator.of(context).pop(),
             ),
@@ -760,7 +764,7 @@ class _TrophyCard extends StatelessWidget {
       container: true,
       excludeSemantics: true,
       label: label,
-      child: GestureDetector(
+      child: Pressable(
         onTap: () => showTrophyDetail(context, trophy, progress, facts),
         // The card's own size reaches its content, so it stays centred
         // whatever its neighbour in the row makes the height.

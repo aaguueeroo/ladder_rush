@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -43,12 +44,12 @@ void main() {
     feedback
       ..coin()
       ..play(Sfx.crash)
-      ..play(Sfx.uiTap);
+      ..play(Sfx.uiPress);
     expect(sounds.played, [
       (file: coinSoundFile, bus: AudioBus.sfx, pitch: 1.0),
       (file: coinSoundFile, bus: AudioBus.sfx, pitch: semitonePitch(1)),
       (file: 'crash', bus: AudioBus.sfx, pitch: 1.0),
-      (file: 'ui_tap', bus: AudioBus.ui, pitch: 1.0),
+      (file: 'ui_press', bus: AudioBus.ui, pitch: 1.0),
     ]);
     expect(semitonePitch(12), closeTo(2, 1e-9));
     expect(haptics, hasLength(1));
@@ -108,6 +109,131 @@ void main() {
     start.reset();
     expect(await start.run(), isTrue);
     expect(attempts, 3);
+  });
+
+  test('a varied sound never plays the same variant twice in a row, and '
+      'its pitch and volume vary a little', () {
+    final picker = VariantPicker(kSfxVariants, math.Random(3));
+    final picks = [for (var i = 0; i < 300; i++) picker.next()];
+    for (var i = 1; i < picks.length; i++) {
+      expect(picks[i], isNot(picks[i - 1]));
+    }
+    expect(picks.toSet(), {for (var v = 0; v < kSfxVariants; v++) v});
+
+    final sounds = FakeSoundPlayer();
+    var now = 0.0;
+    final feedback = FeedbackService(
+      settings: () => const GameSettings(),
+      sounds: sounds,
+      clock: () => now,
+      random: math.Random(5),
+    );
+    for (var i = 0; i < 40; i++) {
+      feedback.play(Sfx.leap);
+      now += 1;
+    }
+    final files = [for (final p in sounds.played) p.file];
+    expect(files.toSet(), Sfx.leap.files.toSet());
+    for (var i = 1; i < files.length; i++) {
+      expect(files[i], isNot(files[i - 1]));
+    }
+    final pitches = [for (final p in sounds.played) p.pitch];
+    expect(pitches.every((p) => (p - 1).abs() <= kSfxPitchJitter), isTrue);
+    expect(pitches.toSet().length, greaterThan(1));
+  });
+
+  test('when voices run short, ambience and movement are dropped first; '
+      'danger and rewards always play', () {
+    final budget = VoiceBudget(voices: 4, movement: 3, ambience: 2);
+    const long = 1.0;
+    expect(budget.admit(SfxPriority.movement, 0, long), isTrue);
+    expect(budget.admit(SfxPriority.movement, 0, long), isTrue);
+    expect(budget.admit(SfxPriority.ambience, 0, long), isFalse);
+    expect(budget.admit(SfxPriority.movement, 0, long), isTrue);
+    expect(budget.admit(SfxPriority.movement, 0, long), isFalse);
+    expect(budget.admit(SfxPriority.danger, 0, long), isTrue);
+    // Full: danger and rewards still play, in the place of a voice.
+    expect(budget.admit(SfxPriority.reward, 0, long), isTrue);
+    expect(budget.playing(0), 4);
+    // Once the voices end, movement plays again.
+    expect(budget.admit(SfxPriority.movement, 2, long), isTrue);
+  });
+
+  test('the service drops movement sounds when the voices are busy', () {
+    final sounds = FakeSoundPlayer()..length = 10;
+    final feedback = FeedbackService(
+      settings: () => const GameSettings(),
+      sounds: sounds,
+      clock: () => 0,
+    );
+    for (var i = 0; i < kSfxVoices; i++) {
+      feedback.play(Sfx.jump);
+    }
+    feedback.play(Sfx.crash);
+    final files = [for (final p in sounds.played) p.file];
+    expect(
+      files.where((f) => f.startsWith('jump_')),
+      hasLength(kMovementVoices),
+    );
+    expect(files.last, 'crash');
+  });
+
+  test('count-ups tick at most every kCountTickGap, higher as they count', () {
+    var now = 0.0;
+    final sounds = FakeSoundPlayer();
+    final feedback = FeedbackService(
+      settings: () => const GameSettings(),
+      sounds: sounds,
+      clock: () => now,
+    );
+    // A 1 s count-up at 120 frames a second.
+    for (var frame = 0; frame <= 120; frame++) {
+      now = frame / 120;
+      feedback.countTick(now);
+    }
+    final ticks = [
+      for (final p in sounds.played)
+        if (p.file == 'count_tick') p.pitch,
+    ];
+    expect(ticks.length, inInclusiveRange(25, 31));
+    for (var i = 1; i < ticks.length; i++) {
+      expect(ticks[i], greaterThan(ticks[i - 1]));
+    }
+    expect(ticks.last, closeTo(1 + kCountTickRise, 0.02));
+  });
+
+  test('loops start, follow their pitch, and stop with the setting or a '
+      'video', () {
+    var settings = const GameSettings();
+    final changed = ValueNotifier(0);
+    final sounds = FakeSoundPlayer();
+    final feedback = FeedbackService(
+      settings: () => settings,
+      settingsChanged: changed,
+      sounds: sounds,
+    );
+    feedback.loop(SfxLoop.rocket, on: true, pitch: 1);
+    feedback.loop(SfxLoop.rocket, on: true, pitch: 1.1);
+    expect(sounds.sfxLoops, {'rocket_loop': 1.1});
+
+    feedback.muted = true;
+    expect(sounds.sfxLoops, isEmpty);
+    feedback.loop(SfxLoop.rocket, on: true);
+    expect(sounds.sfxLoops, isEmpty);
+    feedback.muted = false;
+    expect(sounds.played, isEmpty, reason: 'the end of a video is silent');
+    feedback.loop(SfxLoop.rocket, on: true);
+    expect(sounds.sfxLoops, contains('rocket_loop'));
+
+    settings = const GameSettings(sfx: false);
+    changed.value++;
+    expect(sounds.sfxLoops, isEmpty);
+
+    // Turned on again: the press is its preview.
+    sounds.played.clear();
+    settings = const GameSettings();
+    changed.value++;
+    expect([for (final p in sounds.played) p.file], ['ui_press']);
   });
 
   test('every sound file exists', () {

@@ -62,6 +62,7 @@ class _PauseOverlayState extends State<PauseOverlay>
           const SizedBox(height: 20),
           ChunkyButton(
             label: 'KEEP CLIMBING',
+            sound: PressSound.primary,
             onPressed: () => Navigator.of(context).pop(false),
           ),
           const SizedBox(height: 12),
@@ -112,6 +113,7 @@ class _PauseOverlayState extends State<PauseOverlay>
                     ChunkyButton(
                       label: 'RESUME',
                       icon: Icons.play_arrow_rounded,
+                      sound: PressSound.primary,
                       onPressed: _resume,
                     ),
                     const SizedBox(height: 12),

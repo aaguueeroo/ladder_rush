@@ -30,7 +30,10 @@ Future<void> showShop(
   return Navigator.of(context).push(_ShopRoute(game, showcase: showcase));
 }
 
-class _ShopRoute extends PageRoute<void> {
+/// A tap on something too expensive: a soft boop, never a buzzer.
+void _cantAfford(ParkourRushGame game) => game.feedback.play(Sfx.cantAfford);
+
+class _ShopRoute extends PageRoute<void> with SheetSounds<void> {
   _ShopRoute(this.game, {required this.showcase});
 
   final ParkourRushGame game;
@@ -38,6 +41,9 @@ class _ShopRoute extends PageRoute<void> {
 
   @override
   bool get opaque => false;
+
+  @override
+  GameFeedback get feedback => game.feedback;
 
   @override
   Color get barrierColor => Palette.scrim;
@@ -132,6 +138,7 @@ class _ShopScreenState extends State<_ShopScreen> {
                   children: [
                     RoundIconButton(
                       icon: Icons.arrow_back_rounded,
+                      sound: PressSound.back,
                       semanticLabel: 'Back',
                       onTap: () => Navigator.of(context).pop(),
                     ),
@@ -423,6 +430,7 @@ class _UpgradeCardState extends State<_UpgradeCard> {
             textColor: Palette.uiInk,
             enabled: affordable,
             onPressed: _buy,
+            onDisabledTap: () => _cantAfford(widget.game),
           );
     return Semantics(
       button: price != null,
@@ -778,6 +786,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
         semanticLabel: 'Need ${formatCount(short)} more coins',
         enabled: false,
         onPressed: null,
+        onDisabledTap: () => _cantAfford(widget.game),
       );
     }
     return ChunkyButton(
@@ -910,7 +919,7 @@ class _ClimberCard extends StatelessWidget {
       selected: focused,
       label: spoken,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: Pressable(
         onTap: onTap,
         child: Stack(
           clipBehavior: Clip.none,

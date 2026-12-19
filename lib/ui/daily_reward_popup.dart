@@ -8,6 +8,7 @@ import '../game/daily_reward.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/ad_service.dart';
+import '../services/feedback.dart';
 import 'design.dart';
 import 'format.dart';
 import 'reward_button.dart';
@@ -112,6 +113,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
   void _commit() {
     if (_committed) return;
     _committed = true;
+    FeedbackScope.of(context)?.play(Sfx.reward);
     widget.onClaim(rectOf(_today), _times);
   }
 
@@ -218,6 +220,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
               spoken: 'Claim ${formatCount(doubleCoins)} coins',
               free: true,
               big: true,
+              sound: PressSound.primary,
               allowed: () => !_claimed,
               onEarned: _claimDouble,
             )
@@ -226,6 +229,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
               label: 'CLAIM',
               semanticLabel: 'Claim ${coinsSpoken(offer.coins)}',
               big: true,
+              sound: PressSound.primary,
               onPressed: _onClaimPressed,
             ),
             if (widget.video)

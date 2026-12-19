@@ -100,7 +100,11 @@ class _NameDialogState extends State<_NameDialog> {
           ),
         ),
         const SizedBox(height: 16),
-        ChunkyButton(label: 'SAVE', onPressed: _save),
+        ChunkyButton(
+          label: 'SAVE',
+          sound: PressSound.primary,
+          onPressed: _save,
+        ),
         const SizedBox(height: 8),
         QuietButton(
           label: 'Not now',

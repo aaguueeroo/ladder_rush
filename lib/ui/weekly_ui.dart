@@ -475,6 +475,7 @@ class _WeeklyDialogState extends State<_WeeklyDialog> {
           semanticLabel: 'Climb weekly',
           icon: Icons.play_arrow_rounded,
           big: true,
+          sound: PressSound.primary,
           onPressed: () => Navigator.of(context).pop(true),
         ),
         const SizedBox(height: 8),

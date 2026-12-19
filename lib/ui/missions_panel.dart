@@ -361,6 +361,7 @@ class _RankUpPopupState extends State<_RankUpPopup> {
   void _finish() {
     if (_done) return;
     _done = true;
+    FeedbackScope.of(context)?.play(Sfx.reward);
     widget.onNice(rectOf(_coinsRow));
   }
 
@@ -432,6 +433,7 @@ class _RankUpPopupState extends State<_RankUpPopup> {
               ChunkyButton(
                 label: 'NICE!',
                 big: true,
+                sound: PressSound.primary,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],

@@ -134,7 +134,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
     setState(() => _secondsLeft = left);
     if (!reduceMotionOf(context)) _punch.forward(from: 0);
     game.feedback
-      ..play(Sfx.countdown)
+      ..play(Sfx.secondWindTick)
       ..haptic(HapticLevel.light);
   }
 
@@ -229,6 +229,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
                   spoken: 'Continue for free',
                   free: true,
                   big: true,
+                  sound: PressSound.primary,
                   allowed: () => _armed,
                   onEarned: () => _finish(accept: true, free: true),
                 )
@@ -241,6 +242,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
                       : 'Continue for ${o.cost} coins, you have '
                             '${formatCount(o.balance)}',
                   big: true,
+                  sound: PressSound.primary,
                   enabled: o.canAfford,
                   color: Palette.uiGold,
                   textColor: Palette.uiInk,

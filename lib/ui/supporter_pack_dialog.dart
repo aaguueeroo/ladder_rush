@@ -304,6 +304,7 @@ class _PackDialogState extends State<_PackDialog> {
         semanticLabel: 'Buy the Supporter Pack for $price',
         busyLabel: 'Waiting for the store',
         big: true,
+        sound: PressSound.primary,
         color: Palette.uiGold,
         textColor: Palette.uiInk,
         onPressedAsync: _buy,
@@ -404,7 +405,7 @@ class _CelebrationState extends State<_Celebration> {
   void initState() {
     super.initState();
     widget.game.feedback
-      ..play(Sfx.newBest)
+      ..play(Sfx.reward)
       ..haptic(HapticLevel.heavy);
     _timers
       ..add(

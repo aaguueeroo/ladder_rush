@@ -20,20 +20,49 @@ import 'widgets.dart';
 /// The settings sheet from the menu's gear: sound, vibration, motion, the
 /// name, the tutorial and the player's own numbers. Every change is saved
 /// at once.
-Future<void> showSettingsSheet(BuildContext context, ParkourRushGame game) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Palette.scrim,
-      sheetAnimationStyle: AnimationStyle(
-        duration: Motion.dialogIn,
-        reverseDuration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+Future<void> showSettingsSheet(BuildContext context, ParkourRushGame game) {
+  final navigator = Navigator.of(context);
+  final words = MaterialLocalizations.of(context);
+  return navigator.push(
+    _SettingsRoute(
+      game,
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
       ),
-      builder: (_) => _SettingsSheet(game: game),
-    );
+      barrierLabel: words.scrimLabel,
+      barrierOnTapHint: words.scrimOnTapHint(words.bottomSheetLabel),
+    ),
+  );
+}
+
+/// The bottom sheet's route (what `showModalBottomSheet` pushes), with the
+/// sheet sounds.
+class _SettingsRoute extends ModalBottomSheetRoute<void>
+    with SheetSounds<void> {
+  _SettingsRoute(
+    this.game, {
+    required super.capturedThemes,
+    required super.barrierLabel,
+    required super.barrierOnTapHint,
+  }) : super(
+         builder: (_) => _SettingsSheet(game: game),
+         isScrollControlled: true,
+         useSafeArea: true,
+         backgroundColor: Colors.transparent,
+         modalBarrierColor: Palette.scrim,
+         sheetAnimationStyle: AnimationStyle(
+           duration: Motion.dialogIn,
+           reverseDuration: const Duration(milliseconds: 200),
+           curve: Curves.easeOutCubic,
+         ),
+       );
+
+  final ParkourRushGame game;
+
+  @override
+  GameFeedback get feedback => game.feedback;
+}
 
 /// The short name of each cause, for "HOW YOU FELL".
 String _fallName(FallCause c) => switch (c) {
@@ -107,6 +136,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   RoundIconButton(
                     icon: Icons.close_rounded,
                     semanticLabel: 'Close',
+                    sound: PressSound.back,
                     onTap: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -474,8 +504,7 @@ class _LinkRow extends StatelessWidget {
     button: onTap != null,
     label: spoken,
     excludeSemantics: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: Pressable(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
