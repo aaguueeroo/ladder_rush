@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/config.dart';
@@ -53,6 +55,16 @@ void main() {
     await advance(tester, game, kLaneSwitchTime + 0.05);
     expect(feedback.sounds, contains(Sfx.grab));
 
+    // A leap in the middle of a jump lands with the jump, once.
+    feedback.sounds.clear();
+    game.jump();
+    await advance(tester, game, 0.1);
+    game.moveRight();
+    await advance(tester, game, kLaneSwitchTime + 0.05);
+    expect(feedback.sounds, isNot(contains(Sfx.grab)));
+    await advance(tester, game, kJumpTime);
+    expect(feedback.sounds.where((s) => s == Sfx.grab), hasLength(1));
+
     feedback.sounds.clear();
     await blockClimber(tester, game);
     await advance(tester, game, 1 / 60);
@@ -63,8 +75,12 @@ void main() {
   });
 
   group('buttons click the moment a finger lands', () {
-    Future<FakeFeedback> pump(WidgetTester tester, Widget child) async {
-      final feedback = FakeFeedback();
+    Future<FakeFeedback> pump(
+      WidgetTester tester,
+      Widget child, {
+      FakeFeedback? feedback,
+    }) async {
+      feedback ??= FakeFeedback();
       await tester.pumpWidget(
         MaterialApp(
           home: FeedbackScope(
@@ -98,6 +114,38 @@ void main() {
       await tester.pump();
       expect(pressed, 1);
       expect(feedback.sounds, [Sfx.uiPrimary]);
+    });
+
+    testWidgets('a busy button is silent', (tester) async {
+      final done = Completer<void>();
+      final feedback = await pump(
+        tester,
+        ChunkyButton(label: 'BUY', onPressedAsync: () => done.future),
+      );
+      await tester.tap(find.byType(ChunkyButton));
+      await tester.pump();
+      await tester.tap(find.byType(ChunkyButton));
+      await tester.pump();
+      expect(feedback.sounds, [Sfx.uiPress]);
+      done.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the game-over coins tick as they count up, then cha-ching', (
+      tester,
+    ) async {
+      Widget chip(int coins) => CoinChip.plain(
+        coins: coins,
+        gainTime: const Duration(seconds: 1),
+        countSound: true,
+      );
+      final feedback = await pump(tester, chip(0));
+      await pump(tester, chip(50), feedback: feedback);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(feedback.countTicks, greaterThan(10));
+      expect(feedback.sounds, [Sfx.chaChing]);
     });
 
     testWidgets('close falls; a disabled button is silent but can say why', (

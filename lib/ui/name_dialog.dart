@@ -108,6 +108,7 @@ class _NameDialogState extends State<_NameDialog> {
         const SizedBox(height: 8),
         QuietButton(
           label: 'Not now',
+          sound: PressSound.back,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],

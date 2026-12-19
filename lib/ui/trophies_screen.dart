@@ -920,6 +920,7 @@ Future<void> showTrophyDetail(
         ChunkyButton(
           label: 'CLOSE',
           color: Palette.uiInk,
+          sound: PressSound.back,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],

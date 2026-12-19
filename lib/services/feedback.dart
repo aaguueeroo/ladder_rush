@@ -47,7 +47,9 @@ enum Sfx {
   duckNow('duck_now', priority: SfxPriority.danger),
   potWarn('pot_warn', priority: SfxPriority.danger),
   gust('gust', priority: SfxPriority.danger),
-  buzz('buzz', priority: SfxPriority.ambience),
+
+  /// The neon sign lighting: it is deadly now.
+  buzz('buzz', priority: SfxPriority.danger),
   crackle('crackle', priority: SfxPriority.ambience),
   crash('crash', priority: SfxPriority.danger),
 

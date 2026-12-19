@@ -481,6 +481,7 @@ class _WeeklyDialogState extends State<_WeeklyDialog> {
         const SizedBox(height: 8),
         QuietButton(
           label: 'Not now',
+          sound: PressSound.back,
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],

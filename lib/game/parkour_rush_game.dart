@@ -954,8 +954,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     final wasJumping = player.jumpTime > 0;
     player.tick(dt);
     _powerUpSounds(boostBefore, magnetBefore);
+    // A leap ends on the wall only if not in the air (a leap mid-jump
+    // lands with the jump).
     final landed =
-        wasSliding && !player.isSliding || wasJumping && player.jumpTime == 0;
+        wasSliding && !player.isSliding && !player.isAirborne ||
+        wasJumping && player.jumpTime == 0;
     if (landed && !isBoosting) feedback.play(Sfx.grab);
     if (boostBefore > 0 && !isBoosting) {
       _invulnerable = math.max(_invulnerable, kBoostGraceTime);

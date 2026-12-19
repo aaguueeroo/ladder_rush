@@ -270,6 +270,7 @@ class _PackDialogState extends State<_PackDialog> {
               const SizedBox(height: 8),
               QuietButton(
                 label: 'Not now',
+                sound: PressSound.back,
                 onPressed: () {
                   if (!_buying) Navigator.of(context).pop(false);
                 },

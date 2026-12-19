@@ -302,10 +302,10 @@ const double kClimberDrawScale = 1.15;
 // ------------------------------------------------------------- feedback
 
 /// Coins within this many seconds of each other rise one semitone each,
-/// up to [kCoinPitchSteps] semitones: the coin's E6 up to C7, so the top
-/// of the chain stays sweet on a phone speaker.
+/// up to [kCoinPitchSteps] semitones: the coin's C6 up an octave to C7, so
+/// the top of the chain stays sweet on a phone speaker.
 const double kCoinChainGap = 0.6;
-const int kCoinPitchSteps = 8;
+const int kCoinPitchSteps = 12;
 
 /// At most one light haptic for coins this often (seconds).
 const double kCoinHapticGap = 0.08;

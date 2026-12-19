@@ -113,6 +113,7 @@ class _LeaderboardState extends State<_Leaderboard> {
                   child: ChunkyButton(
                     label: 'CLOSE',
                     color: Palette.uiInk,
+                    sound: PressSound.back,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),

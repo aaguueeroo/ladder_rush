@@ -92,7 +92,7 @@ class _Chunky extends StatefulWidget {
   final double depth;
   final VoidCallback? onTap;
   final bool enabled;
-  final PressSound sound;
+  final PressSound? sound;
 
   /// A tap while it isn't [enabled] (the shop's "can't afford").
   final VoidCallback? onDisabledTap;
@@ -340,7 +340,8 @@ class _ChunkyButtonState extends State<ChunkyButton> {
         color: w.color,
         depth: w.big ? 7 : (w.compact ? 4 : 5),
         enabled: w.enabled,
-        sound: w.sound,
+        // Busy, a tap does nothing: no click either.
+        sound: _busy ? null : w.sound,
         onDisabledTap: w.onDisabledTap,
         onTap: tap,
         padding: EdgeInsets.symmetric(
@@ -432,10 +433,18 @@ class _BusyDotsState extends State<BusyDots>
 
 /// A quiet text button, 44 tall and full width: "No thanks", "Not now".
 class QuietButton extends StatelessWidget {
-  const QuietButton({super.key, required this.label, required this.onPressed});
+  const QuietButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.sound = PressSound.press,
+  });
 
   final String label;
   final VoidCallback onPressed;
+
+  /// [PressSound.back] when it dismisses ("Not now").
+  final PressSound sound;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -444,6 +453,7 @@ class QuietButton extends StatelessWidget {
     label: label,
     excludeSemantics: true,
     child: Pressable(
+      sound: sound,
       onTap: onPressed,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),

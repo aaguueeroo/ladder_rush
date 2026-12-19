@@ -13,7 +13,7 @@ updated: 2026-12-19
 **Audio engine:** `flutter_soloud` (pinned exact version) mixes everything natively, with an iOS **ambient** audio session set through `audio_session`: the silent switch mutes the game and other apps' music keeps playing. Android: no audio focus, so other apps' music keeps playing too. `flame_audio` is gone. Three buses, each with its own volume: **music**, **sfx** (gameplay) and **ui**, into a master limiter at −1 dBFS. After a rewarded video and on every return to the foreground, the session is set active again and the audio device restarted if it stopped, so sound never goes silent for good.
 
 **Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Every play can set its own pitch (playback speed), volume and pan.
-- Coin pitch chain: each coin within **0.6 s** of the previous plays one semitone higher, up to +8 (the coin's E6 up to C7), then stays there; a gap resets it. One `coin` file, pitched at play time.
+- Coin pitch chain: each coin within **0.6 s** of the previous plays one semitone higher, up to +12, then stays there; a gap resets it. One `coin` file, pitched at play time.
 - Short, soft, cartoon sounds; nothing louder than the crash. Failure always sounds playful, never like a fail buzzer.
 - **Music:** none yet; the music bus and the Music setting exist for [[music]].
 
@@ -31,7 +31,7 @@ Variation (sounds heard hundreds of times: leap, grab, jump, duck, climb taps, c
 | `climb_tap` (new) | very quiet hand-on-sill pats (−24 dB vs coin), one per hand-over-hand cycle, so speed is heard; varied; off during rocket |
 | `jump` | triangle 400→900 Hz "hup", 150 ms, plus a small whoosh, then `grab`; varied |
 | `duck` | whoosh 700→350 Hz plus a cloth rustle; nothing below 300 Hz; varied |
-| `coin` | same two notes, sine plus a soft 3rd harmonic instead of the soft square; the chain's top stays at or under C7 |
+| `coin` | G5 then C6 (a fourth, a major third lower than before), sine plus a soft 3rd harmonic instead of the soft square; the chain's top (+12) is C7 |
 | `crash` | cartoon bonk: wood-block (inharmonic partials 400/1080 Hz, pitch dropping) + thud at 150/300 Hz + short noise; then `fall_whistle` |
 | `fall_whistle` (new) | slide whistle 1200→300 Hz over the slow motion, playful, never a fail buzzer |
 | `helmet_break` | plastic crack (noise HP 2 kHz, partials 1 : 2.76 : 5.4) then a rising "saved!" blip |

@@ -293,6 +293,7 @@ class _MissionsPanel extends StatelessWidget {
               child: ChunkyButton(
                 label: 'RANK UP!',
                 big: true,
+                sound: PressSound.primary,
                 onPressed: () => Navigator.of(context).pop(true),
               ),
             )
@@ -300,6 +301,7 @@ class _MissionsPanel extends StatelessWidget {
             ChunkyButton(
               label: 'CLOSE',
               color: Palette.uiInk,
+              sound: PressSound.back,
               onPressed: () => Navigator.of(context).pop(),
             ),
         ],

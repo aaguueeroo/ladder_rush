@@ -1,7 +1,9 @@
 // Synthesizes every sound effect of the game into assets/audio/ as 16-bit
 // 44.1 kHz mono WAVs. No samples, no licences: run it again after changing
 // a sound and commit the WAVs. Deterministic: each sound has its own seeded
-// noise, so changing one sound never changes another.
+// noise. Levels are relative: changing the coin (the reference) or the
+// loudest sound (today the crash, which sets the ceiling) changes every
+// level, so check the printed table after any change.
 //
 //   dart run tool/gen_sfx.dart
 //
@@ -681,12 +683,12 @@ Float64List _duck(math.Random rng, int v) {
   return Float64List.fromList([for (final s in out) b.run(a.run(s))]);
 }
 
-/// B5 then E6, each a sine with a soft 3rd partial. The game pitches it up
-/// the coin chain (at most [kCoinPitchSteps] semitones: E6 to C7).
+/// G5 then C6, each a sine with a soft 3rd partial. The game pitches it up
+/// the coin chain (at most [kCoinPitchSteps] semitones: C6 to C7).
 Float64List _coin() {
   final out = _silence(0.16);
-  _mix(out, _bell(987.8, 0.05, partials: const [1, 0, 0.18]));
-  _mix(out, _bell(1318.5, 0.12, partials: const [1, 0, 0.18]), 0.04);
+  _mix(out, _bell(784.0, 0.05, partials: const [1, 0, 0.18]));
+  _mix(out, _bell(1046.5, 0.12, partials: const [1, 0, 0.18]), 0.04);
   return out;
 }
 
