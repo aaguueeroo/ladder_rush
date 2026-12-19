@@ -49,6 +49,181 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 
 **Status bar:** hidden during a run, light style on menus.
 
+## Design
+
+The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
+
+### HUD
+
+**Purpose:** height, coins and the boost at a glance, around the edges, never over the climber's path.
+
+```
+SafeArea (the status bar is hidden; the Dynamic Island inset is still respected), 16 side margins
+Left column                                   Right column
+[OutlinedText meters 44]                      [CoinChip] 8 [RoundIconButton 44 pause]
+4                                             8
+[StatChip "BEST 312m"]                        [Boost meter, as wide as the row above]
+8                                             8
+[Combo chip (only while the combo is 2 or more)] [Power-up badges row (existing _Badge)]
+```
+
+- **BEST chip.** Once the best is passed it turns gold (`uiGold` fill, ink text) and reads "NEW BEST".
+- **Boost meter:**
+  - 18 tall, radius 9, ink at 60% track, 2 px ink border;
+  - fill `uiGold`, or `flame` while boosting;
+  - a "BOOST" label (13 w900, ink at 50%) inside the track, on the left;
+  - the rocket icon (18) sits at its left.
+  - Above 80% charge: the fill pulses (alpha 0.7↔1.0, 1.2 s) and the icon wiggles ±6°.
+- **Combo chip:**
+  - a `StatChip` holding "×3" (OutlinedText 26 in `uiGold`);
+  - under it, a compact `ProgressBar` 56 wide that drains linearly over the 4 s combo window (fill `uiAccent`);
+  - it pops (scale 1.3→1, 150 ms) when the combo rises, and fades out (200 ms) when it resets.
+- **CoinChip:** bumps on each coin; the `CoinIcon` spins once every 10 coins (scaleX 1→0→1, 200 ms).
+- **Text scale** is clamped to 1.3×.
+
+### Pop texts, banners and toasts
+
+- **`PopText`:** drawn in the world with `TextPainter`, like `HeightMarkers`, and anchored 40 units above the climber.
+  - It rises 30 units over 600 ms and fades over the last 200 ms. A new pop replaces the current one.
+  - Style: white fill with a 4 px ink stroke. Uses:
+    - "CLOSE CALL!": 20, white; on combo, "×2", "×3"… at 26 in `uiGold`;
+    - then "+4" (17, `uiGold`) just below it;
+    - "SAVED!": 20, `#9BE7FF`;
+    - "Try again!" in the tutorial: 20, cream `uiCream`;
+    - "100 m": 17, cream.
+- **`BannerQueue`:** a Flutter overlay centred at 30% of the screen height. `IgnorePointer`.
+  - One banner at a time, first in first out, at most 3 waiting (when full, the oldest 100 m pop is dropped first).
+  - Motion: in 400 ms `elasticOut` (scale 0→1), hold, out 250 ms (fade plus 40 pt up).
+  - Reduce motion: 150 ms fades.
+  - Banners:
+    | Banner | Look | Total time |
+    |---|---|---|
+    | Zone | zone name OutlinedText 40 cream; under it "400 m · +50" (20, `uiGold`, with `CoinIcon` 20) | 1.6 s |
+    | NEW BEST! | 48, `uiGold` (the existing banner moves into the queue) | 1.6 s |
+    | ROCKET! | 40, `flame #FF9F1C` | 1.0 s |
+    | Tutorial end | see [[first-run-tutorial]] | — |
+- **Mission toast:** its own slot, so it never waits behind a banner. Specified in [[missions-and-rank]].
+
+### Second Wind dialog
+
+**Purpose:** "I just fell at 612 m, near my best. Let me keep going."
+
+```
+scrim; the world freezes the moment the dialog appears
+AppDialog
+[Title, ink w900 32: "SECOND WIND?"]
+8
+[CoinChip, centred: banked + run coins, e.g. 640]
+16
+[Countdown ring, 120 pt: track creamDeep 10 pt; fill uiAccent, draining clockwise, linear, 5 s;
+  in the centre: seconds left, OutlinedText 56 white, 5…1]
+16
+[OutlinedText 32 uiAccent: "612m"]
+4
+[15 w800 ink: "28m to your best"  (only when it applies)]
+24
+[Main: ChunkyButton big, uiGold, ink label: CoinIcon "CONTINUE · 200"]
+   (Part 2: the "Watch ad" button (success, ink label) goes right here, 12 below; the buttons are a Column, so adding it only pushes "No thanks" down)
+12
+[Text button, 44 tall, full width, 15 w800 ink 70%: "No thanks"]
+```
+
+**Countdown.** Each second the number punches (scale 1.2→1, 150 ms), with `countdown` and a light haptic.
+
+**Disabled state** (only reachable in Part 2, because in Part 1 the dialog is skipped when you can't afford it):
+- the disabled ChunkyButton;
+- a 13 w800 ink caption under it: "You have 120".
+
+**Interactions**
+- **Taps** are ignored for the first 300 ms, so a swipe in progress can't hit a button.
+- **CONTINUE:**
+  - the coin chip counts down by 200 (300 ms), then the dialog fades out (150 ms);
+  - the removed hazards burst into debris;
+  - the climber reappears on its ladder and blinks at 2.5 Hz (alpha 1↔0.5) for the 2.0 s of invulnerability, with the shield ring drawn in cream;
+  - then the `CountdownOverlay`.
+- **No thanks, or the ring runs out:** the dialog fades out (150 ms), then game over.
+
+**Accessibility**
+- When the dialog opens, the screen reader announces it as "Second wind. Continue for 200 coins, or no thanks."
+- When `MediaQuery.accessibleNavigation` is on (VoiceOver or TalkBack), the ring doesn't run out by itself (timing must be adjustable). The number then shows a pause icon instead of the seconds.
+
+### CountdownOverlay (resume and Second Wind)
+
+- The world stays frozen and the HUD stays visible.
+- The digits are centred: OutlinedText 96 white, stroke 12.
+- Each 0.5 s beat: the digit scales 1.4→1 (`easeOutBack`, 200 ms) while it fades in (100 ms), then fades out over the last 100 ms.
+- Each beat plays `countdown` and a light haptic.
+- Reduce motion: no scaling, fades only.
+
+### Death
+
+1. **70 ms hit-stop.**
+2. **White flash:** a full-screen white layer at 35% that fades out over 120 ms (`easeOut`).
+3. **Slow motion:** 0.35× for 450 ms, then back to 1× over 200 ms.
+4. **The fall:** the climber falls and spins (existing). Three stars orbit the head: five-point stars, radius 6, `warning #FFD23F`, with a 1.5 ink outline, on an orbit of radius 16 at 2 turns per second.
+5. **The HUD** fades out over 150 ms as game over appears.
+
+Reduce motion: steps 2 and 3 are skipped.
+
+### World art rules
+
+These apply to the code-drawn art now and to the PNGs later (`docs/ASSETS.md`). Sizes are in design units.
+
+**What gets an outline and a shadow**
+- **Ink outline (`uiInk`):** each shape is drawn twice, first in ink with the stroke 2.5 wider (or the circle radius 1.5 larger), then in its colour. This applies to hazards, pickups (coins: 1.5) and the climber.
+- **Hazards only:** a hard drop shadow, `#0000004D` offset (3, 5), no blur, drawn first.
+- **Decoration** (windows, flower boxes, pipes, signs): never an outline or a shadow. That is how a hazard reads as a hazard.
+- **Ladders:** rails and rungs get an ink under-stroke at 50% alpha, 2 wider than the line, so they read over lit windows.
+
+**Hazards and their warnings**
+- **Missing rungs:** the space between the rails is filled with `#00000045` (a hole). The yellow stripes are 5 wide with the ink outline. A "jump" sign sits one floor below, 44 to the left of the ladder: a rounded square 22, radius 5, `warning` fill, 2 ink border, with an ink ↑ (3 wide).
+- **Shutters:**
+  - drawn closed, flat over the window, until they are 55% of the screen above the climber;
+  - then each one swings out from its hinge: scaleX 0.2→1, 180 ms `easeOutBack`.
+- **AC:** three cream vapour puffs (radius 3→6, alpha 0.6→0, 800 ms loop) at the vent.
+- **Balcony:** the ink outline, with the slab darkened to `#6E5446`.
+- **Pot windup:**
+  - a red column (`#E53935` at 15%, 40 wide, centred on the target ladder) from the window down to the screen bottom, fading in over 150 ms;
+  - a landing ring at the climber's height: an ellipse 30 × 10, a 3 stroke in `#E53935` at 50%, scaling 0.6↔1.0 at 2.5 Hz.
+- **Pigeon warning:** a dotted line at head height across the whole width (`warning` at 45%, dots of radius 3 every 14), drawn behind the climber. The pigeon gets the ink outline and a white eye ring (radius 2.5).
+- **Warning triangles:** pulse (scale 0.9↔1.15 and alpha 0.7↔1.0, sine, 2.5 Hz) instead of blinking.
+
+**The climber**
+- Drawn at 1.15× (the hit box stays the same).
+- A white highlight dot on the hair (radius 2 at (-3, -27)).
+- Its colours come from the selected climber's palette ([[shop]]).
+
+**Feedback effects**
+- **Lane change:** two cream puffs at the old ladder (radius 4→10, alpha 0.6→0, 200 ms).
+- **Jump:** squash (1.1, 0.9) for 80 ms at take-off, stretch (0.92, 1.1) at the top of the arc.
+- **Duck:** three short horizontal motion lines (ink at 40%) beside the climber, 200 ms.
+- **Shield break:**
+  - the helmet bursts into 6 `helmet` debris pieces;
+  - a ring (`#9BE7FF`, 4 stroke) grows from radius 30 to 90 and fades over 300 ms;
+  - an 80 ms hit-stop and "SAVED!".
+- **Rocket:**
+  - 8 white speed lines (2 wide, 60–140 long, alpha 0.5) at random x, falling at 3× the scroll speed;
+  - the camera zooms out to 0.96 (200 ms `easeOut`) and back (300 ms) at the end;
+  - in the last 0.6 s the flame length swings 0.5↔1 at 6 Hz (its length changes, not its alpha).
+- **Coins:** on pickup, 4 sparkles (`coinShine` crosses, 6 long, flying out over 250 ms).
+- **Debris:** each burst uses 2 colours (the hazard's colour and ink) and mixes squares with triangles.
+
+**Building zones.** New palette entries; each zone's shade is the facade lerped 12% toward black.
+
+| Zone | Facade |
+|---|---|
+| up to 400 m | brick `#C9694C` (existing) |
+| to 900 m | `facadeSandstone #D8B48A` |
+| to 1,600 m | `facadeGlass #3E6A8A`; windows keep cream frames |
+| to 2,600 m | `facadeConcrete #6E7487` |
+| above | `facadeScaffold #2A2F4A` |
+
+The facade cross-fades over one floor at each zone start.
+
+## Screens
+
+(QA adds the screens as built.)
+
 ## How to test
 
 - Unit tests: `isCloseCall` for each hazard type, with timings just under and just over each threshold; combo increments within 4 s, resets after, caps at ×5; spawner fairness tests still pass.
@@ -56,6 +231,11 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 - Dodge a blocker late: "CLOSE CALL!" pops and coins go up by 2; a second one within 4 s shows "×2".
 - Die with 200+ coins: Second Wind appears, accept it, the countdown runs, the run continues with nothing on top of the climber; die again: game over directly.
 - Pause and resume: 3-2-1 before moving.
+- Design: no warning blinks faster than 3 times a second. At top speed (debug start at 2,500 m) the pot's red column shows at least 0.85 s before impact.
+- Design: hazards have an ink outline and a shadow; decoration has neither. Rungs stay visible over lit windows.
+- Design: two banners never overlap. The mission toast and a banner can show together without covering each other or the climber.
+- Design: reduce motion gives no white flash, no slow motion and no shake. The HUD doesn't overflow at 1.3× text.
+- Design: with VoiceOver on, the Second Wind ring doesn't run out by itself.
 
 ---
 
@@ -65,3 +245,6 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 - Close-call detection is a pure function (`lib/game/close_call.dart`) so its thresholds are testable; `Player` records `previousLane`, `lastLaneChangeAt`, `lastJumpAt`, `lastDuckAt` from `game.elapsed`.
 - Score stays height only, so the leaderboards stay comparable; coins are the reward for skill.
 - Feeds [[missions-and-rank]] (run stats and events) and [[settings-and-sound]] (every sound and haptic goes through the feedback service).
+- Warnings pulse rather than blink because of photosensitivity (no more than 3 flashes a second).
+- The mission toast has its own slot instead of using the `BannerQueue`, so a zone banner never delays it and it never covers the 30% banner line.
+- The Second Wind ring doesn't time out with a screen reader on: timing must be adjustable for those players.

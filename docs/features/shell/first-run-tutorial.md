@@ -27,10 +27,95 @@ The first run on a fresh install teaches the four moves inside the real game, wi
 - The tutorial ends after row 5, "You're ready!" shows with +50 coins, and it's saved as done. Close calls, missions and Second Wind don't apply until then.
 - Quitting during the tutorial doesn't mark it done.
 
+## Design
+
+The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
+
+**Purpose:** "I just installed this and want to play right now." You learn each move by doing it once, at a speed where you can't fail.
+
+The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_overlay.dart`:
+
+```
+[HUD as usual]
+[Skip pill: right-aligned, 16 under the HUD's right column]
+[Prompt card: centred, top edge at 22% of the screen height, width min(screen − 48, 340)]
+8
+[Progress dots, centred under the card]
+[the world: climber, hazard, ghost hand next to the climber]
+```
+
+**Prompt card**
+- **Look:** a compact `Panel` (16 padding, radius 24).
+- **Content:** a Row with:
+  - a 48 circle in `creamDeep` holding the move's icon (32, ink): swap_horiz, north, south, warning, or a `CoinIcon`;
+  - 12 gap;
+  - the prompt (20 w900 ink, up to 2 lines; 3 at large text).
+- **When it shows:** only while its row is coming (3 floors above the climber or closer). It slides down 24 and fades in over 200 ms `easeOut`. Between rows, it is hidden.
+- **While the game is in slow motion:** it pulses (scale 1↔1.04, 0.8 s loop).
+- **Correct move:**
+  - the fill tweens to `success` (150 ms);
+  - the icon becomes a check and the text "Nice!";
+  - a light haptic;
+  - after 0.5 s it fades out (150 ms).
+- **Wrong move or hit:** the card shakes (±6 pt, 3 cycles, 250 ms).
+  - Reduce motion: the border flashes `dangerText` for 300 ms instead.
+- **Row 5 (coins):**
+  - the card shows the coin icon and no ghost hand, and there is no slow motion;
+  - while it shows, the HUD boost meter pulses (a gold glow ring, the 1.2 s pulse).
+
+**Progress dots:** 5 dots, 10 pt, 8 gap, each with a 2 px ink border.
+- the current step: `uiAccent`;
+- done steps: `success`;
+- steps to come: `creamDeep`.
+
+**Ghost hand**
+- **Look:** a cream circle, 44 pt, 3 px ink border, 85% alpha, with an ink fingertip dot (radius 4).
+- **Where:**
+  - left or right: it starts 80 pt below the climber's centre and moves sideways;
+  - up: it starts 60 below the climber and moves up;
+  - down: it starts 70 to the right of the climber and moves down.
+  - It never covers the hazard.
+- **Loop:**
+  - it fades in (100 ms);
+  - it moves 90 pt in the swipe's direction (500 ms `easeInOut`), leaving a trail of cream dots (6 pt, every 12 pt, fading out over 300 ms);
+  - it holds for 150 ms, fades out (150 ms), waits 300 ms and repeats.
+- **Rows 1 and 4** (either side works): it alternates left and right, aiming at a ladder that is free.
+- **Reduce motion:** the hand still moves, because it is the instruction, but without a trail.
+
+**Skip pill**
+- an ink pill at 60%, 44 tall, padding 16;
+- "Skip" (15 w800 cream) with a chevron icon (18);
+- tapping it ends the tutorial at once: the card and dots fade out (150 ms).
+
+**Hit during the tutorial:**
+- the obstacle bursts into debris;
+- a small shake (0.15; none with reduce motion);
+- the pop text "Try again!" ([[climbing-run]]);
+- the card shakes.
+
+**End:**
+- the dots all turn `success`, then fade;
+- the banner "You're ready!" (48, `uiGold`) plays through the `BannerQueue`;
+- as it fades, `CoinFly` flies 50 coins from the banner's centre to the HUD coin chip.
+
+**States:** each step can be waiting (card hidden), coming (card shown), slow motion (card pulsing, hand looping), correct, wrong, or hit. The tutorial as a whole can be skipped or done.
+
+**Accessibility**
+- The prompt card is a live region, so the screen reader reads each prompt when it appears.
+- The Skip pill reads "Skip tutorial".
+- The ghost hand is excluded from semantics.
+- The text scale of the whole overlay is clamped to 1.3× like the HUD.
+
+## Screens
+
+(QA adds the screens as built.)
+
 ## How to test
 
 - Unit test: with the tutorial on, the spawner's first rows are exactly the five tutorial rows, then normal rows.
 - Fresh install (or Replay tutorial): every prompt appears in order, the game slows down before each hazard, a wrong move or no move doesn't end the run, and the next launch starts a normal run.
+- Design: the card never covers the hazard or the climber on an iPhone SE. The ghost hand never covers the hazard. Skip is reachable at any step.
+- Design: a wrong move shakes the card; with reduce motion its border flashes instead. VoiceOver reads each prompt as it appears.
 
 ---
 
