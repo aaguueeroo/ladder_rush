@@ -139,31 +139,7 @@ class PowerUp extends Pickup {
           _fill(Palette.coinEdge),
         );
       case PowerUpKind.magnet:
-        canvas.drawArc(
-          const Rect.fromLTWH(-11, -10, 22, 22),
-          0,
-          math.pi,
-          false,
-          _magnetPaint,
-        );
-        canvas.drawLine(
-          const Offset(-11, 1),
-          const Offset(-11, -10),
-          _magnetPaint,
-        );
-        canvas.drawLine(
-          const Offset(11, 1),
-          const Offset(11, -10),
-          _magnetPaint,
-        );
-        canvas.drawRect(
-          const Rect.fromLTWH(-15, -15, 8, 6),
-          _fill(Palette.magnetSteel),
-        );
-        canvas.drawRect(
-          const Rect.fromLTWH(7, -15, 8, 6),
-          _fill(Palette.magnetSteel),
-        );
+        paintMagnet(canvas);
       case PowerUpKind.rocket:
         canvas.drawPath(_rocketBody, _fill(Palette.magnetSteel));
         canvas.drawCircle(const Offset(0, -4), 3.5, _fill(Palette.overalls));
@@ -176,3 +152,23 @@ class PowerUp extends Pickup {
     }
   }
 }
+
+/// The horseshoe magnet, centred on the origin in a 30 × 30 box; the
+/// pickup and the UI's magnet icon draw the same shape.
+void paintMagnet(Canvas canvas) {
+  canvas
+    ..drawArc(
+      const Rect.fromLTWH(-11, -10, 22, 22),
+      0,
+      math.pi,
+      false,
+      _magnetPaint,
+    )
+    ..drawLine(const Offset(-11, 1), const Offset(-11, -10), _magnetPaint)
+    ..drawLine(const Offset(11, 1), const Offset(11, -10), _magnetPaint)
+    ..drawRect(const Rect.fromLTWH(-15, -15, 8, 6), _fill(Palette.magnetSteel))
+    ..drawRect(const Rect.fromLTWH(7, -15, 8, 6), _fill(Palette.magnetSteel));
+}
+
+/// The size of the box [paintMagnet] draws in.
+const kMagnetArtSize = 30.0;

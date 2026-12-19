@@ -471,7 +471,11 @@ class _PowerUps extends StatelessWidget {
           valueListenable: game.hasShield,
           builder: (_, on, _) => on
               ? const _Badge(
-                  icon: Icons.shield_rounded,
+                  icon: Icon(
+                    Icons.shield_rounded,
+                    size: 18,
+                    color: Palette.helmet,
+                  ),
                   color: Palette.helmet,
                   label: 'Helmet on',
                 )
@@ -481,7 +485,7 @@ class _PowerUps extends StatelessWidget {
           valueListenable: game.magnetLeft,
           builder: (_, t, _) => t > 0
               ? _Badge(
-                  icon: Icons.attractions_rounded,
+                  icon: const MagnetIcon(size: 18),
                   color: Palette.magnetRed,
                   label: 'Magnet on',
                   progress: t / game.tuning.magnetTime,
@@ -500,7 +504,7 @@ class _Badge extends StatelessWidget {
     required this.label,
     this.progress,
   });
-  final IconData icon;
+  final Widget icon;
   final Color color;
   final String label;
   final double? progress;
@@ -531,7 +535,7 @@ class _Badge extends StatelessWidget {
                 color: Palette.uiCream,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 18, color: color),
+              child: Center(child: icon),
             ),
           ],
         ),

@@ -260,7 +260,6 @@ class _MenuOverlayState extends State<MenuOverlay>
               child: Text(
                 next.text,
                 textAlign: TextAlign.center,
-                maxLines: 2,
                 style: bodyTextStyle.copyWith(color: Palette.uiCream),
               ),
             ),

@@ -165,7 +165,6 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
           Text(
             tomorrow,
             textAlign: TextAlign.center,
-            maxLines: 2,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -236,7 +235,8 @@ class _DayTile extends StatelessWidget {
     );
     final tile = Container(
       height: 84,
-      padding: const EdgeInsets.all(6),
+      // Room on top for the TODAY ribbon, on every tile so they line up.
+      padding: const EdgeInsets.fromLTRB(6, _ribbonRoom, 6, 6),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(14),
@@ -268,7 +268,12 @@ class _DayTile extends StatelessWidget {
                 ),
               ),
             ),
-          if (today) const Positioned(top: -16, child: _TodayRibbon()),
+          // Centred on the tile's top border.
+          if (today)
+            const Positioned(
+              top: -_ribbonRoom - _TodayRibbon.height / 2,
+              child: _TodayRibbon(),
+            ),
         ],
       ),
     );
@@ -287,18 +292,35 @@ class _DayTile extends StatelessWidget {
   }
 }
 
+/// Space above a tile's content that the TODAY ribbon may take.
+const _ribbonRoom = 12.0;
+
 class _TodayRibbon extends StatelessWidget {
   const _TodayRibbon();
 
+  /// Fixed, at any text size, so it never covers the tile's label; the
+  /// tile itself says "today" to the screen reader.
+  static const height = 22.0;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: Palette.uiAccent,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Palette.uiInk, width: 2),
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Palette.uiAccent,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Palette.uiInk, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Center(
+          widthFactor: 1,
+          child: MediaQuery.withNoTextScaling(
+            child: const ButtonLabel('TODAY', size: 13, color: Colors.white),
+          ),
+        ),
+      ),
     ),
-    child: const ButtonLabel('TODAY', size: 13, color: Colors.white),
   );
 }
 

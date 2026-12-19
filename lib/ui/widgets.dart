@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
+import '../game/components/pickups.dart';
 import '../game/palette.dart';
 import '../services/feedback.dart';
 import 'design.dart';
@@ -1733,4 +1734,32 @@ class RankBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The game's horseshoe magnet as an icon (Material has none).
+class MagnetIcon extends StatelessWidget {
+  const MagnetIcon({super.key, this.size = 24});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(size: Size.square(size), painter: _MagnetPainter()),
+  );
+}
+
+class _MagnetPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.shortestSide / kMagnetArtSize;
+    canvas
+      ..save()
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(k);
+    paintMagnet(canvas);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_MagnetPainter old) => false;
 }

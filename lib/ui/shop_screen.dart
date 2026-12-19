@@ -174,13 +174,15 @@ class _TrackInfo {
   const _TrackInfo(this.name, this.icon, this.tint);
 
   final String name;
-  final IconData icon;
+
+  /// An ink icon, or null for the magnet, drawn as in the game.
+  final IconData? icon;
   final Color tint;
 
   static _TrackInfo of(UpgradeTrack t) => switch (t) {
     UpgradeTrack.magnet => _TrackInfo(
       'Magnet time',
-      Icons.attractions_rounded,
+      null,
       Palette.magnetRed.withValues(alpha: 0.25),
     ),
     UpgradeTrack.rocketTime => _TrackInfo(
@@ -331,7 +333,9 @@ class _UpgradeCardState extends State<_UpgradeCard> {
         shape: BoxShape.circle,
         border: Border.all(color: Palette.uiInk, width: 2),
       ),
-      child: Icon(info.icon, size: 28, color: Palette.uiInk),
+      child: info.icon == null
+          ? const Center(child: MagnetIcon(size: 28))
+          : Icon(info.icon, size: 28, color: Palette.uiInk),
     );
     final details = Expanded(
       child: Column(
@@ -350,8 +354,10 @@ class _UpgradeCardState extends State<_UpgradeCard> {
               color: Palette.uiInk.withValues(alpha: 0.7),
             ),
           ),
-          if (price != null && !affordable)
-            Text(
+          // Its line is kept when hidden, so every card is as tall.
+          Visibility.maintain(
+            visible: price != null && !affordable,
+            child: Text(
               'Need ${formatCount(short)} more',
               style: TextStyle(
                 fontSize: 13,
@@ -359,6 +365,7 @@ class _UpgradeCardState extends State<_UpgradeCard> {
                 color: Palette.uiInk.withValues(alpha: 0.6),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -404,13 +411,20 @@ class _UpgradeCardState extends State<_UpgradeCard> {
                   const SizedBox(width: 12),
                   details,
                   const SizedBox(width: 12),
-                  action,
+                  // One width for every price and MAX, so cards line up.
+                  SizedBox(
+                    width: _actionWidth,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: action),
+                  ),
                 ],
               ),
       ),
     );
   }
 }
+
+/// The buy button's width beside an upgrade's text: fits "6,000".
+const _actionWidth = 132.0;
 
 /// Past this text size a card puts its button under the text.
 bool _large(BuildContext context) =>
@@ -657,6 +671,29 @@ class _ClimbersTabState extends State<_ClimbersTab> {
   }
 }
 
+const _nameStyle = TextStyle(
+  fontSize: 13,
+  fontWeight: FontWeight.w900,
+  color: Palette.uiInk,
+);
+
+/// One size for every climber's name: the one at which the longest fits,
+/// so no name looks smaller than the others.
+double _nameScale(BuildContext context, BoxConstraints box) {
+  var widest = 0.0;
+  for (final c in kClimbers) {
+    final painter = TextPainter(
+      text: TextSpan(text: c.name, style: _nameStyle),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    widest = math.max(widest, painter.width);
+    painter.dispose();
+  }
+  return widest <= box.maxWidth ? 1 : box.maxWidth / widest;
+}
+
 class _ClimberCard extends StatelessWidget {
   const _ClimberCard({
     super.key,
@@ -725,15 +762,12 @@ class _ClimberCard extends StatelessWidget {
         children: [
           Flexible(child: FittedBox(child: thumb)),
           const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
+          LayoutBuilder(
+            builder: (context, box) => Text(
               c.name,
               maxLines: 1,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: Palette.uiInk,
+              style: _nameStyle.copyWith(
+                fontSize: _nameStyle.fontSize! * _nameScale(context, box),
               ),
             ),
           ),

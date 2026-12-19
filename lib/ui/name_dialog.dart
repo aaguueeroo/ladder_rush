@@ -77,6 +77,10 @@ class _NameDialogState extends State<_NameDialog> {
             maxLengthEnforcement: MaxLengthEnforcement.enforced,
             textAlign: TextAlign.center,
             textCapitalization: TextCapitalization.words,
+            autocorrect: false,
+            enableSuggestions: false,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _save(),
             style: const TextStyle(
