@@ -13,7 +13,7 @@ updated: 2026-12-19
 One optional purchase, the "remove ads" item the money model planned, made more generous.
 
 - **Supporter Pack**, non-consumable, suggested price **$3.99** (tier set by Julia in the stores): 
-  - ad-free rewards forever: every "Watch video" button gives its reward at once, with no video (see [[rewarded-ads]]);
+  - ad-free rewards forever: every "Watch video" button gives its reward at once, with no video (see [[rewarded-ads]]). While videos are switched off (`AdsConfig.enabled`, currently off), supporters keep the same free rewards (free Second Wind, automatic ×2 coins on game over, daily CLAIM ×2), and the pack's copy says "free" instead of "no videos" (Copy);
   - **2,000 coins**, once;
   - the **Gold Climber**, an exclusive climber (gold suit, white helmet), only in the pack;
   - a small gold "Supporter" badge next to the rank on the menu.
@@ -64,7 +64,7 @@ It sits at the top of the Climbers tab's scrolling content, above the preview, 1
   [Column, expanded:
      "SUPPORTER PACK" 17 w900 ink, scaled down to fit
      4
-     "No videos · 2,000 coins · Gold Climber" 13 w800 ink 75%, up to 2 lines
+     "No videos · 2,000 coins · Gold Climber" 13 w800 ink 75%, up to 2 lines (videos off: "Free bonuses · …")
      8
      price chip: uiCream pill, 2 px ink border, 13 w900 ink, padding 4/10: "$3.99"]
   8
@@ -103,7 +103,7 @@ AppDialog (title in OutlinedText for a special moment)
    a short ladder (2 rails, 3 rungs) and the Gold Climber at 1.8×, idling, 4 coinShine sparkles]
 16
 [Perk rows, 8 gap; each row 36 tall: a 36 circle (tinted fill, 2 px ink border, ink icon 20) · 12 · text 15 w800 ink]
-   Icons.smart_display_rounded on success 25%  ·  "No videos, rewards are instant"
+   Icons.smart_display_rounded on success 25%  ·  "No videos, rewards are instant"   (videos off: Icons.redeem_rounded · "Free revives and double rewards")
    CoinIcon 20 on uiGold 35%                    ·  "2,000 coins"
    the Gold Climber's head on uiCream          ·  "The Gold Climber, only here"
    Icons.star_rounded on uiGold                 ·  "A Supporter star by your rank"
@@ -214,10 +214,12 @@ English only, final. `{price}` is the store's own localized price string, shown 
 |:--|:--|:--|:--|
 | Title | not owned | SUPPORTER PACK | 16 |
 | Perks line | not owned | No videos · 2,000 coins · Gold Climber | 40 |
+| Perks line | not owned, videos off | Free bonuses · 2,000 coins · Gold Climber | 40 |
 | Price chip | price known | {price} | 10 |
 | Price chip | pending | (clock) Pending | 10 |
 | Unavailable line | store unavailable | Store not available right now | 32 |
 | Screen reader: card | ready | Supporter Pack, {price}. No videos, 2,000 coins and the Gold Climber. Opens details. | |
+| Screen reader: card | ready, videos off | Supporter Pack, {price}. Free bonuses, 2,000 coins and the Gold Climber. Opens details. | |
 | Screen reader: card | pending / unavailable | Supporter Pack, purchase pending. / Supporter Pack, store not available right now. | |
 
 ### Shop: Gold Climber
@@ -238,7 +240,8 @@ English only, final. `{price}` is the store's own localized price string, shown 
 |:--|:--|:--|:--|
 | Title | always | SUPPORTER PACK | 16 |
 | Subtitle | always | One purchase, yours forever | 32 |
-| Perk | always | No videos, rewards are instant | 32 |
+| Perk | videos on | No videos, rewards are instant | 32 |
+| Perk | videos off | Free revives and double rewards | 32 |
 | Perk | always | 2,000 coins | 32 |
 | Perk | always | The Gold Climber, only here | 32 |
 | Perk | always | A Supporter star by your rank | 32 |
@@ -249,7 +252,7 @@ English only, final. `{price}` is the store's own localized price string, shown 
 | Footnote | store unavailable | Store not available right now | 2 lines |
 | Toast | pending | Purchase pending | 30 |
 | Toast | store error | That didn't go through. Try again? | 40 |
-| Screen reader announcement | opens | Supporter Pack. One purchase, yours forever. No videos, rewards are instant. 2,000 coins. The Gold Climber. A Supporter star by your rank. | |
+| Screen reader announcement | opens | Supporter Pack. One purchase, yours forever. No videos, rewards are instant. 2,000 coins. The Gold Climber. A Supporter star by your rank. (videos off: "Free revives and double rewards" in place of "No videos, rewards are instant") | |
 | Screen reader: BUY | | Buy the Supporter Pack for {price} | |
 | Screen reader: BUY, buying | | Waiting for the store | |
 | Screen reader: BUY, unavailable | | Buy, dimmed, store not available right now | |
@@ -303,6 +306,7 @@ English only, final. `{price}` is the store's own localized price string, shown 
 - Android: Play billing test needs an uploaded build and license testers (founder action); the fake covers the logic.
 - Design: the shop card in each state (price loading, ready, pending, unavailable) and gone once owned; the Gold Climber card is the sixth, never a silhouette, and its bottom button opens the dialog.
 - Design: the dialog in each state (loading, ready, buying dots, cancelled, pending toast, store error toast, unavailable); on an iPhone SE it fits without scrolling at the default text size.
+- Videos off (the default build): the card says "Free bonuses · 2,000 coins · Gold Climber" and the dialog's first perk "Free revives and double rewards" with the gift icon; both fit on an iPhone SE and at the largest text like the videos-on copy.
 - Design: buying shows the celebration popup with confetti, coins flying into the popup's chip (+2,000), and the Gold Climber in use afterwards; with reduce motion, no confetti or flight. A pending purchase completed later shows the popup on the next menu or shop, never in a climb.
 - Design: the menu's rank chip shows the gold star for owners only, and VoiceOver reads "Supporter". The Settings row shows the price, Pending or Owned; Restore shows a spinner, then the right toast.
 - Design: a long localized price (e.g. "R$ 21,90") fits the chip, the BUY label and the Settings row.
@@ -311,6 +315,7 @@ English only, final. `{price}` is the store's own localized price string, shown 
 
 ## Context for agents
 
+- The pack's first perk follows `AdsConfig.enabled` (`_rewardsPerk` in `supporter_pack_dialog.dart`, `_packLead` in `shop_screen.dart`): with videos off, "no videos" would promise nothing. The free rewards themselves don't depend on the switch: the game gives them to supporters whatever the ad service is.
 - `lib/services/purchase_service.dart`: interface `Purchases` (`listing`, `start(onGrant)`, `refresh()`, `buy()`, `restore()`), `StorePurchases` on in_app_purchase; the fake is in `test/helpers/fakes.dart`. `lib/services/supporter_pack.dart` (`SupporterPack`) is the one place that turns a store grant into progress (`ProgressStore.grantSupporter`) and decides when the celebration is owed (`celebrationDue`, for purchases that complete later). Entitlement `supporter` and `supporterCoinsGiven` are additive fields of the progress blob; purchases are verified locally only (no backend).
 - The purchase stream is listened to from launch (`main.dart`). On Android, Google Play doesn't resend past purchases by itself, so `StorePurchases` also queries them at launch and on every return to the app: a purchase paid later (or never acknowledged because the app was closed) is granted and acknowledged then. Google refunds a purchase not acknowledged within 3 days. A Play purchase is granted and completed only in the `purchased` state (`isPaidPurchase`): an unpaid one can arrive as "restored" and stays pending. The 2,000 coins are given once per install (`supporterCoinsGiven`); a restore on a new phone gives them again, as the spec says.
 - A refund can't be seen without a server (in_app_purchase reports no revocations): the "refund removes ad-free" check is a known gap.

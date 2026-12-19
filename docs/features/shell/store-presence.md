@@ -159,10 +159,16 @@ PLAY YOUR WAY
 • Short climbs, made for the bus stop or a coffee break
 • Plays offline
 • Compare your best on the world leaderboard
-• No forced ads: videos only play when you choose a bonus
-• Optional Supporter Pack: no videos, 2,000 coins and the Gold Climber
+• Optional Supporter Pack: free bonuses, 2,000 coins and the Gold Climber
 
 Free to play. Tap CLIMB and see how high you get.
+```
+
+While rewarded videos are off (`AdsConfig.enabled = false`), the description has no ads line. When they are turned on, put these two bullets back in place of the Supporter Pack bullet:
+
+```
+• No forced ads: videos only play when you choose a bonus
+• Optional Supporter Pack: no videos, 2,000 coins and the Gold Climber
 ```
 
 **What's new** (version 1.0.0, both stores):

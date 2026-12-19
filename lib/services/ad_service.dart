@@ -50,7 +50,8 @@ abstract class RewardedAds {
   Future<bool> showPrivacyOptions();
 }
 
-/// No videos at all (tests, and platforms without ads).
+/// No videos at all (videos switched off in [AdsConfig.enabled], tests,
+/// screenshot mode).
 class NoRewardedAds implements RewardedAds {
   @override
   final ValueListenable<bool> ready = ValueNotifier(false);

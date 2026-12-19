@@ -42,10 +42,16 @@ PLAY YOUR WAY
 • Short climbs, made for the bus stop or a coffee break
 • Plays offline
 • Compare your best on the world leaderboard
-• No forced ads: videos only play when you choose a bonus
-• Optional Supporter Pack: no videos, 2,000 coins and the Gold Climber
+• Optional Supporter Pack: free bonuses, 2,000 coins and the Gold Climber
 
 Free to play. Tap CLIMB and see how high you get.
+```
+
+While rewarded videos are off (`AdsConfig.enabled = false`), the description has no ads line. When they are turned on, put these two bullets back in place of the Supporter Pack bullet:
+
+```
+• No forced ads: videos only play when you choose a bonus
+• Optional Supporter Pack: no videos, 2,000 coins and the Gold Climber
 ```
 
 **What's new** (version 1.0.0, both stores):
@@ -68,7 +74,7 @@ Not part of the spec's Copy: the answers that follow from what the game contains
 | Unrestricted web access | No (the only link opens the privacy policy in the browser) |
 | User-generated content, chat, sharing with other players | No (the world leaderboard shows Game Center / Play Games names, managed by those services) |
 | Shares the user's location | No |
-| Ads | Yes: optional rewarded videos (Google AdMob) |
+| Ads | No while rewarded videos are off (`AdsConfig.enabled = false`); once they are on: Yes, optional rewarded videos (Google AdMob) |
 | In-app purchases | Yes: one optional non-consumable, the Supporter Pack |
 | Made for kids / Families programme | No: the target audience is general (13+ for the ads' audience settings); the game content itself is suitable for all ages |
 | Digital purchases of random items (loot boxes) | No |

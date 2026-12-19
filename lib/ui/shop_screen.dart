@@ -8,6 +8,7 @@ import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../services/ads_config.dart';
 import '../services/feedback.dart';
 import '../services/purchase_service.dart';
 import 'climber_preview.dart';
@@ -974,6 +975,10 @@ class _SupporterPill extends StatelessWidget {
   );
 }
 
+/// The pack card's first perk: "No videos" means nothing while videos are
+/// off, so it says what supporters get instead.
+const _packLead = AdsConfig.enabled ? 'No videos' : 'Free bonuses';
+
 /// The Supporter Pack in one line at the top of the Climbers tab: the
 /// whole card opens the pack's dialog.
 class _SupporterCard extends StatelessWidget {
@@ -990,7 +995,7 @@ class _SupporterCard extends StatelessWidget {
         : unavailable
         ? 'Supporter Pack, store not available right now.'
         : 'Supporter Pack${listing.price == null ? '' : ', ${listing.price}'}. '
-              'No videos, 2,000 coins and the Gold Climber. Opens details.';
+              '$_packLead, 2,000 coins and the Gold Climber. Opens details.';
     return Semantics(
       button: true,
       label: spoken,
@@ -1024,7 +1029,7 @@ class _SupporterCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'No videos · 2,000 coins · Gold Climber',
+                    '$_packLead · 2,000 coins · Gold Climber',
                     maxLines: 3,
                     style: TextStyle(
                       fontSize: 13,

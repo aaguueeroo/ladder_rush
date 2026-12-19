@@ -10,6 +10,8 @@ updated: 2026-12-19
 
 ## Behavior
 
+**Behind one switch, currently off.** `AdsConfig.enabled` (`lib/services/ads_config.dart`) turns rewarded videos on or off for the whole app. It is **off** until the real AdMob IDs exist: the Google Mobile Ads SDK is never started, no consent form shows, "Privacy choices" is not in Settings, and no Video button appears in any placement below. Supporter Pack owners still get every Free reward (free Second Wind, automatic ×2 on game over, CLAIM ×2). Everything below describes the app with the switch on; turning it on needs only the real IDs and the steps in `docs/MONETIZATION_SETUP.md`.
+
 Ads are **always optional**: the player taps a button that says it plays a video, and gets a reward for watching it. There are no forced ads: no interstitials, no banners, nothing during a climb.
 
 **Three placements:**
@@ -257,6 +259,7 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 
 ## How to test
 
+- Videos are off by default (`AdsConfig.enabled`): run with `--dart-define=ADS=true` to test everything below with Google's test videos. With the default build: no Video button in Second Wind, game over or the daily popup, no "Privacy choices", no consent form, and the daily popup opens without waiting; a supporter still gets CONTINUE FREE, the automatic ×2 and CLAIM ×2 (unit test with `NoRewardedAds`).
 - Unit tests with a fake ad service: buttons hidden when no ad is ready; reward granted only on the "earned" callback; limits per climb/day; ad-free players get the reward without a video.
 - Simulator (test ads): watch the Second Wind video → the climb continues without spending coins; double coins on game over adds the climb's coins once; daily ×2 gives double.
 - Close a video early: no reward, the flow continues.
@@ -271,6 +274,7 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 
 ## Context for agents
 
+- `AdsConfig.enabled` is read once, in `main.dart`: off, the app gets `NoRewardedAds` (never ready, consent settled at once, no privacy options) instead of `GoogleRewardedAds`, and every placement already hides itself because nothing is ready. No screen checks the switch, except the Supporter Pack's copy (which can't promise "no videos" when there are none). The Android manifest removes the SDK's AD_ID permission while it is off; delete that when turning it on.
 - `lib/services/ad_service.dart`: interface `RewardedAds` (`ready`, `loading`, `start()`, `consentSettled`, `show() → VideoResult`, `privacyOptionsRequired`, `showPrivacyOptions()`), `GoogleRewardedAds` on google_mobile_ads + UMP, `NoRewardedAds`; the fake is in `test/helpers/fakes.dart`. The game and UI never import google_mobile_ads. One rewarded unit per platform serves every placement; the placement rules (limits, the 10-coin minimum, once per climb/day) live in the game and the screens.
 - `VideoResult` has three outcomes because "closed early" (no reward, no message) and "failed" ("No video right now") look different to the player.
 - Ad unit IDs in `lib/services/ads_config.dart`, app IDs in `Info.plist` and `AndroidManifest.xml`; Google's test IDs until `docs/MONETIZATION_SETUP.md` is done. `--dart-define=CONSENT_EEA=true` shows the EEA consent form anywhere (and resets it each launch): testing only.

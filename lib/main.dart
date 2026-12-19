@@ -8,6 +8,7 @@ import 'game/config.dart';
 import 'game/ladder_rush_game.dart';
 import 'game/palette.dart';
 import 'services/ad_service.dart';
+import 'services/ads_config.dart';
 import 'services/feedback.dart';
 import 'services/online_leaderboard.dart';
 import 'services/platform_achievements.dart';
@@ -46,7 +47,9 @@ void main() {
       progress: progress,
       feedback: FeedbackService(settings: () => progress.value.settings),
       online: GamesServicesLeaderboard(),
-      ads: GoogleRewardedAds(progress: progress),
+      ads: AdsConfig.enabled
+          ? GoogleRewardedAds(progress: progress)
+          : NoRewardedAds(),
       pack: pack,
     ),
   );

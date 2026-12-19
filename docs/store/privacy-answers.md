@@ -4,6 +4,17 @@ The answers for App Store Connect (App Privacy) and the Google Play Console (Dat
 
 Privacy policy URL (both stores): https://github.com/aaguueeroo/ladder_rush/blob/main/docs/store/privacy-policy.md
 
+## While ads are off (AdsConfig.enabled = false)
+
+The current builds ship without rewarded videos. The Google Mobile Ads SDK is linked but never started: no consent form, no ad request, and its app measurement waits for a start that never comes (`GADDelayAppMeasurementInit` in Info.plist, `DELAY_APP_MEASUREMENT_INIT` in AndroidManifest.xml). So AdMob collects nothing, and the answers are:
+
+- **App Store Connect › App Privacy:** "Do you or your third-party partners collect data from this app?" **No** (no developer-held data; Game Center and the App Store purchase are Apple's, not declared). The AdMob rows below don't apply.
+- **Play Console › Data safety:** "Does your app collect or share any of the required user data types?" **No**. The AdMob rows below don't apply.
+- **Play Console › App content › Ads:** "No, my app does not contain ads".
+- **Play Console › App content › Advertising ID:** "No". The SDK would merge `com.google.android.gms.permission.AD_ID` into the Android manifest; `AndroidManifest.xml` removes it (`tools:node="remove"`) while videos are off, so the release has no AD_ID permission and Play accepts the "No". The SDK's Privacy Sandbox permissions (`ACCESS_ADSERVICES_*`) stay merged; Play doesn't ask about them.
+
+**When videos are turned on** (`docs/MONETIZATION_SETUP.md`): delete the AD_ID removal lines in `AndroidManifest.xml`, and answer everything as in the sections below (Ads: Yes; Advertising ID: Yes).
+
 ## App Store Connect: App Privacy
 
 **Do you or your third-party partners collect data from this app?** Yes (Google AdMob).
