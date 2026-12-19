@@ -23,7 +23,7 @@ On each building the climber trains from zero: four **skills**, bought with coin
 
 **Stamina, the grip bar.**
 - Full at the start of every climb. Drains by `1 / capacity` per metre climbed; never drains during the tutorial, the rocket, the 3-2-1 or Second Wind's invulnerability.
-- Each coin picked up gives back 1% of the bar (capped at full), so a good line of coins carries the climber further: skill still counts.
+- Each coin picked up gives back the grip of 1 metre of climb (`kGripMetersPerCoin`, capped at full), so a good line of coins carries the climber further: skill still counts.
 - Below 20%: the bar pulses, the climber's arms shake, a `tired` sound once. At 0: a 0.6 s slip (the climber hangs by one hand, the climb slows to a stop), then the fall: fall cause **Out of grip** ("Ran out of grip"), with its stats line.
 - Second Wind after running out of grip gives back 30% of the bar.
 - The roof check comes first: reaching the roof with an empty bar is a clear.
@@ -32,7 +32,7 @@ On each building the climber trains from zero: four **skills**, bought with coin
 - From the Apartment Block on, bare-wall gaps can be **long**: 2 floors (from building 2), 3 (from building 3), 4 (from building 4), mixed with the usual 1-floor gaps. A long gap only ever covers one or two of the three columns at the same height, so there is always a column to leap to: with low Strength the player goes round it. A long gap's sign shows its length ("↑ ×2") and is dimmed (with a padlock-free "too far" cross) when the current Strength can't clear it.
 - A jump at a gap the climber can't clear is still a jump, but the climber lands on bare wall and falls (fall cause **Too far to jump**).
 - Clearing a long gap: a **BIG JUMP!** pop and 3 × floors coins (counts as a close call for the combo when it was late).
-- Jump height and air time grow with Strength so that a jump started at the last floor before a gap clears its length at the building's top speed; the spawner keeps the floors after a long gap free of hazards for the landing (1 floor).
+- A jump at a long gap Strength clears holds at the top of its arc until the climber is past the gap's last floor, then comes down, so it clears any length at any speed; the spawner keeps the floor after a long gap free of hazards for the landing (1 floor).
 
 **Agility.** Leap time and close-call windows as in the table. When a pigeon would hit a climber who isn't ducking, a roll against the dodge chance: on success the climber ducks by themselves at the last moment, a **DODGE!** pop, no close call coins. Never during the tutorial.
 
@@ -374,7 +374,7 @@ The [[game-over-and-retry]] panel with the [[buildings-and-stages]] roof bar, ch
 ```
 
 - **The bar:** 56 × 10, radius 5, 2 px ink border, `creamDeep` track, fill `success`; the fill goes down continuously with the metres (no 400 ms animation). The label sits left of it; the pair is centred on the climber's x, 10 pt under the feet. It follows the climber's x exactly, leaps included (it moves with the climber, it is part of it). Drawn by the game over the world and under the HUD (a component in the camera's viewport, `lib/game/components/`), `IgnorePointer`.
-- **Coin refill:** each coin adds its 1%; the fill's end brightens to `successSoft` for 100 ms.
+- **Coin refill:** each coin adds the grip of 1 m (Behavior); the fill's end brightens to `successSoft` for 100 ms.
 - **Low (below 20%):**
   - the label becomes **GRIP LOW** in `warning` fill (OutlinedText, stroke 3), the fill turns `danger`, and the bar pulses (scale 1→1.08→1, 600 ms, looping): the word changes, so it doesn't rely on colour or motion;
   - the climber's hands shake (±1.5 units at 12 Hz) and `tired` plays once; the screen reader announces "Grip low" once.
@@ -434,7 +434,7 @@ Inside the teaser well, under its row, full width:
 ### New tokens and components
 
 - `Palette.skillStamina #D2E3BC`, `skillStrength #FFCEB6`, `skillAgility #C1DAE3`, `skillIncome #FFE5A7` (table above).
-- `SkillButton` and `SkillsRow` (menu and game over), from the `SquareIconButton` surface and the tokens above.
+- `SkillButton` (`lib/ui/widgets.dart`, from the `SquareIconButton` surface and the tokens above) and `SkillsRow` (`lib/ui/skills_row.dart`, the menu and game over; it owns buying, the shake, the toast and the coin flight). The skills' words are in `lib/ui/skill_copy.dart`.
 - The grip bar component; the long-gap sign and the broken cornice in the bare-wall art; the **Hang** pose in `ClimberArt`.
 
 ## How to test
@@ -464,3 +464,21 @@ Inside the teaser well, under its row, full width:
 - **The grip bar is under the climber's feet, not in the HUD corners:** the only place that is both in the player's eye line and over wall already climbed. Never move it above or beside the climber.
 - **The too-far sign must never rely on colour:** the ✕ badge is what tells it apart.
 - **A long gap's cornice is broken** because the cornice is a hold; a whole cornice across a long gap would read as somewhere to grab.
+- **Pacing** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026), with `kSkillBaseCost` 10, `kSkillCostGrowth` 1.4, `kSkillBuildingStep` 3, Stamina 55% → 150%:
+
+  | Building | Level 0 → 9 price | Climbs | Target | Minutes |
+  |---|---|---|---|---|
+  | 1. Corner House | 10 → 210 | 4.9 | 3–5 | 3 |
+  | 2. Apartment Block | 40 → 830 | 7.4 | ≈ 7 | 5 |
+  | 3. Office Tower | 70 → 1450 | 9.1 | ≈ 9 | 7 |
+  | 4. Grand Hotel | 100 → 2050 | 9.5 | ≈ 11 | 8 |
+  | 5. Sky Palace | 130 → 2700 | 14.3 | ≈ 13 | 12 |
+  | Stage 1 | | 45 | 60–80 | 33 |
+
+  The simulation's player: picks up half the coins the spawner lays, falls on a hazard row with a chance of 1.2% on the Corner House rising to 3.5% on the Sky Palace (pigeons less with Agility's dodge, leaps less with its quicker leap), gets 0.4 close calls a row (wider with Agility), buys the cheapest useful skill after each climb (Strength only where long gaps are, Agility only where pigeons are), and spends 25 s between climbs. It plays after the tutorial. These are guesses until real play data exists: retune from analytics, not from the table.
+- **The targets don't add up:** 3 + 2b climbs per building (b the building's number, 1 to 5) is 45 climbs, not 60–80, and climbs of 10–55 s make about 35 minutes, not 2 hours. The numbers follow the per-building targets; the stage total and the 2 hours need longer buildings or more climbs per building, a product decision.
+- **A coin gives the grip of 1 m, not 1% of the bar:** 1% grew with the building (the bar is a share of its height), and on the Grand Hotel and the Sky Palace the coins alone kept the grip full at Stamina 0. Keep the refill in metres.
+- **The long jump is held, not physical:** the climb's speed and the jump's arc don't change with Strength beyond the speed bonus; the jump waits at the top of its arc until the gap is past (`_BigJump` in the game). A jump too far isn't held: it comes down on the gap's bare wall after its first floor.
+- **The Weekly Climb's seeded layouts must not change:** long gaps draw nothing from the spawner's random numbers when the course allows 1 floor only, and skill rolls (Agility's dodge) use no random numbers at level 0. Don't add draws on the Weekly path.
+- **BIG JUMP!'s coins are not multiplied by Income** (they aren't in Income's list); its close-call part is.
+- **The tutorial climb has no grip** and ends near 57 m: a new player's first climb almost reaches the Corner House roof (60 m) before any skill.

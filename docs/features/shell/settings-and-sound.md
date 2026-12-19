@@ -32,6 +32,7 @@ All settings are saved immediately.
 
 - **Achievements** ([[achievements]]): a trophies row at the end of STATS, after HOW YOU FELL.
 - **Zone hazards** ([[zone-hazards]]): HOW YOU FELL has five more rows.
+- **Building skills** ([[building-skills]]): HOW YOU FELL has two more rows, Out of grip and Too far to jump.
 
 > Part 2 changes the settings sheet: the Supporter Pack and Restore purchases rows are designed in [[supporter-pack]], Privacy choices and Privacy policy in [[rewarded-ads]].
 
