@@ -1,0 +1,349 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
+import '../game/config.dart';
+import '../game/daily_reward.dart';
+import '../game/palette.dart';
+import '../services/progress_repository.dart';
+import 'design.dart';
+import 'format.dart';
+import 'widgets.dart';
+
+/// The 7-day streak calendar. CLAIM, a tap on the scrim and back all claim,
+/// so nothing is ever lost; the coins fly from today's tile into [chip].
+Future<void> showDailyReward(
+  BuildContext context, {
+  required ProgressStore progress,
+  required GlobalKey<CoinChipState> chip,
+}) async {
+  final offer = progress.dailyOffer;
+  if (offer == null) return;
+  await showAppDialog<void>(
+    context,
+    builder: (_) => _DailyRewardPopup(
+      offer: offer,
+      onClaim: (from) => CoinFly.toChip(
+        context,
+        from: from,
+        chip: chip,
+        commit: progress.claimDaily,
+      ),
+    ),
+  );
+}
+
+class _DailyRewardPopup extends StatefulWidget {
+  const _DailyRewardPopup({required this.offer, required this.onClaim});
+
+  final DailyOffer offer;
+  final void Function(Rect? from) onClaim;
+
+  @override
+  State<_DailyRewardPopup> createState() => _DailyRewardPopupState();
+}
+
+class _DailyRewardPopupState extends State<_DailyRewardPopup> {
+  /// The check pops, then the dialog fades so the menu chip is visible.
+  static const _closeDelay = Duration(milliseconds: 150);
+
+  final _today = GlobalKey();
+
+  /// Today's check is showing.
+  bool _claimed = false;
+  bool _committed = false;
+  Timer? _close;
+
+  DailyOffer get offer => widget.offer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Daily reward. ${offer.afterMiss ? 'Welcome back! ' : ''}'
+        'Day ${offer.day} of 7. ${coinsSpoken(offer.coins)}.',
+        Directionality.of(context),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _close?.cancel();
+    super.dispose();
+  }
+
+  /// Claims once, however the popup closes, as it starts to fade: the
+  /// coins leave from today's tile.
+  void _commit() {
+    if (_committed) return;
+    _committed = true;
+    widget.onClaim(rectOf(_today));
+  }
+
+  void _onClaimPressed() {
+    if (_claimed) return;
+    setState(() => _claimed = true);
+    _close = Timer(_closeDelay, () {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final day = offer.day;
+    final tomorrow = day == kDailyRewards.length
+        ? 'Come back tomorrow for ${kDailyRewards.first} more and a new week.'
+        : 'Come back tomorrow for ${formatCount(offer.tomorrowCoins)} more. '
+              'Miss a day and it starts again at Day 1.';
+    Widget tile(int d) => _DayTile(
+      key: d == day ? _today : null,
+      day: d,
+      state: d < day || (d == day && _claimed)
+          ? _TileState.claimed
+          : d == day
+          ? _TileState.today
+          : _TileState.coming,
+    );
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _commit();
+      },
+      child: AppDialog(
+        maxWidth: 340,
+        children: [
+          const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: OutlinedText(
+              'DAILY REWARD',
+              size: 32,
+              stroke: 5,
+              color: Palette.uiGold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${offer.afterMiss ? 'Welcome back! ' : ''}Day $day of 7',
+            textAlign: TextAlign.center,
+            style: bodyTextStyle.copyWith(
+              color: Palette.uiInk.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // The TODAY ribbon overlaps the top edge of the tiles.
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var d = 1; d <= 4; d++) ...[
+                if (d > 1) const SizedBox(width: 8),
+                Expanded(child: tile(d)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(child: tile(5)),
+              const SizedBox(width: 8),
+              Expanded(child: tile(6)),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: tile(7)),
+            ],
+          ),
+          const SizedBox(height: 20),
+          ChunkyButton(
+            label: 'CLAIM',
+            semanticLabel: 'Claim ${coinsSpoken(offer.coins)}',
+            big: true,
+            onPressed: _onClaimPressed,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tomorrow,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Palette.uiInk.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _TileState { claimed, today, coming }
+
+class _DayTile extends StatelessWidget {
+  const _DayTile({super.key, required this.day, required this.state});
+
+  final int day;
+  final _TileState state;
+
+  int get coins => kDailyRewards[day - 1];
+
+  bool get _isLast => day == kDailyRewards.length;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = reduceMotionOf(context);
+    final claimed = state == _TileState.claimed;
+    final today = state == _TileState.today;
+    final fill = switch (state) {
+      _TileState.claimed => Palette.creamDeep,
+      _TileState.today => Palette.uiGold,
+      _TileState.coming =>
+        _isLast ? Palette.uiGold.withValues(alpha: 0.4) : Palette.uiCream,
+    };
+    final pile = coins >= 400 ? 3 : (coins >= 150 ? 2 : 1);
+    final content = Opacity(
+      opacity: claimed ? 0.4 : 1,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Day $day',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: state == _TileState.coming
+                    ? Palette.uiInk.withValues(alpha: 0.6)
+                    : Palette.uiInk,
+              ),
+            ),
+            const SizedBox(height: 4),
+            _CoinPile(count: pile, sparkles: _isLast && !claimed),
+            const SizedBox(height: 4),
+            Text(
+              '+${formatCount(coins)}',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: Palette.uiInk,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final tile = Container(
+      height: 84,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Palette.uiInk, width: today ? 3 : 2),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          content,
+          if (claimed)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: reduce ? 1 : 0, end: 1),
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.elasticOut,
+              builder: (_, s, child) => Transform.scale(scale: s, child: child),
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Palette.success,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Palette.uiInk, width: 2),
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 20,
+                  color: Palette.uiInk,
+                ),
+              ),
+            ),
+          if (today) const Positioned(top: -16, child: _TodayRibbon()),
+        ],
+      ),
+    );
+    final label =
+        'Day $day, ${coinsSpoken(coins)}'
+        '${claimed
+            ? ', claimed'
+            : today
+            ? ', today'
+            : ''}';
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Pulse(active: today, to: 1.06, child: tile),
+    );
+  }
+}
+
+class _TodayRibbon extends StatelessWidget {
+  const _TodayRibbon();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: Palette.uiAccent,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Palette.uiInk, width: 2),
+    ),
+    child: const ButtonLabel('TODAY', size: 13, color: Colors.white),
+  );
+}
+
+/// One to three overlapping coins; day 7 adds sparkles.
+class _CoinPile extends StatelessWidget {
+  const _CoinPile({required this.count, required this.sparkles});
+
+  final int count;
+  final bool sparkles;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 22.0;
+    const step = 12.0;
+    final width = size + step * (count - 1);
+    return SizedBox(
+      width: width + (sparkles ? 16 : 0),
+      height: size + (sparkles ? 8 : 0),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          for (var i = 0; i < count; i++)
+            Positioned(
+              left: (sparkles ? 8 : 0) + i * step,
+              top: sparkles ? 4 : 0,
+              child: const CoinIcon(size: size),
+            ),
+          if (sparkles)
+            for (final (x, y) in const [
+              (0.0, 0.0),
+              (1.0, 0.1),
+              (0.1, 1.0),
+              (0.95, 0.9),
+            ])
+              Positioned(
+                left: x * (width + 8),
+                top: y * (size),
+                child: const Icon(
+                  Icons.add_rounded,
+                  size: 10,
+                  color: Palette.coinShine,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
