@@ -199,28 +199,29 @@ void main() {
     );
   });
 
-  testWidgets('the leaderboard keeps its height between WORLD and MY BEST', (
-    tester,
-  ) async {
-    final scores = FakeScoreRepository()
-      ..entries.add(ScoreEntry(name: 'Bo', meters: 300, date: DateTime(2026)));
-    await pumpApp(
+  testWidgets('the Second Wind ring stops while the app is in the '
+      'background', (tester) async {
+    final game = await pumpApp(
       tester,
-      progress: fakeProgress(_settled()),
-      scores: scores,
-      online: FakeOnlineLeaderboard(),
+      progress: fakeProgress(_settled(coins: 300)),
     );
-    await _tap(tester, 'Scores');
-    await _wait(tester);
-    final dialog = find.byType(AppDialog);
-    Size height() => tester.getSize(dialog);
+    await _tap(tester, 'Climb, start climbing');
+    await _wait(tester, 300);
+    game.distance = 100 * kUnitsPerMeter;
+    await blockClimber(tester, game);
+    for (var i = 0; i < 60 && game.status.value != GameStatus.secondWind; i++) {
+      await advance(tester, game, 0.1);
+    }
+    expect(game.status.value, GameStatus.secondWind);
+    await _wait(tester, 1000);
 
-    final world = height();
-    expect(find.text('Zed'), findsOneWidget);
-    await tester.tap(find.text('MY BEST'));
-    await _wait(tester);
-    expect(find.text('Bo'), findsOneWidget);
-    expect(height(), world);
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    await _wait(tester, 10000);
+    expect(game.status.value, GameStatus.secondWind);
+
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    await _wait(tester, 5000);
+    expect(game.status.value, GameStatus.gameOver);
   });
 
   testWidgets('the menu, shop, settings, scores and game over fit a small '

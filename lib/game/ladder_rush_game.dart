@@ -165,6 +165,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// The 3-2-1 before the climb goes on: 3, 2, 1, or 0 when none.
   final countdown = ValueNotifier(0);
 
+  /// False while the app is in the background: timers the UI runs (the
+  /// Second Wind ring) stop with the world.
+  final inForeground = ValueNotifier(true);
+
   /// The tutorial prompt, null when hidden or not in the tutorial.
   final tutorialPrompt = ValueNotifier<TutorialPrompt?>(null);
 
@@ -228,6 +232,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   double _hudClock = 0;
   double _countdownLeft = 0;
   double _runSeconds = 0;
+
+  // What a checkpoint already banked of this climb, so the end of the
+  // climb banks only the rest.
+  int _bankedCoins = 0;
+  double _bankedSeconds = 0;
   double _rocketZoom = 0;
   int _coinsTowardBoost = 0;
   int _coinsPicked = 0;
@@ -413,6 +422,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _invulnerable = 0;
     _countdownLeft = 0;
     _runSeconds = 0;
+    _bankedCoins = 0;
+    _bankedSeconds = 0;
     _rocketZoom = 0;
     _coinsTowardBoost = 0;
     _coinsPicked = _closeCallCoins = _zoneCoins = 0;
@@ -471,14 +482,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// and so does mission progress, but not as a finished climb.
   void quitRun() {
     if (status.value == GameStatus.paused) {
-      progress.recordRun(
-        RunRecord(
-          stats: stats,
-          coins: coins.value,
-          seconds: _runSeconds,
-          missions: _tracker?.onRunEnd(stats),
-        ),
-      );
+      _bank(missions: _tracker?.onRunEnd(stats));
     }
     goToMenu();
   }
@@ -565,12 +569,42 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   @override
   void lifecycleStateChange(AppLifecycleState state) {
     super.lifecycleStateChange(state);
+    inForeground.value = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
       if (status.value == GameStatus.menu) _startIdle();
     } else {
       pauseRun();
       _stopIdle();
+      // The app may be killed now: nothing earned so far is lost.
+      if (_climbing) _bank();
     }
+  }
+
+  /// A climb is on, from the first move until its game-over.
+  bool get _climbing => switch (status.value) {
+    GameStatus.playing ||
+    GameStatus.countdown ||
+    GameStatus.paused ||
+    GameStatus.secondWind ||
+    GameStatus.dying => true,
+    _ => false,
+  };
+
+  /// Banks what the climb earned since the last bank: coins, time and
+  /// mission progress. A climb that ends with a fall also counts as one.
+  /// [missions] default to the tracker's, as last checked.
+  void _bank({FallCause? cause, List<Mission>? missions}) {
+    progress.recordRun(
+      RunRecord(
+        stats: stats,
+        coins: coins.value - _bankedCoins,
+        seconds: _runSeconds - _bankedSeconds,
+        missions: missions ?? _tracker?.kept,
+        cause: cause,
+      ),
+    );
+    _bankedCoins = coins.value;
+    _bankedSeconds = _runSeconds;
   }
 
   // --------------------------------------------------------------- input
@@ -981,6 +1015,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     status.value = GameStatus.dying;
     _dyingTimer = 0;
     combo.value = 0;
+    _combo.reset();
     player.die();
     // Hit-stop, then a flash and slow motion while the climber falls.
     _warp.hitStop(kHitStopTime);
@@ -994,8 +1029,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       ..haptic(HapticLevel.heavy);
   }
 
+  /// The climb's coins a checkpoint hasn't banked yet.
+  int get _unbankedCoins => coins.value - _bankedCoins;
+
   /// Banked coins first, then the climb's.
-  int get _balance => progress.value.coins + coins.value;
+  int get _balance => progress.value.coins + _unbankedCoins;
 
   bool get _canOfferSecondWind =>
       !_usedSecondWind &&
@@ -1022,7 +1060,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     if (status.value != GameStatus.secondWind) return false;
     final fromBank = math.min(kSecondWindCost, progress.value.coins);
     final fromRun = kSecondWindCost - fromBank;
-    if (fromRun > coins.value) return false;
+    if (fromRun > _unbankedCoins) return false;
     if (fromBank > 0 && !progress.spend(fromBank)) return false;
     coins.value -= fromRun;
     overlays.remove(overlaySecondWind);
@@ -1078,15 +1116,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   void _finishRun() {
     stats.finished = true;
     final missions = _tracker?.onRunEnd(stats);
-    progress.recordRun(
-      RunRecord(
-        stats: stats,
-        coins: coins.value,
-        seconds: _runSeconds,
-        missions: missions,
-        cause: deathCause,
-      ),
-    );
+    _bank(cause: deathCause, missions: missions);
     final rankUp = progress.claimRankUp();
     final result = RunResult(
       meters: climbedMeters,

@@ -62,6 +62,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
       value: 1,
     );
     _ring.addListener(_onTick);
+    game.inForeground.addListener(_syncRing);
     _arming = Timer(_tapGuard, () => _armed = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final o = offer;
@@ -77,7 +78,14 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.accessibleNavigationOf(context)) {
+    _syncRing();
+  }
+
+  /// The ring runs only in the foreground, and never for a screen reader.
+  void _syncRing() {
+    final run =
+        game.inForeground.value && !MediaQuery.accessibleNavigationOf(context);
+    if (!run) {
       _ring.stop();
     } else if (!_ring.isAnimating && !_done) {
       _ring.forward();
@@ -86,6 +94,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
 
   @override
   void dispose() {
+    game.inForeground.removeListener(_syncRing);
     _arming?.cancel();
     _ring.dispose();
     _shown.dispose();

@@ -218,11 +218,14 @@ class MissionTracker {
   /// finish goes back to 0, totals keep what they reached.
   List<Mission> onRunEnd(RunStats stats) {
     check(stats);
-    return [
-      for (final m in _current)
-        m.isDone || m.type.scope == MissionScope.total ? m : m.withProgress(0),
-    ];
+    return kept;
   }
+
+  /// The missions to keep if the climb ended now, as last checked.
+  List<Mission> get kept => [
+    for (final m in _current)
+      m.isDone || m.type.scope == MissionScope.total ? m : m.withProgress(0),
+  ];
 
   static int _progressOf(Mission start, RunStats stats) {
     final value = start.type.valueIn(stats, zone: start.zone);

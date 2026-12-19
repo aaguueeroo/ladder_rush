@@ -1,8 +1,10 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/components/obstacles.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/game_events.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
+import 'package:ladder_rush/game/missions.dart';
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/game/spawner.dart';
 import 'package:ladder_rush/game/tutorial.dart';
@@ -115,7 +117,11 @@ void main() {
     // Past the invulnerable seconds, the next hit ends the climb.
     await advance(tester, game, kSecondWindInvulnerableTime + 0.1);
     await blockClimber(tester, game);
-    await advanceUntil(tester, game, () => game.status.value.index >= 4);
+    await advanceUntil(
+      tester,
+      game,
+      () => game.status.value == GameStatus.dying,
+    );
     expect(game.status.value, GameStatus.dying);
     await advance(tester, game, 1.5);
     expect(game.status.value, GameStatus.gameOver);
@@ -207,5 +213,44 @@ void main() {
       expect(events.whereType<TutorialFinished>().single.coins, kTutorialCoins);
       expect(progress.value.tutorialDone, isTrue);
     });
+  });
+
+  testWidgets('going to the background banks the climb so far; finishing '
+      'it later banks only the rest', (tester) async {
+    final progress = fakeProgress(
+      const Progress(
+        tutorialDone: true,
+        missions: [Mission(type: MissionType.totalHeight, goal: 5000)],
+      ),
+    );
+    await progress.ready;
+    final game = await pumpGame(tester, progress: progress);
+    game.startRun(startMeters: 390);
+    game.player.boostTime = 100;
+    await advanceUntil(tester, game, () => game.climbedMeters >= 410);
+    expect(game.coins.value, 50, reason: 'the SKYLINE zone pays 50');
+
+    // The app goes away (and might be killed): the climb so far is safe.
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    expect(game.status.value, GameStatus.paused);
+    expect(progress.value.coins, 50);
+    expect(progress.value.missions.single.progress, greaterThanOrEqualTo(400));
+    expect(progress.value.stats.climbs, 0, reason: 'not a finished climb');
+    final seconds = progress.value.stats.secondsPlayed;
+    final heightSoFar = progress.value.missions.single.progress;
+
+    // Back, and the climb goes on to its end: nothing counts twice.
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    game.resumeRun();
+    await advance(tester, game, 1.6);
+    game.player.boostTime = 0;
+    await emptyWorld(tester, game);
+    await crashAt(tester, game, game.climbedMeters);
+    expect(progress.value.coins, game.coins.value);
+    expect(progress.value.stats.climbs, 1);
+    expect(progress.value.stats.coinsEarned, game.coins.value);
+    expect(progress.value.stats.secondsPlayed, greaterThanOrEqualTo(seconds));
+    expect(heightSoFar, lessThanOrEqualTo(game.stats.meters));
+    expect(progress.value.missions.single.progress, game.stats.meters);
   });
 }

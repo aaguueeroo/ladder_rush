@@ -33,6 +33,8 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 
 **Pause and resume.** Pause (button, P/Esc, or the app going to the background) freezes everything. Resume shows a 3-2-1 countdown (0.5 s per beat) before the climb continues.
 
+**Going to the background banks the climb so far.** When the app leaves the foreground during a climb (playing, 3-2-1, paused, Second Wind or falling), what the climb earned until then is saved as a checkpoint: its coins (after any Second Wind cost already paid), its time played and its mission progress. If the app is then killed, nothing earned is lost; the climb doesn't count as a finished climb and makes no score. If the player comes back, the climb carries on, and at its end only what came after the checkpoint is banked: nothing counts twice. The Second Wind ring stops while the app is in the background and goes on when it returns.
+
 **Death is staged:** 70 ms hit-stop, a 35% white flash (120 ms), the world at 0.35× for 450 ms, the climber falls with three stars around the head; game over (or Second Wind) follows at **0.9 s** (`kDeathDelay`, was 1.3 s). Reduce motion: no flash, no slow motion.
 
 **Readable hazards (fairness at any speed):**
