@@ -1138,7 +1138,9 @@ class SoLoudSounds implements SoundPlayer {
         ..fadeVolume(playing.handle, 0, time)
         ..scheduleStop(playing.handle, time);
       // A paused voice would hold its fade: it ends now instead.
-      if (_musicPaused) unawaited(_soloud.stop(playing.handle));
+      if (_musicPaused) {
+        unawaited(_soloud.stop(playing.handle).catchError((_) {}));
+      }
     } catch (e) {
       _log('stopping the music', e);
     }
