@@ -164,6 +164,10 @@ Game over after the first climb. iPhone 18 Pro, iOS simulator.
 
 Game over with a new best. iPhone 18 Pro, iOS simulator.
 
+![Second Wind offer](screens/game-over-and-retry-second-wind.png)
+
+Second Wind offer with the ring at 5. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 

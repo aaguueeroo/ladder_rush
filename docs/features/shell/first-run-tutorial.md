@@ -142,7 +142,10 @@ English only. The arrows on screen are shorter than words; the screen reader get
 
 ## Screens
 
-(QA adds the screens as built.)
+![First prompt: swipe to switch ladders](screens/first-run-tutorial-first-prompt.png)
+
+First prompt with the progress dots and the Skip pill. iPhone 18 Pro, iOS simulator.
+
 
 ## How to test
 
