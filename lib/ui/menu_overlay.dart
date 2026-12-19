@@ -233,10 +233,7 @@ class _MenuOverlayState extends State<MenuOverlay>
                       const SizedBox(height: _titleGap),
                       slide(
                         -80,
-                        _fitAboveClimber(
-                          context,
-                          _title(p, ready ? best.data! : null),
-                        ),
+                        _fitAboveClimber(_title(p, ready ? best.data! : null)),
                       ),
                       const Spacer(),
                       slide(120, _bottom(p)),
@@ -257,10 +254,12 @@ class _MenuOverlayState extends State<MenuOverlay>
 
   /// Keeps the title, chips and next-zone pill above the climber's head:
   /// at large text sizes they scale down instead of covering it.
-  Widget _fitAboveClimber(BuildContext context, Widget title) {
+  Widget _fitAboveClimber(Widget title) {
     final headY = (game.playerScreenY - kPlayerHeight) * game.baseZoom;
     final room =
         headY -
+        // The screen's own inset: the State's context is above the
+        // SafeArea, which removes it below.
         MediaQuery.paddingOf(context).top -
         _topBarHeight -
         _titleGap -
