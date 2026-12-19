@@ -18,7 +18,7 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 
 ## progression
 
-- [[achievements]]: 24 trophies with coin rewards, platform achievements · `in-progress`
+- [[achievements]]: 32 trophies with coin rewards, platform achievements · `in-progress`
 - [[weekly-climb]]: a seeded weekly building with a twist and weekly goals · `shipped`
 - [[supporter-pack]]: one purchase: ad-free rewards, 2,000 coins, Gold Climber · `shipped`
 - [[shop]]: skills, gear and climbers bought with coins · `in-progress`
