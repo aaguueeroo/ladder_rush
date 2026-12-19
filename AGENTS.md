@@ -25,7 +25,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 - **Setup:** `flutter pub get`
 - **Run:** `flutter run`
 - **Checks before pushing:** `flutter analyze` and `flutter test` (and `dart run tool/check_listing.dart` after a listing change)
-- **Store assets:** icon `flutter test tool/gen_icon.dart` then `dart run flutter_launcher_icons` (restore `project.pbxproj` after it); screenshots `tool/capture_screenshots.sh ios <iPhone 17 Pro Max udid>` / `android <serial>` (screenshot mode: `--dart-define=SCREENSHOTS=true`).
+- **Store assets:** icon `flutter test tool/gen_icon.dart` then `dart run flutter_launcher_icons` (restore `project.pbxproj` after it); screenshots `tool/capture_screenshots.sh ios <iPhone 17 or 18 Pro Max udid>` / `android <serial>` (screenshot mode: `--dart-define=SCREENSHOTS=true`).
 
 ## Testing
 

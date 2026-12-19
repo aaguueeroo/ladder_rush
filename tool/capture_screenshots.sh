@@ -2,7 +2,7 @@
 # Captures the six store screenshots from the app's screenshot mode
 # (store-presence spec) into docs/store/screenshots/<slot>/.
 #
-#   tool/capture_screenshots.sh ios <simulator udid>    # iPhone 17 Pro Max: ios-6.9 and ios-6.5
+#   tool/capture_screenshots.sh ios <simulator udid>    # iPhone 17 or 18 Pro Max (1320 x 2868): ios-6.9 and ios-6.5
 #   tool/capture_screenshots.sh android <adb serial>    # 1080 x 1920: android
 #
 # The simulator or emulator must be running. Nothing is uploaded anywhere.

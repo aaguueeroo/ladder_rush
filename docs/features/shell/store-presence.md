@@ -102,7 +102,7 @@ Unchanged: the plain `skyDayTop` blue, so the start stays instant and the first 
 
 | Store slot | Pixels | Device |
 |---|---|---|
-| iPhone 6.9" | 1320 × 2868 | iPhone 17 Pro Max simulator (native resolution) |
+| iPhone 6.9" | 1320 × 2868 | iPhone 17 Pro Max or 18 Pro Max simulator (native resolution) |
 | iPhone 6.5" | 1284 × 2778 | the 6.9" captures scaled to 1284 wide (1284 × 2790), then 12 px cropped from the bottom (the home-indicator strip; the band at the top is untouched) |
 | Android phone | 1080 × 1920 | the Android emulator with its display set to 1080 × 1920 (`adb shell wm size 1080x1920`, reset afterwards), so the app lays itself out at 16:9 instead of being cropped |
 
@@ -213,5 +213,5 @@ The six store screenshots as built are in `docs/store/screenshots/`.
 - The icon reuses the game's climber painter and palette, so the icon, the screenshots and the first frame of play look like the same thing. Keep the climber inside the Android safe circle (radius 313 px around the centre of the foreground) if the composition ever changes.
 - The caption band is drawn by the app in screenshot mode (not composited afterwards), so the captions use the game's own OutlinedText and the layout below them stays live at each size.
 - `flutter test tool/gen_icon.dart` draws `assets/icon/` and `docs/store/play-icon-512.png`; `dart run flutter_launcher_icons` makes every size (it also rewrites `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS` in `project.pbxproj`: restore that file afterwards). The foreground and monochrome PNGs are pre-shrunk, so the adaptive inset is 0.
-- Screenshot mode lives in `lib/ui/screenshot_mode.dart` (seeded in-memory progress and scores, no videos, no store, no sign-in); `tool/capture_screenshots.sh ios <udid>` (iPhone 17 Pro Max) and `tool/capture_screenshots.sh android <serial>` capture all slots. The scenes are staged with the game's public API (`startRun(startMeters:)`, entities added to the world, `pauseEngine()`), so a change to obstacle timing can move a scene: look at all six after such a change.
+- Screenshot mode lives in `lib/ui/screenshot_mode.dart` (seeded in-memory progress and scores, no videos, no store, no sign-in); `tool/capture_screenshots.sh ios <udid>` (iPhone 17 or 18 Pro Max, 1320 × 2868) and `tool/capture_screenshots.sh android <serial>` capture all slots. The scenes are staged with the game's public API (`startRun(startMeters:)`, entities added to the world, `pauseEngine()`), so a change to obstacle timing can move a scene: look at all six after such a change.
 - `dart run tool/check_listing.dart` checks every listing text against its store limit.
