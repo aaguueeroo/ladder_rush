@@ -53,8 +53,8 @@ final _squeegee = _lines([
 ]);
 final _squeegeePaint = _stroke(Palette.bracket, 2);
 
-/// A window-washer platform on two ropes, one ladder wide, sliding across
-/// the facade and back. It blocks the ladder it is over.
+/// A window-washer platform on two ropes, one column wide, sliding across
+/// the facade and back. It blocks the column it is over.
 class Cradle extends Entity with Hazard, Telegraphed {
   Cradle(int lane, double h, {required bool right})
     : _dir = right ? 1 : -1,
@@ -102,7 +102,7 @@ class Cradle extends Entity with Hazard, Telegraphed {
     }
   }
 
-  /// At the outer ladders it slows to a stop and turns, over
+  /// At the outer columns it slows to a stop and turns, over
   /// [kCradleTurnTime] s each way.
   void _slide(double dt) {
     final end = laneX(_dir > 0 ? kLaneCount - 1.0 : 0);
@@ -117,7 +117,7 @@ class Cradle extends Entity with Hazard, Telegraphed {
       x0 = x0.clamp(laneX(0), laneX(kLaneCount - 1.0));
       _dir = -_dir;
     }
-    // The ladder it is mostly over, for dodges and close calls.
+    // The column it is mostly over, for dodges and close calls.
     lane = ((x0 - laneX(0)) / (laneX(1) - laneX(0))).round().clamp(0, 2);
   }
 
@@ -181,7 +181,7 @@ final _leafShape = Path()
 enum GustPhase { waiting, warning, after }
 
 /// Leaves and streaks blow across one side of the screen for
-/// [kGustWarnTime] s, then the wind pushes the climber one ladder
+/// [kGustWarnTime] s, then the wind pushes the climber one column
 /// downwind, unless they swipe into it (they lean and hold) or are already
 /// at that edge. Never a hazard itself: the game decides the push.
 class Gust extends Entity with Telegraphed {
@@ -330,9 +330,11 @@ final _neonBoardShape = RRect.fromRectAndRadius(
 );
 final _neonBoardGlowShape = _neonBoardShape.deflate(3);
 final _neonSilhouette = Path()..addRRect(_neonBoardShape);
+
+/// Two short arms up to the pillar between the two columns it covers.
 final _neonBrackets = _lines([
-  (const Offset(-60, -30), const Offset(-60, -40)),
-  (const Offset(60, -30), const Offset(60, -40)),
+  (const Offset(-5, -30), const Offset(-5, -40)),
+  (const Offset(5, -30), const Offset(5, -40)),
 ]);
 final _neonBracketPaint = _stroke(Palette.bracket, 5);
 
@@ -374,9 +376,9 @@ final _neonRamp = List.generate(
   growable: false,
 );
 
-/// A sign over two neighbouring ladders that flickers: lit
+/// A sign over two neighbouring columns that flickers: lit
 /// [kNeonOnTime] s, dark [kNeonOffTime] s. It hurts only while lit; the
-/// third ladder is always free.
+/// third column is always free.
 class NeonSign extends Entity with Hazard, Telegraphed {
   NeonSign(int leftLane, double h, {double phase = 0})
     : _cycle = phase,
@@ -394,7 +396,7 @@ class NeonSign extends Entity with Hazard, Telegraphed {
 
   bool get isLit => _cycle % _period < kNeonOnTime;
 
-  /// Set by the game: the climber went under it on its ladder while it was
+  /// Set by the game: the climber went under it on its column while it was
   /// dark and it hasn't touched them lit since. Counted once it's behind.
   bool passingDark = false;
 
@@ -516,7 +518,7 @@ final _bolt = Path()
   ..lineTo(0, -1)
   ..close();
 
-/// A cable across all three ladders at hand height: jump over it.
+/// A cable across all three columns at hand height: jump over it.
 class PowerLine extends Entity with Hazard, Telegraphed {
   PowerLine(double h) : super(lane: 1, h: h, priority: 2);
 
@@ -605,7 +607,7 @@ class PowerLine extends Entity with Hazard, Telegraphed {
         ..drawCircle(Offset.zero, 1.6, _fill(Palette.neonCore))
         ..restore();
     }
-    // The jump sign beside each ladder, a floor below, as for a gap.
+    // The jump sign beside each column, a floor below, as for bare wall.
     for (var l = 0; l < kLaneCount; l++) {
       _drawArrowSign(
         canvas,
@@ -671,7 +673,7 @@ final _junkRingFill = Paint()..color = Palette.uiInk.withAlpha(64);
 /// Its alpha ramps over the warning (set before each draw).
 final _junkColumn = Paint()..color = Palette.warning;
 
-/// A satellite part falling down one ladder: a ring on the ladder at the
+/// A satellite part falling down one column: a ring on the column at the
 /// climber's height warns [kJunkWarnTime] s before it lands there.
 class SpaceJunk extends Entity with Hazard, Telegraphed {
   SpaceJunk(int lane, double h) : super(lane: lane, h: h, priority: 6);
@@ -746,7 +748,7 @@ class SpaceJunk extends Entity with Hazard, Telegraphed {
     final reduce = game.reduceMotion;
     final toPlayer = game.playerScreenY - screenY;
     if (t < kJunkWarnTime) {
-      // The column down the ladder, and the ring growing like a shadow.
+      // The column down the target, and the ring growing like a shadow.
       // Both start clearly visible and strengthen as it gets closer.
       final k = t / kJunkWarnTime;
       final toBottom = game.viewHeight - screenY;

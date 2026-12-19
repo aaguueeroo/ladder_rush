@@ -139,7 +139,7 @@ enum Trophy {
   pigeonWhisperer(TrophyGroup.skill, 200, TrophyMeasure.pigeons, 100),
   mindTheGap(TrophyGroup.skill, 200, TrophyMeasure.gaps, 250),
   warmingUp(TrophyGroup.dedication, 50, TrophyMeasure.climbs, 10),
-  ladderRegular(TrophyGroup.dedication, 300, TrophyMeasure.climbs, 100),
+  wallRegular(TrophyGroup.dedication, 300, TrophyMeasure.climbs, 100),
   everySingleDay(TrophyGroup.dedication, 300, TrophyMeasure.streak, 7),
   seasonedClimber(TrophyGroup.dedication, 500, TrophyMeasure.rank, 10),
   fullCrew(TrophyGroup.dedication, 1000, TrophyMeasure.coinClimbers, 5),

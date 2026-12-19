@@ -93,7 +93,7 @@ Future<void> advance(
   await tester.pump();
 }
 
-/// Puts a blocker on the climber's ladder at their height.
+/// Puts a blocker on the climber's column at their height.
 Future<void> blockClimber(WidgetTester tester, ParkourRushGame game) async {
   game.world.add(Blocker(SpawnKind.balcony, game.player.lane, game.distance));
   await tester.pump();

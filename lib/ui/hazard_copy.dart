@@ -8,8 +8,8 @@ import '../game/zone_hazards.dart';
 ) => switch (h) {
   ZoneHazard.cradle => (
     name: 'WINDOW CRADLE',
-    hint: 'It slides. Switch ladders around it',
-    spoken: 'Window cradle. It slides. Switch ladders around it.',
+    hint: 'It slides. Leap around it',
+    spoken: 'Window cradle. It slides. Leap around it.',
     glyph: Icons.view_day_rounded,
   ),
   ZoneHazard.gust => (
@@ -32,8 +32,8 @@ import '../game/zone_hazards.dart';
   ),
   ZoneHazard.spaceJunk => (
     name: 'SPACE JUNK',
-    hint: 'Watch the ring and switch ladders',
-    spoken: 'Space junk. Watch the ring and switch ladders.',
+    hint: 'Watch the ring and leap aside',
+    spoken: 'Space junk. Watch the ring and leap aside.',
     glyph: Icons.satellite_alt_rounded,
   ),
 };

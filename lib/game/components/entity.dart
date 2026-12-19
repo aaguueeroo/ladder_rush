@@ -85,8 +85,8 @@ mixin Hazard on Entity {
   /// so a dodge is judged once.
   bool reached = false;
 
-  /// Whether it is in the way on ladder [l] (most hazards cover their own
-  /// ladder only).
+  /// Whether it is in the way on column [l] (most hazards cover their own
+  /// column only).
   bool coversLane(int l) => l == lane;
 
   /// Whether the hazard is now level with the climber: its lower edge is

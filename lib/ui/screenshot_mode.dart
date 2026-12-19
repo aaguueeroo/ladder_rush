@@ -126,7 +126,9 @@ class ScreenshotDirector {
     for (var i = 0; i < 5; i++) {
       game.world.add(Coin(2, h + kFloorHeight * 0.9 + i * 45));
     }
-    game.world.add(Blocker(SpawnKind.shutters, 1, h + kFloorHeight * 2.4));
+    game.world.add(
+      Blocker(SpawnKind.shutters, 1, Spawner.rowCentre(h + kFloorHeight * 2.4)),
+    );
     game.coins.value = 48;
     await _wait(500);
     game.moveRight();
@@ -146,7 +148,7 @@ class ScreenshotDirector {
       await _wait(20);
     }
     await _wait(250);
-    thrower.h = game.distance + kFloorHeight * 2.5;
+    thrower.h = Spawner.rowCentre(game.distance + kFloorHeight * 2.5);
     game.moveLeft();
     game.combo.value = 3;
     game.pops.show('CLOSE CALL!', sub: '×3');
@@ -163,7 +165,7 @@ class ScreenshotDirector {
     for (var i = 0; i < 100 && game.climbedMeters < 2600; i++) {
       await _wait(30);
     }
-    // The zone's own hazard on the next ladder: space junk half-way down,
+    // The zone's own hazard on the next column: space junk half-way down,
     // its ring growing where it will land.
     // Timed in the game's own clock, so the banner and the junk meet the
     // same way on every device.

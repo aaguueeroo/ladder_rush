@@ -5,7 +5,7 @@ enum TutorialMove { lane, jump, duck, none }
 
 /// The five steps of the first climb, in order.
 enum TutorialStep {
-  switchLadders(TutorialMove.lane),
+  switchLanes(TutorialMove.lane),
   jumpGap(TutorialMove.jump),
   duckPigeon(TutorialMove.duck),
   dodgePot(TutorialMove.lane),

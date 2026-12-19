@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import '../config.dart';
 import '../palette.dart';
+import 'window_art.dart';
 
 /// The facade's repeating pieces, drawn once into images at the device's
 /// pixel density so a frame costs a handful of image draws instead of
@@ -20,9 +21,8 @@ class FacadeArt {
     this.ground,
     this.lit,
     this.flowerBox,
-    this.rails,
-    this.rungs,
-    this.brackets,
+    this.bareWall,
+    this.holds,
   );
 
   /// Builds every image. [scale] is device pixels per design unit.
@@ -30,16 +30,7 @@ class FacadeArt {
     final floor = FacadeSprite.record(scale, _floorBounds, (c) {
       _drawFloorBase(c, colors);
       for (var l = 0; l < kLaneCount; l++) {
-        final r = windowRect(l);
-        _p.color = Palette.windowFrame;
-        c.drawRect(r.inflate(4), _p);
-        _drawGlass(c, r, lit: false, curtain: null);
-        // Sill.
-        _p.color = Palette.ledge;
-        c.drawRect(
-          Rect.fromLTRB(r.left - 7, r.bottom + 2, r.right + 7, r.bottom + 9),
-          _p,
-        );
+        WindowArt.drawGlass(c, windowCentre(l), lit: false);
       }
       _drawLedge(c);
     }, wholePixels: true);
@@ -54,7 +45,12 @@ class FacadeArt {
           FacadeSprite.record(
             scale,
             windowRect(l),
-            (c) => _drawGlass(c, windowRect(l), lit: true, curtain: curtain),
+            (c) => WindowArt.drawGlass(
+              c,
+              windowCentre(l),
+              lit: true,
+              curtain: curtain,
+            ),
           ),
     ];
     final flowerBox = [
@@ -65,6 +61,14 @@ class FacadeArt {
           (c) => _drawFlowerBox(c, l),
         ),
     ];
+    final bareWall = [
+      for (var l = 0; l < kLaneCount; l++)
+        FacadeSprite.record(
+          scale,
+          _bareWallRect(l),
+          (c) => _drawBareWall(c, colors, l),
+        ),
+    ];
     return FacadeArt._(
       scale,
       colors,
@@ -72,9 +76,8 @@ class FacadeArt {
       ground,
       lit,
       flowerBox,
-      LadderTile.rails(scale),
-      LadderTile.rungs(scale),
-      LadderTile.brackets(scale),
+      bareWall,
+      HoldsTile(scale),
     );
   }
 
@@ -84,16 +87,18 @@ class FacadeArt {
   /// The wall colours these images were drawn with.
   final FacadeColors colors;
 
-  /// A floor with dark windows, its ledge and the ledge's shadow.
+  /// A floor with its dark window panes, its ledge and the ledge's shadow.
+  /// The holds around the panes are [holds], drawn after the night tint.
   final FacadeSprite floor;
 
   /// The ground floor: shop front, door, awning.
   final FacadeSprite ground;
   final List<FacadeSprite> lit;
   final List<FacadeSprite> flowerBox;
-  final LadderTile rails;
-  final LadderTile rungs;
-  final LadderTile brackets;
+
+  /// Per column, the plain wall where a window is left out (bare wall).
+  final List<FacadeSprite> bareWall;
+  final HoldsTile holds;
 
   /// Floor space starts this far above the top of the floor, so a floor
   /// image overlaps the one above instead of leaving a hairline gap.
@@ -104,8 +109,6 @@ class FacadeArt {
 
   static const left = 14.0;
   static const right = kDesignWidth - 14.0;
-  static const windowW = 68.0;
-  static const windowH = 88.0;
   static const _top = pad;
   static const _bottom = pad + kFloorHeight;
   static const _floorBounds = Rect.fromLTRB(
@@ -122,15 +125,16 @@ class FacadeArt {
   static int litIndex(int lane, int hash) =>
       lane * _curtainVariants.length + hash % _curtainVariants.length;
 
+  /// The centre of a column's window, in floor space.
+  static Offset windowCentre(int lane) =>
+      Offset(laneX(lane.toDouble()), _top + kFloorHeight / 2);
+
   /// A window's glass, in floor space.
-  static Rect windowRect(int lane) => Rect.fromCenter(
-    center: Offset(laneX(lane.toDouble()), _top + kFloorHeight / 2),
-    width: windowW,
-    height: windowH,
-  );
+  static Rect windowRect(int lane) =>
+      WindowArt.glass.shift(windowCentre(lane)).inflate(1);
 
   /// Where a lit window glows at night, in floor space.
-  static Rect glowRect(int lane) => windowRect(lane).inflate(10);
+  static Rect glowRect(int lane) => windowRect(lane).inflate(9);
 
   static final _p = Paint();
 
@@ -141,18 +145,40 @@ class FacadeArt {
     _p.color = colors.shade;
     c.drawRect(const Rect.fromLTRB(left, 0, left + 8, _bottom), _p);
     c.drawRect(const Rect.fromLTRB(right - 8, 0, right, _bottom), _p);
-    // Brick courses.
-    _p.color = Palette.brickLine;
-    for (var y = _top + 15; y < _bottom; y += 15) {
-      c.drawRect(Rect.fromLTRB(left + 8, y, right - 8, y + 1.2), _p);
-    }
-    // Pillars between ladders with a drainpipe.
+    _drawCourses(c);
+    // Pillars between the columns, with a drainpipe.
     for (final x in [laneX(0.5), laneX(1.5)]) {
       _p.color = colors.pillar;
       c.drawRect(Rect.fromLTRB(x - 9, 0, x + 9, _bottom), _p);
       _p.color = Palette.drainpipe;
       c.drawRect(Rect.fromLTRB(x - 2.5, 0, x + 2.5, _bottom), _p);
     }
+  }
+
+  /// Brick courses across the wall.
+  static void _drawCourses(Canvas c) {
+    _p.color = Palette.brickLine;
+    for (var y = _top + 15; y < _bottom; y += 15) {
+      c.drawRect(Rect.fromLTRB(left + 8, y, right - 8, y + 1.2), _p);
+    }
+  }
+
+  static Rect _bareWallRect(int lane) => Rect.fromCenter(
+    center: windowCentre(lane),
+    width: WindowArt.frameWidth + 4,
+    height: WindowArt.halfHeight * 2,
+  );
+
+  /// The wall where [lane]'s window would be, its brick courses running
+  /// on, so the window is plainly not there.
+  static void _drawBareWall(Canvas c, FacadeColors colors, int lane) {
+    c
+      ..save()
+      ..clipRect(_bareWallRect(lane));
+    _p.color = colors.facade;
+    c.drawRect(_bareWallRect(lane), _p);
+    _drawCourses(c);
+    c.restore();
   }
 
   static void _drawLedge(Canvas c) {
@@ -165,58 +191,33 @@ class FacadeArt {
     );
   }
 
-  static void _drawGlass(
-    Canvas c,
-    Rect r, {
-    required bool lit,
-    required Color? curtain,
-  }) {
-    _p.color = lit ? Palette.glassLit : Palette.glassDark;
-    c.drawRect(r, _p);
-    if (lit && curtain != null) {
-      _p.color = curtain;
-      c.drawRect(Rect.fromLTWH(r.left, r.top, 14, r.height), _p);
-      c.drawRect(Rect.fromLTWH(r.right - 14, r.top, 14, r.height), _p);
-    }
-    if (!lit) {
-      _p.color = Palette.glassReflect;
-      c.drawPath(
-        Path()
-          ..moveTo(r.left, r.top + 30)
-          ..lineTo(r.left + 30, r.top)
-          ..lineTo(r.left + 44, r.top)
-          ..lineTo(r.left, r.top + 44)
-          ..close(),
-        _p,
-      );
-    }
-    // Mullions.
-    _p.color = Palette.windowFrame;
-    c.drawRect(
-      Rect.fromCenter(center: r.center, width: 3, height: r.height),
-      _p,
-    );
-    c.drawRect(
-      Rect.fromCenter(center: r.center, width: r.width, height: 3),
-      _p,
-    );
-  }
+  /// The flower box stands on the sill: from 10 above it, with plants.
+  static const _boxWidth = 48.0;
+  static const _boxTop = WindowArt.frameHeight / 2 - 10;
+  static const _plantRadius = 6.0;
 
-  static Rect _flowerBoxBounds(int lane) {
-    final r = windowRect(lane);
-    return Rect.fromLTRB(r.left + 4, r.bottom - 16, r.right - 4, r.bottom + 2);
-  }
+  static Rect _flowerBoxBounds(int lane) => Rect.fromLTRB(
+    -_boxWidth / 2,
+    _boxTop - _plantRadius,
+    _boxWidth / 2,
+    WindowArt.frameHeight / 2,
+  ).shift(windowCentre(lane));
 
   static void _drawFlowerBox(Canvas c, int lane) {
-    final r = windowRect(lane);
+    final o = windowCentre(lane);
     _p.color = Palette.pot;
     c.drawRect(
-      Rect.fromLTRB(r.left + 4, r.bottom - 8, r.right - 4, r.bottom + 2),
+      Rect.fromLTRB(
+        -_boxWidth / 2,
+        _boxTop,
+        _boxWidth / 2,
+        WindowArt.frameHeight / 2,
+      ).shift(o),
       _p,
     );
     _p.color = Palette.plant;
-    for (var x = r.left + 10; x < r.right - 6; x += 12) {
-      c.drawCircle(Offset(x, r.bottom - 10), 6, _p);
+    for (var x = -_boxWidth / 2 + 6; x < _boxWidth / 2; x += 12) {
+      c.drawCircle(o + Offset(x, _boxTop), _plantRadius, _p);
     }
   }
 
@@ -240,12 +241,17 @@ class FacadeArt {
         _p,
       );
     }
-    // Door and shop windows.
-    _p.color = Palette.door;
-    c.drawRect(
-      Rect.fromLTRB(laneX(1) - 26, _top + 60, laneX(1) + 26, _bottom),
-      _p,
+    // Door and shop windows, framed like the climbing windows so the three
+    // columns visibly start at the pavement.
+    final door = Rect.fromLTRB(
+      laneX(1) - 26,
+      _top + 60,
+      laneX(1) + 26,
+      _bottom,
     );
+    _drawShopFrame(c, door);
+    _p.color = Palette.door;
+    c.drawRect(door, _p);
     _p.color = Palette.coin;
     c.drawCircle(Offset(laneX(1) + 16, _top + 110), 3, _p);
     for (final l in [0, 2]) {
@@ -255,11 +261,18 @@ class FacadeArt {
         laneX(l.toDouble()) + 40,
         _bottom - 16,
       );
-      _p.color = Palette.windowFrame;
-      c.drawRect(r.inflate(4), _p);
+      _drawShopFrame(c, r);
       _p.color = Palette.glassLit;
       c.drawRect(r, _p);
     }
+  }
+
+  /// A 6-wide frame around [r], over the holds' ink under-stroke.
+  static void _drawShopFrame(Canvas c, Rect r) {
+    _p.color = WindowArt.underStroke;
+    c.drawRect(r.inflate(7), _p);
+    _p.color = Palette.windowFrame;
+    c.drawRect(r.inflate(6), _p);
   }
 
   void dispose() {
@@ -271,9 +284,10 @@ class FacadeArt {
     for (final s in flowerBox) {
       s.dispose();
     }
-    rails.dispose();
-    rungs.dispose();
-    brackets.dispose();
+    for (final s in bareWall) {
+      s.dispose();
+    }
+    holds.dispose();
   }
 }
 
@@ -352,80 +366,32 @@ class FacadeSprite {
   void dispose() => image.dispose();
 }
 
-/// One repeating piece of a ladder (rails, rungs or wall brackets), as a
-/// shader that tiles vertically.
+/// The holds of one window (lintel, frame, sill and the sill's shadow),
+/// as a shader that tiles up a column once a floor.
 ///
-/// Tile space: x from [originX] relative to the left rail's centre, in
-/// design units; y in design units with the piece centred on y = 0 and
-/// repeating every [period].
-class LadderTile {
-  LadderTile._(this.paint, this.width, this._image)
-    : unitRect = Rect.fromLTWH(0, 0, width, 1);
-
-  /// The rails and their shadows, the same at every height.
-  factory LadderTile.rails(double scale) => LadderTile._build(
-    scale,
-    period: 1,
-    width: _railsWidth,
-    draw: (c, y) {
-      for (final x in [0.0, kLadderWidth]) {
-        _p.color = Palette.railShadow;
-        c.drawRect(Rect.fromLTRB(x + 0.5, y - 1, x + 5.5, y + 2), _p);
-        // Ink under-stroke, so the rails read over lit windows.
-        _p.color = _underStroke;
-        c.drawRect(Rect.fromLTRB(x - 3.5, y - 1, x + 3.5, y + 2), _p);
-        _p.color = Palette.rail;
-        c.drawRect(Rect.fromLTRB(x - 2.5, y - 1, x + 2.5, y + 2), _p);
-      }
-    },
-  );
-
-  /// One rung and its shadow every [rungStep].
-  factory LadderTile.rungs(double scale) => LadderTile._build(
-    scale,
-    period: rungStep,
-    width: _railsWidth,
-    draw: (c, y) {
-      _p.color = Palette.railShadow;
-      c.drawRect(Rect.fromLTRB(0, y + 0.5, kLadderWidth, y + 5.5), _p);
-      _p.color = _underStroke;
-      c.drawRect(Rect.fromLTRB(0, y - 3, kLadderWidth, y + 3), _p);
-      _p.color = Palette.rung;
-      c.drawRect(Rect.fromLTRB(0, y - 2, kLadderWidth, y + 2), _p);
-    },
-  );
-
-  /// The wall brackets, once a floor.
-  factory LadderTile.brackets(double scale) => LadderTile._build(
-    scale,
-    period: kFloorHeight,
-    width: _railsWidth,
-    draw: (c, y) {
-      _p.color = Palette.bracket;
-      c.drawRect(Rect.fromLTWH(-6, y - 3, 12, 6), _p);
-      c.drawRect(Rect.fromLTWH(kLadderWidth - 6, y - 3, 12, 6), _p);
-    },
-  );
-
-  factory LadderTile._build(
-    double scale, {
-    required double period,
-    required double width,
-    required void Function(Canvas c, double y) draw,
-  }) {
+/// Tile space: x from [originX] relative to the column's centre, in design
+/// units; y in design units with a window centred on y = 0 and repeating
+/// every floor.
+class HoldsTile {
+  factory HoldsTile(double scale) {
     final w = (width * scale).ceil();
-    final h = (period * scale).round();
-    // Stretch the tile so its height is exactly [period] units: whole
-    // pixels can't hold 26 or 150 units at every pixel density.
-    final sy = h / period;
+    final h = (kFloorHeight * scale).round();
+    // Stretch the tile so its height is exactly a floor: whole pixels
+    // can't hold 150 units at every pixel density.
+    final sy = h / kFloorHeight;
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)
       ..scale(scale, sy)
       ..translate(-originX, 0);
-    // The piece at y = 0 and again at y = period, so both halves of a piece
-    // that straddles the tile edge are in the tile.
-    draw(canvas, 0);
-    draw(canvas, period);
+    // The window at y = 0 and again at y = a floor, so both halves of the
+    // one that straddles the tile edge are in the tile.
+    for (final y in const [0.0, kFloorHeight]) {
+      canvas
+        ..save()
+        ..translate(0, y);
+      WindowArt.drawHolds(canvas);
+      canvas.restore();
+    }
     final picture = recorder.endRecording();
     final image = picture.toImageSync(w, h);
     picture.dispose();
@@ -442,29 +408,18 @@ class LadderTile {
         matrix,
         filterQuality: FilterQuality.low,
       );
-    return LadderTile._(paint, width, image);
+    return HoldsTile._(paint, image);
   }
 
-  static const rungStep = 26.0;
+  HoldsTile._(this.paint, this._image);
 
-  /// Ink at 50%, 2 units wider than the rail or rung it sits under.
-  static final _underStroke = Palette.uiInk.withAlpha(128);
-
-  /// Tile space starts this far left of the left rail's centre.
-  static const originX = -7.0;
-  static const _railsWidth = kLadderWidth + 14;
+  /// Tile space starts this far left of the column's centre.
+  static const originX = -WindowArt.reachSide;
+  static const width = WindowArt.reachSide * 2 + 1;
 
   /// Paints this tile when filling a rect in tile space.
   final Paint paint;
-
-  /// Width of the tile, in design units.
-  final double width;
-
-  /// The tile's width, one unit high.
-  final Rect unitRect;
   final Image _image;
-
-  static final _p = Paint();
 
   void dispose() => _image.dispose();
 }

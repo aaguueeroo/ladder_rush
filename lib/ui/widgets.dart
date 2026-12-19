@@ -842,7 +842,7 @@ enum CoinPath {
 
   /// Close calls: leaves fast toward the chip's side and slows down near it
   /// (`easeOutCubic`; control point: the chip's x, 120 above the start), so
-  /// it clears the climber's ladder at once.
+  /// it clears the climber's column at once.
   swerve,
 }
 

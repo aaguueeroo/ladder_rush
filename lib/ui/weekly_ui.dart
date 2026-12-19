@@ -40,7 +40,7 @@ import 'widgets.dart';
       ),
       WeeklyTwist.nightShift => (
         name: 'Night Shift',
-        line: 'The night sky from the very first rung.',
+        line: 'The night sky from the very first floor.',
         rule: 'Night from the start',
       ),
       WeeklyTwist.windyWeek => (
@@ -296,7 +296,10 @@ class WeeklyTile extends StatelessWidget {
 
 /// The twist intro: what's different, what can be won, how long is left.
 /// True when CLIMB WEEKLY was tapped.
-Future<bool> showWeeklyDialog(BuildContext context, ParkourRushGame game) async {
+Future<bool> showWeeklyDialog(
+  BuildContext context,
+  ParkourRushGame game,
+) async {
   game.progress.seeWeekly();
   final start = await showAppDialog<bool>(
     context,

@@ -52,10 +52,10 @@ abstract final class Palette {
   static const awningB = Color(0xFFFFF4E0);
   static const door = Color(0xFF6B3E26);
 
-  // Ladders.
-  static const rail = Color(0xFFD99A1E);
-  static const rung = Color(0xFFF2C14E);
-  static const railShadow = Color(0x40000000);
+  // Climbing windows: [ledge] is also their lintel and sill, [windowFrame]
+  // their frame.
+  /// The shadow under a window's sill.
+  static const holdShadow = Color(0x40000000);
   static const bracket = Color(0xFF6D6D6D);
   static const drainpipe = Color(0xFF8D8D8D);
   static const nightTint = Color(0xFF0A0E32);
@@ -75,7 +75,6 @@ abstract final class Palette {
   static const pigeon = Color(0xFFD5DBE8);
   static const pigeonNeck = Color(0xFF6FB59A);
   static const warning = Color(0xFFFFD23F);
-  static const gapStripe = Color(0xD9FFD23F);
   static const acDrip = Color(0xAA6EC6FF);
   static const potThrowerRoom = Color(0xFF1B2733);
   static const potThrowerHair = Color(0xFF9E9E9E);
@@ -84,9 +83,6 @@ abstract final class Palette {
 
   /// Hard drop shadow under hazards (never under decoration).
   static const hazardShadow = Color(0x4D000000);
-
-  /// The hole where rungs are missing.
-  static const gapHole = Color(0x45000000);
   static const balconySlab = Color(0xFF6E5446);
 
   // Player.

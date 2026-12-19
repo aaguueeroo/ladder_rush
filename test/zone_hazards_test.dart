@@ -112,7 +112,7 @@ void main() {
       }
     }
 
-    test('a neon sign leaves the third ladder free, with its coins', () {
+    test('a neon sign leaves the third column free, with its coins', () {
       final events = Spawner(
         random: math.Random(5),
       ).generateUpTo(kUnitsPerMeter * 4000);
@@ -211,7 +211,7 @@ void main() {
       return (game, gust);
     }
 
-    testWidgets('pushes the climber one ladder downwind after its warning', (
+    testWidgets('pushes the climber one column downwind after its warning', (
       tester,
     ) async {
       final (game, gust) = await gustAhead(tester);
@@ -224,7 +224,7 @@ void main() {
       expect(game.stats.gustsRidden, 1);
     });
 
-    testWidgets('swiping into the wind holds on: no ladder change, STEADY', (
+    testWidgets('swiping into the wind holds on: no column change, STEADY', (
       tester,
     ) async {
       final (game, gust) = await gustAhead(tester);
@@ -241,7 +241,7 @@ void main() {
       final (game, gust) = await gustAhead(tester);
       final events = <GameEvent>[];
       game.events.listen(events.add);
-      // A blocker on the downwind ladder where the push would land.
+      // A blocker on the downwind column where the push would land.
       final pushAt = game.distance + kFloorHeight * 6;
       game.world.add(Blocker(SpawnKind.balcony, 2, pushAt + 40));
       await tester.pump();
@@ -272,7 +272,7 @@ void main() {
     game.startRun(startMeters: 1000);
     await emptyWorld(tester, game);
     game.speed = climbSpeedFor(1000);
-    // Lands on the climber's ladder (1) while dark: lit 0.8 s from phase
+    // Lands on the climber's column (1) while dark: lit 0.8 s from phase
     // 0.8, so dark until it reaches the climber.
     final sign = NeonSign(0, game.distance + 150, phase: kNeonOnTime);
     game.world.add(sign);

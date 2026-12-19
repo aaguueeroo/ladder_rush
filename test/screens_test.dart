@@ -196,7 +196,7 @@ void main() {
       Trophy.spaceCadet,
       Trophy.bareHands,
       Trophy.pigeonWhisperer,
-      Trophy.ladderRegular,
+      Trophy.wallRegular,
       Trophy.fullCrew,
       Trophy.coinCollector,
     };

@@ -13,6 +13,7 @@ import '../zone_hazards.dart';
 import 'entity.dart';
 import 'particles.dart';
 import 'player.dart';
+import 'window_art.dart';
 
 part 'zone_hazard_entities.dart';
 
@@ -40,10 +41,8 @@ final _fanPaint = _stroke(Palette.acBody, 5);
 final _grillPaint = _stroke(Palette.acGrill, 2);
 final _balconyRailPaint = _stroke(Palette.balconyRail, 3);
 final _balconyRailInk = _stroke(Palette.uiInk, 3 + _outline);
-final _gapRailPaint = _stroke(Palette.rail, 5);
-final _gapRungPaint = _stroke(Palette.rung, 4);
-final _gapStripePaint = _stroke(Palette.gapStripe, 5);
-final _gapStripeInk = _stroke(Palette.uiInk, 5 + _outline);
+final _tapeBarPaint = _stroke(Palette.uiInk, 2)..strokeCap = StrokeCap.butt;
+final _crackPaint = _stroke(Palette.uiInk.withAlpha(140), 2);
 final _inkPaint2 = _stroke(Palette.uiInk, 2);
 final _inkPaint3 = _stroke(Palette.uiInk, 3);
 final _signArrowPaint = _stroke(Palette.uiInk, 3);
@@ -67,9 +66,6 @@ double _pulse(double t, double lo, double hi) =>
 
 const _shutterLeft = Rect.fromLTWH(-62, -42, 56, 84);
 const _shutterRight = Rect.fromLTWH(6, -42, 56, 84);
-const _windowFrame = Rect.fromLTWH(-34, -44, 68, 88);
-const _windowGlass = Rect.fromLTWH(-28, -38, 56, 76);
-const _ledge = Rect.fromLTWH(-36, 42, 72, 8);
 
 Path _lines(List<(Offset, Offset)> lines) {
   final path = Path();
@@ -87,20 +83,24 @@ final _slats = _lines([
       (Offset(r.left + 5, y), Offset(r.right - 5, y)),
 ]);
 
-/// Closed shutters lie flat over the window glass.
-const _closedLeft = Rect.fromLTWH(-28, -38, 27, 76);
-const _closedRight = Rect.fromLTWH(1, -38, 27, 76);
+/// Closed shutters lie flat over the window glass, a leaf on each half.
+final _closedLeft = Rect.fromLTRB(
+  WindowArt.glass.left,
+  WindowArt.glass.top,
+  0,
+  WindowArt.glass.bottom,
+);
+final _closedRight = Rect.fromLTRB(
+  0,
+  WindowArt.glass.top,
+  WindowArt.glass.right,
+  WindowArt.glass.bottom,
+);
 final _closedSlats = _lines([
   for (final r in [_closedLeft, _closedRight])
     for (var y = r.top + 8; y < r.bottom - 4; y += 9)
       (Offset(r.left + 4, y), Offset(r.right - 4, y)),
 ]);
-
-/// The window and its ledge: the part of a shuttered window that is always
-/// there, outlined because the shutters are a hazard.
-final _windowSilhouette = Path()
-  ..addRect(_windowFrame)
-  ..addRect(_ledge);
 
 /// Fan blades around the hub, at rest. Rotated as a whole when drawn.
 final _fanBlades = _lines([
@@ -140,39 +140,64 @@ final _balconySilhouette = Path()
   ..addPath(_balconyPlants, Offset.zero)
   ..addPath(_balconyPots, Offset.zero);
 
-const _gapHalf = kLadderWidth / 2;
+/// Bare wall: the gap is this tall, centred on the window it replaces.
 const _gapLength = 72.0;
-const _gapHole = Rect.fromLTRB(
-  -_gapHalf,
-  -_gapLength / 2,
-  _gapHalf,
-  _gapLength / 2,
-);
-final _gapStubs = _lines([
-  (
-    const Offset(-_gapHalf, -_gapLength / 2),
-    const Offset(-_gapHalf - 6, -_gapLength / 2 + 12),
-  ),
-  (
-    const Offset(_gapHalf, -_gapLength / 2),
-    const Offset(_gapHalf + 5, -_gapLength / 2 + 10),
-  ),
-  (
-    const Offset(-_gapHalf, _gapLength / 2),
-    const Offset(-_gapHalf - 4, _gapLength / 2 - 12),
-  ),
-  (
-    const Offset(_gapHalf, _gapLength / 2),
-    const Offset(_gapHalf + 7, _gapLength / 2 - 10),
-  ),
+
+/// The warning tape crossed in an X over the gap, corner to corner.
+const _tapeReach = 34.0;
+const _tapeWidth = 12.0;
+
+/// One strip of tape from [a] to [b], as a filled shape.
+Path _tapeStrip(Offset a, Offset b) {
+  final d = b - a;
+  final n = Offset(-d.dy, d.dx) / d.distance * (_tapeWidth / 2);
+  return Path()
+    ..moveTo(a.dx + n.dx, a.dy + n.dy)
+    ..lineTo(b.dx + n.dx, b.dy + n.dy)
+    ..lineTo(b.dx - n.dx, b.dy - n.dy)
+    ..lineTo(a.dx - n.dx, a.dy - n.dy)
+    ..close();
+}
+
+const _tapeEnds = [
+  (Offset(-_tapeReach, -_tapeReach), Offset(_tapeReach, _tapeReach)),
+  (Offset(_tapeReach, -_tapeReach), Offset(-_tapeReach, _tapeReach)),
+];
+final _tape = () {
+  final path = Path();
+  for (final (a, b) in _tapeEnds) {
+    path.addPath(_tapeStrip(a, b), Offset.zero);
+  }
+  return path;
+}();
+
+/// Ink bars across each strip, two on each side of the crossing.
+final _tapeBars = _lines([
+  for (final (a, b) in _tapeEnds)
+    for (final t in const [-24.0, -16.0, 16.0, 24.0])
+      () {
+        final d = (b - a) / (b - a).distance;
+        final n = Offset(-d.dy, d.dx) * (_tapeWidth / 2);
+        final c = d * t;
+        return (c - n, c + n);
+      }(),
 ]);
-final _gapStripes = _lines([
-  for (var i = 0; i < 4; i++)
-    (
-      Offset(-10, -_gapLength / 2 + 10 + i * 15.0),
-      Offset(10, -_gapLength / 2 + 10 + i * 15.0 + 8),
-    ),
-]);
+
+/// Cracks running out from the tape into the plain wall (decoration).
+final _cracks = () {
+  final path = Path();
+  for (final crack in const [
+    [Offset(-30, -50), Offset(-18, -40), Offset(-24, -30)],
+    [Offset(30, 50), Offset(20, 41), Offset(26, 32)],
+    [Offset(31, -48), Offset(22, -40)],
+  ]) {
+    path.moveTo(crack.first.dx, crack.first.dy);
+    for (final p in crack.skip(1)) {
+      path.lineTo(p.dx, p.dy);
+    }
+  }
+  return path;
+}();
 
 /// The "jump" and "duck" signs: a square with an ink arrow, centred on
 /// the origin; the arrow points up, flipped for "duck".
@@ -187,8 +212,9 @@ final _upArrow = _lines([
 ]);
 final _arrowSignInk = _stroke(Palette.uiInk, 2);
 
-/// The "jump" sign sits one floor below a gap, this far left of the ladder.
-const _jumpSignX = -44.0;
+/// The "jump" sign sits one floor below a gap, on the pillar to the left
+/// of the column: half the column spacing.
+final _jumpSignX = (laneX(0) - laneX(1)) / 2;
 
 /// Draws an arrow sign centred at ([x], [y]), pointing down when [down].
 void _drawArrowSign(
@@ -266,8 +292,8 @@ void _hazardBase(Canvas canvas, Path shape) {
     ..drawPath(shape, _outlinePaint);
 }
 
-/// Shutters, AC units and balconies: something solid over the ladder.
-/// The only way past is another ladder.
+/// Shutters, AC units and balconies: something solid in the column's
+/// window. The only way past is another column.
 class Blocker extends Entity with Hazard {
   Blocker(this.kind, int lane, double h) : super(lane: lane, h: h);
 
@@ -313,7 +339,7 @@ class Blocker extends Entity with Hazard {
       _openFor = open + dt;
     } else if (screenY >=
         game.playerScreenY - kShutterOpenScreenFraction * game.viewHeight) {
-      // The ladder just got blocked: the shutters swing open.
+      // The column just got blocked: the shutters swing open.
       _openFor = 0;
     }
   }
@@ -345,11 +371,8 @@ class Blocker extends Entity with Hazard {
   static final _acSilhouette = Path()..addRRect(_acBodyShape);
 
   void _drawShutters(Canvas canvas) {
-    _hazardBase(canvas, _windowSilhouette);
-    canvas
-      ..drawRect(_windowFrame, _fill(Palette.windowFrame))
-      ..drawRect(_windowGlass, _fill(Palette.glassLit))
-      ..drawRect(_ledge, _fill(Palette.ledge));
+    _hazardBase(canvas, WindowArt.silhouette);
+    WindowArt.drawWhole(canvas);
     final open = _openFor;
     if (open == null) {
       // Closed, flat over the window.
@@ -441,7 +464,9 @@ class Blocker extends Entity with Hazard {
   }
 }
 
-/// Missing rungs. Jump over (swipe up) or take another ladder.
+/// Bare wall: the column's window is left out, nothing to hold. Jump over
+/// it (swipe up) or take another column. The building leaves the window
+/// out; this draws the tape and the cracks.
 class Gap extends Entity with Hazard {
   Gap(int lane, double h) : super(lane: lane, h: h, priority: 1);
 
@@ -451,7 +476,7 @@ class Gap extends Entity with Hazard {
   Size get hitSize => const Size(40, length - 24);
 
   @override
-  Color get debrisColor => Palette.rail;
+  Color get debrisColor => Palette.warning;
 
   @override
   bool hits(Player player) => !player.isAirborne;
@@ -464,19 +489,14 @@ class Gap extends Entity with Hazard {
 
   @override
   void render(Canvas canvas) {
-    // A dark hole between the rails, broken rail stubs bent outward at
-    // both ends, one dangling rung, hazard stripes, and a jump sign one
-    // floor below so it reads at speed.
-    canvas.drawRect(_gapHole, _fill(Palette.gapHole));
-    canvas.drawPath(_gapStubs, _gapRailPaint);
-    canvas.drawLine(
-      const Offset(_gapHalf, _gapLength / 2 - 2),
-      const Offset(_gapHalf - 18, _gapLength / 2 - 24),
-      _gapRungPaint,
-    );
+    // Cracks in the plain wall, the tape crossed over the stretch to jump
+    // (exactly its height), and a jump sign one floor below so it reads
+    // at speed.
+    canvas.drawPath(_cracks, _crackPaint);
+    _hazardBase(canvas, _tape);
     canvas
-      ..drawPath(_gapStripes, _gapStripeInk)
-      ..drawPath(_gapStripes, _gapStripePaint);
+      ..drawPath(_tape, _fill(Palette.warning))
+      ..drawPath(_tapeBars, _tapeBarPaint);
     _drawArrowSign(canvas, _jumpSignX, kFloorHeight);
   }
 }
@@ -497,14 +517,14 @@ double potTimeToImpact(double gap, double climbSpeed) {
 }
 
 /// A neighbour leans out of their window, winds up and drops a flower pot
-/// straight down the ladder. The throw is timed so the pot reaches the
+/// straight down the column. The throw is timed so the pot reaches the
 /// climber [kPotTimeToImpact] s later, whatever the speed; during the
-/// windup a red column marks the ladder.
+/// windup a red column marks the target.
 class PotThrower extends Entity {
   PotThrower(int lane, double h, {this.followsClimber = false})
     : super(lane: lane, h: h, priority: 2);
 
-  /// Tutorial: aims at the climber's ladder until the windup starts.
+  /// Tutorial: aims at the climber's column until the windup starts.
   final bool followsClimber;
 
   /// Seconds since the windup started, or null before it.
@@ -567,10 +587,9 @@ class PotThrower extends Entity {
   void render(Canvas canvas) {
     final windup = _windup;
     if (isWindingUp) _drawTarget(canvas, windup!);
-    _hazardBase(canvas, _windowSilhouette);
-    // Open window.
-    canvas.drawRect(_windowFrame, _fill(Palette.windowFrame));
-    canvas.drawRect(_windowGlass, _fill(Palette.potThrowerRoom));
+    // The column's own window, opened.
+    _hazardBase(canvas, WindowArt.silhouette);
+    WindowArt.drawWhole(canvas, room: Palette.potThrowerRoom);
     final lean = windup == null
         ? 0.0
         : (windup / kPotWindupTime).clamp(0.0, 1.0);
@@ -588,10 +607,9 @@ class PotThrower extends Entity {
     if (pot == null) _drawPot(canvas, 0, -34 - lean * 2);
     canvas.restore();
     if (isWindingUp) _drawWarning(canvas, 0, -70, game.elapsed);
-    canvas.drawRect(_ledge, _fill(Palette.ledge));
   }
 
-  /// The red column down the target ladder and the landing ring at the
+  /// The red column down the target and the landing ring at the
   /// climber's height.
   void _drawTarget(Canvas canvas, double windup) {
     final fadeIn = math.min(1.0, windup / _targetFadeTime);
@@ -768,7 +786,7 @@ double pigeonTimeToReach({
   return warningLeft + (reachX - from) / kPigeonFlySpeed;
 }
 
-/// Flies across all three ladders. Duck (swipe down) to let it pass.
+/// Flies across all three columns. Duck (swipe down) to let it pass.
 ///
 /// Positions are kept as for a pigeon from the left and mirrored for one
 /// from the right.
@@ -784,7 +802,7 @@ class Pigeon extends Entity with Hazard {
   /// The pigeon waits until its row reaches the screen, glides in at the
   /// edge and hovers there with a warning while a band marks its flight
   /// line, then flies straight across at head height. It crosses every
-  /// ladder, so ducking is the only way out.
+  /// column, so ducking is the only way out.
   bool _active = false;
   double _warn = 0;
   double _x = kPigeonStartX;
@@ -829,7 +847,7 @@ class Pigeon extends Entity with Hazard {
 
   double get _climberX => _toScreen(game.player.centerX);
 
-  /// Seconds until it overlaps the climber on their current ladder.
+  /// Seconds until it overlaps the climber on their current column.
   double get timeToReach =>
       pigeonTimeToReach(warn: _warn, x: _x, climberX: _climberX);
 
@@ -839,7 +857,7 @@ class Pigeon extends Entity with Hazard {
       !isWarning &&
       _x - kPigeonWidth / 2 > _climberX + kPlayerWidth / 2;
 
-  /// The pigeon reaches the climber when it crosses their ladder.
+  /// The pigeon reaches the climber when it crosses their column.
   @override
   bool reaches(Player player) =>
       _active &&

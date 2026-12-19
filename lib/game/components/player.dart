@@ -27,7 +27,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   ClimberLook look = kClimbers.first.look;
 
   /// When the last moves happened ([ParkourRushGame.elapsed]), and the
-  /// ladder left by the last lane change: close calls are judged on them.
+  /// column left by the last lane change: close calls are judged on them.
   int previousLane = 1;
   double lastLaneChangeAt = double.negativeInfinity;
   double lastJumpAt = double.negativeInfinity;
@@ -42,8 +42,14 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   double _climbPhase = 0;
   double _lean = 0;
 
-  /// Seconds to slide one ladder over: a swipe, or a gust's slower push.
+  /// Seconds to slide one column over: a swipe, or a gust's slower push.
   double _slideTime = kLaneSwitchTime;
+
+  /// The leap pose shows until [_leapUntil] ([ParkourRushGame.elapsed]),
+  /// toward [_leapDir]: the slide, then [_leapHold] more on the new column.
+  double _leapUntil = double.negativeInfinity;
+  int _leapDir = 1;
+  static const _leapHold = 0.08;
 
   /// Leaning into a gust: -1 toward the left, 1 toward the right, eased.
   double _wind = 0;
@@ -79,9 +85,10 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     _lean = 0;
     _wind = _windTarget = 0;
     _slideTime = kLaneSwitchTime;
+    _leapUntil = double.negativeInfinity;
   }
 
-  /// Moves one ladder over. False against the building edge.
+  /// Leaps one column over. False against the building edge.
   bool shiftLane(int dir) {
     final next = (lane + dir).clamp(0, kLaneCount - 1);
     if (next == lane) {
@@ -93,15 +100,22 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     lastLaneChangeAt = game.elapsed;
     _lean = dir.toDouble();
     _slideTime = kLaneSwitchTime;
+    _leap(dir);
     return true;
   }
 
-  /// A gust moves the climber one ladder in [dir], over [kGustPushTime].
+  void _leap(int dir) {
+    _leapDir = dir;
+    _leapUntil = game.elapsed + _slideTime + _leapHold;
+  }
+
+  /// A gust moves the climber one column in [dir], over [kGustPushTime].
   /// Not a dodge: close calls never count it.
   void pushLane(int dir) {
     lane = (lane + dir).clamp(0, kLaneCount - 1);
     previousLane = lane;
     _slideTime = kGustPushTime;
+    _leap(dir);
   }
 
   /// Leans toward [side] (-1 left, 1 right) until [stopLeaning].
@@ -130,12 +144,13 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     _deadSpin = (game.random.nextBool() ? 1 : -1) * 5.0;
   }
 
-  /// Back on the ladder after a Second Wind, blinking for [blinkTime].
+  /// Back on the wall after a Second Wind, blinking for [blinkTime].
   void revive(double blinkTime) {
     _dead = false;
     _deadTime = 0;
     jumpTime = duckTime = 0;
     laneVisual = lane.toDouble();
+    _leapUntil = double.negativeInfinity;
     reviveTime = blinkTime;
   }
 
@@ -176,6 +191,16 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     position.setValues(centerX, game.playerScreenY);
   }
 
+  /// The pose: a fall over everything, then a leap (short, and it tells
+  /// where the climber is going), then a jump or a duck.
+  ClimberPose get _pose {
+    if (_dead) return ClimberPose.fall;
+    if (game.elapsed < _leapUntil) return ClimberPose.leap;
+    if (jumpTime > 0) return ClimberPose.jump;
+    if (duckTime > 0) return ClimberPose.duck;
+    return ClimberPose.climb;
+  }
+
   /// Squash on take-off, stretch through the arc.
   static const _squashTime = 0.08;
 
@@ -186,7 +211,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   void render(Canvas canvas) {
     canvas.save();
     if (_dead) {
-      // Fall off the ladder: drop and spin away.
+      // Knocked off the wall: drop and spin away.
       final t = _deadTime;
       canvas.translate(_deadSpin * 12 * t, 300 * t * t - 60 * t);
       canvas.rotate(_deadSpin * t);
@@ -242,8 +267,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     _art.draw(
       canvas,
       look,
+      pose: _pose,
       phase: _climbPhase,
-      ducking: duckK > 0,
+      leapDir: _leapDir,
       helmet: hasShield,
     );
     if (blink) canvas.restore();

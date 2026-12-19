@@ -12,14 +12,15 @@ import 'entity.dart';
 import 'facade_art.dart';
 import 'obstacles.dart';
 import 'sky.dart';
+import 'window_art.dart';
 
-/// The endless facade: brick wall, floors, windows, and the three ladders.
-/// Only the floors on screen are drawn, so it never ends and costs the same
-/// at 10 m as at 10 km.
+/// The endless facade: brick wall, floors, and the three columns of
+/// climbing windows. Only the floors on screen are drawn, so it never ends
+/// and costs the same at 10 m as at 10 km.
 ///
 /// The parts that repeat are pre-rendered in [FacadeArt]; a frame draws one
-/// image per floor, the lit windows and flower boxes, and three tiled fills
-/// per stretch of ladder.
+/// image per floor, the lit windows and flower boxes, and one tiled fill of
+/// holds per stretch of column.
 class Building extends Component with HasGameReference<ParkourRushGame> {
   Building() : super(priority: 1);
 
@@ -36,9 +37,13 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   static const _blend = Color(0x80000000);
   static const _opaque = Color(0xFF000000);
 
-  /// Per visible floor, a bit per ladder with a hazard on it: no flower
+  /// Per visible floor, a bit per column with a hazard on it: no flower
   /// box there, so decoration never hides a hazard.
   final _hazardLanes = Int32List(_maxFloors);
+
+  /// Per visible floor, a bit per column whose window is left out: a gap
+  /// (bare wall) sits there.
+  final _bareLanes = Int32List(_maxFloors);
   static const _maxFloors = 24;
   final _glowPaint = Paint();
   static final _glow = AlphaRamp.of(Palette.glassLit);
@@ -83,11 +88,12 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
       canvas.drawRect(_wallRect(), _paint);
       _glowPaint.color = _glow.at(0.18 * night);
       for (var f = math.max(1, firstFloor); f <= lastFloor; f++) {
-        _relightFloor(canvas, art, f, night);
+        _relightFloor(canvas, art, f, night, firstFloor);
       }
     }
 
-    _drawLadders(canvas, art, math.max(bottom, 8), top);
+    // The holds after the tint, so the route stays bright at night.
+    _drawHolds(canvas, art, math.max(1, firstFloor), lastFloor, firstFloor);
   }
 
   @override
@@ -123,14 +129,21 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
 
   void _findHazardLanes(int firstFloor) {
     _hazardLanes.fillRange(0, _maxFloors, 0);
+    _bareLanes.fillRange(0, _maxFloors, 0);
     final entities = game.world.children.query<Entity>();
     for (var i = 0; i < entities.length; i++) {
       final e = entities.elementAt(i);
       if (!e.hasHazardArt) continue;
       final f = (e.h / kFloorHeight).floor() - firstFloor;
-      if (f >= 0 && f < _maxFloors) _hazardLanes[f] |= 1 << e.lane;
+      if (f < 0 || f >= _maxFloors) continue;
+      _hazardLanes[f] |= 1 << e.lane;
+      if (e is Gap) _bareLanes[f] |= 1 << e.lane;
     }
   }
+
+  /// Floor [f]'s bits in [lanes], or 0 when it is past the scratch space.
+  int _bitsAt(Int32List lanes, int f, int firstFloor) =>
+      f - firstFloor < _maxFloors ? lanes[f - firstFloor] : 0;
 
   Rect _wallRect() {
     if (_wallViewHeight != game.viewHeight) {
@@ -183,28 +196,30 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
       } else {
         _drawSprite(canvas, art.floor);
       }
-      final hazards = f - firstFloor < _maxFloors
-          ? _hazardLanes[f - firstFloor]
-          : 0;
+      final bare = _bitsAt(_bareLanes, f, firstFloor);
       for (var l = 0; l < kLaneCount; l++) {
-        final h = _hash(f, l);
-        if (night == 0 && _isLit(f, l, night)) {
-          _drawSprite(canvas, art.lit[FacadeArt.litIndex(l, h)]);
-        }
-        // Flower box on some windows, never next to a hazard.
-        if (h % 7 == 0 && hazards & (1 << l) == 0) {
-          _drawSprite(canvas, art.flowerBox[l]);
+        if (bare & (1 << l) != 0) {
+          _drawSprite(canvas, art.bareWall[l]);
+        } else if (night == 0 && _isLit(f, l, night)) {
+          _drawSprite(canvas, art.lit[FacadeArt.litIndex(l, _hash(f, l))]);
         }
       }
     }
     canvas.restore();
   }
 
-  void _relightFloor(Canvas canvas, FacadeArt art, int f, double night) {
+  void _relightFloor(
+    Canvas canvas,
+    FacadeArt art,
+    int f,
+    double night,
+    int firstFloor,
+  ) {
     _paint.color = _opaque;
     _enterFloor(canvas, art, f);
+    final bare = _bitsAt(_bareLanes, f, firstFloor);
     for (var l = 0; l < kLaneCount; l++) {
-      if (!_isLit(f, l, night)) continue;
+      if (bare & (1 << l) != 0 || !_isLit(f, l, night)) continue;
       canvas.drawRect(_glowRects[l], _glowPaint);
       _drawSprite(canvas, art.lit[FacadeArt.litIndex(l, _hash(f, l))]);
     }
@@ -253,95 +268,76 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
     canvas.restore();
   }
 
-  // ------------------------------------------------------------- ladders
+  // --------------------------------------------------------------- holds
 
-  /// Scratch space for the gaps of one ladder: start and end heights.
-  final _gapStarts = Float64List(32);
-  final _gapEnds = Float64List(32);
-
-  void _drawLadders(Canvas canvas, FacadeArt art, double fromH, double toH) {
-    final gaps = game.world.children.query<Gap>();
+  /// The holds of floors [from] to [to] on every column, one tiled fill per
+  /// stretch of windows (split only around bare wall), then the flower
+  /// boxes on their sills.
+  void _drawHolds(
+    Canvas canvas,
+    FacadeArt art,
+    int from,
+    int to,
+    int firstFloor,
+  ) {
     for (var l = 0; l < kLaneCount; l++) {
-      // This ladder's gaps, sorted by height.
-      var count = 0;
-      for (var i = 0; i < gaps.length && count < _gapStarts.length; i++) {
-        final g = gaps.elementAt(i);
-        if (g.lane != l) continue;
-        var j = count++;
-        final start = g.h - Gap.length / 2;
-        while (j > 0 && _gapStarts[j - 1] > start) {
-          _gapStarts[j] = _gapStarts[j - 1];
-          _gapEnds[j] = _gapEnds[j - 1];
-          j--;
+      final bit = 1 << l;
+      int? start;
+      for (var f = from; f <= to + 1; f++) {
+        final open = f <= to && _bitsAt(_bareLanes, f, firstFloor) & bit == 0;
+        if (open) {
+          start ??= f;
+        } else if (start != null) {
+          _drawHoldsStretch(canvas, art, l, start, f - 1);
+          start = null;
         }
-        _gapStarts[j] = start;
-        _gapEnds[j] = g.h + Gap.length / 2;
       }
-      // The visible span, split around the gaps.
-      final x = laneX(l.toDouble()) - kLadderWidth / 2;
-      var from = fromH;
-      for (var i = 0; i < count && from < toH; i++) {
-        final g0 = _gapStarts[i];
-        final g1 = _gapEnds[i];
-        if (g1 <= from) continue;
-        if (g0 >= toH) break;
-        if (g0 > from) _drawLadder(canvas, art, x, from, g0);
-        from = g1;
+    }
+    _paint.color = _opaque;
+    for (var f = from; f <= to; f++) {
+      final hazards = _bitsAt(_hazardLanes, f, firstFloor);
+      var entered = false;
+      for (var l = 0; l < kLaneCount; l++) {
+        // Flower box on some windows, never with a hazard in its column.
+        if (_hash(f, l) % 7 != 0 || hazards & (1 << l) != 0) continue;
+        if (!entered) {
+          _enterFloor(canvas, art, f);
+          entered = true;
+        }
+        _drawSprite(canvas, art.flowerBox[l]);
       }
-      if (from < toH) _drawLadder(canvas, art, x, from, toH);
+      if (entered) canvas.restore();
     }
   }
 
-  /// One unbroken stretch of ladder from height [a] up to [b], its left rail
-  /// at [x].
-  void _drawLadder(Canvas canvas, FacadeArt art, double x, double a, double b) {
+  /// The windows of column [lane] from floor [f0] up to [f1].
+  void _drawHoldsStretch(
+    Canvas canvas,
+    FacadeArt art,
+    int lane,
+    int f0,
+    int f1,
+  ) {
     final s = art.scale;
-    final left = ((x + LadderTile.originX) * s).roundToDouble() / s;
-    final ya = game.screenY(a);
-    final yb = game.screenY(b);
-
-    // Rails: exactly from a to b. They look the same at every height, so
-    // a unit-high rect is stretched over the stretch.
+    final left =
+        ((laneX(lane.toDouble()) + HoldsTile.originX) * s).roundToDouble() / s;
+    // On the same device pixel as the floor image under it.
+    final floorTop = game.screenY((f0 + 1) * kFloorHeight) - FacadeArt.pad;
+    final centre =
+        (floorTop * s).roundToDouble() / s + FacadeArt.pad + kFloorHeight / 2;
     canvas
       ..save()
-      ..translate(left, yb)
-      ..scale(1, ya - yb)
-      ..drawRect(art.rails.unitRect, art.rails.paint)
+      ..translate(left, centre)
+      ..drawRect(
+        Rect.fromLTRB(
+          0,
+          -(f1 - f0) * kFloorHeight - WindowArt.reachUp,
+          HoldsTile.width,
+          WindowArt.reachDown,
+        ),
+        art.holds.paint,
+      )
       ..restore();
-
-    // Rungs whose centre is within the stretch, each with its shadow.
-    const step = LadderTile.rungStep;
-    final first = (a / step).ceil();
-    final last = (b / step).floor();
-    if (first <= last) {
-      canvas
-        ..save()
-        ..translate(left, game.screenY(first * step))
-        ..drawRect(
-          Rect.fromLTRB(0, -(last - first) * step - 2, art.rungs.width, 5.5),
-          art.rungs.paint,
-        )
-        ..restore();
-    }
-
-    // Wall brackets, once a floor.
-    final b0 = (a / kFloorHeight).ceil();
-    final b1 = (b / kFloorHeight).floor();
-    if (b0 <= b1) {
-      canvas
-        ..save()
-        ..translate(left, game.screenY(b0 * kFloorHeight + 20))
-        ..drawRect(
-          Rect.fromLTRB(
-            0,
-            -(b1 - b0) * kFloorHeight - 3,
-            art.brackets.width,
-            3,
-          ),
-          art.brackets.paint,
-        )
-        ..restore();
-    }
   }
 }
 

@@ -10,14 +10,14 @@ const double kFloorHeight = 150;
 /// Design units per displayed meter.
 const double kUnitsPerMeter = 40;
 
-/// Number of ladders.
+/// Number of window columns (lanes).
 const int kLaneCount = 3;
 
-/// Horizontal centre of each ladder.
+/// Horizontal centre of each window column.
 double laneX(double lane) => kDesignWidth * (0.5 + (lane - 1) * 0.28);
 
-/// Width of one ladder (rail to rail).
-const double kLadderWidth = 64;
+/// Width of one window column: the climbing window's frame.
+const double kColumnWidth = 64;
 
 /// Player sits at this fraction of the visible height during a climb. It
 /// sets how far ahead you see: don't change it.
@@ -37,11 +37,11 @@ const double kPlayerHeight = 56;
 /// Time to slide one lane over (seconds).
 const double kLaneSwitchTime = 0.11;
 
-/// Jump (leap up the ladder) duration and speed bonus.
+/// Jump (leap up the wall) duration and speed bonus.
 const double kJumpTime = 0.75;
 const double kJumpSpeedFactor = 1.3;
 
-/// Duck (hug the ladder) duration.
+/// Duck (press flat to the wall) duration.
 const double kDuckTime = 0.65;
 
 /// Rocket boost speed. Its duration and charge come from the upgrades.
@@ -216,7 +216,7 @@ const double kPotMaxFall = 420;
 /// The pigeon's warning, from its row reaching the top of the screen to
 /// its launch: it glides in for [kPigeonGlideTime], hovers, and pulls back
 /// for the last [kPigeonWindupTime]. Then it flies at [kPigeonFlySpeed]
-/// (units/s). Its timing to each ladder must stay what players learned:
+/// (units/s). Its timing to each column must stay what players learned:
 /// near 1.25 s, middle 1.6 s, far 2.0 s after it appears.
 const double kPigeonWarnTime = 1.1;
 const double kPigeonGlideTime = 0.25;
@@ -225,7 +225,7 @@ const double kPigeonFlySpeed = 300;
 
 /// The pigeon's centre in screen x, for a pigeon from the left (mirrored
 /// from the right): where it starts, hovers, and launches from. At the
-/// hover x its beak stays left of the near ladder's left rail.
+/// hover x its beak stays left of the near column's window holds.
 const double kPigeonStartX = -40;
 const double kPigeonHoverX = 18;
 const double kPigeonLaunchX = 10;
@@ -273,7 +273,7 @@ const double kTopEdgeWarnTime = 1.2;
 const double kCradleSpeed = 90;
 const double kCradleTurnTime = 0.2;
 
-/// A gust warns for [kGustWarnTime] s, then pushes the climber one ladder
+/// A gust warns for [kGustWarnTime] s, then pushes the climber one column
 /// over [kGustPushTime] s. A hit within [kGustBlameTime] s after the push
 /// is the gust's fault. A push never puts the climber within
 /// [kGustSafeFloors] floors of a hazard.
