@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flame/components.dart';
+import 'package:flame/components.dart' hide Timer;
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -18,6 +19,7 @@ import 'components/pickups.dart';
 import 'components/player.dart';
 import 'components/sky.dart';
 import 'config.dart';
+import 'palette.dart';
 import 'spawner.dart';
 
 enum GameStatus { menu, playing, paused, dying, gameOver }
@@ -58,7 +60,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   final Spawner spawner;
   final math.Random _rng;
 
+  /// The game's one source of randomness, for effects too.
+  math.Random get random => _rng;
+
   // ---- State exposed to the Flutter UI ----
+  // The HUD values are refreshed at most [kHudUpdatesPerSecond] times a
+  // second; game logic reads the world state below, never these.
   final status = ValueNotifier(GameStatus.menu);
   final meters = ValueNotifier(0);
   final coins = ValueNotifier(0);
@@ -78,12 +85,23 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   int best = 0;
   String deathCause = '';
 
+  /// Device pixels per logical pixel, for art drawn into images.
+  double devicePixelRatio = 1;
+
   late final Player player;
   late final HeightMarkers markers;
   double _dyingTimer = 0;
   double _invulnerable = 0;
   double _shake = 0;
-  int _coinStreakForBoost = 0;
+  double _hudClock = 0;
+
+  /// Coins collected outside a boost since the last one: [kCoinsForBoost]
+  /// of them fire the next.
+  int _coinsTowardBoost = 0;
+  Timer? _idleTicker;
+
+  /// The finished run as saved, so a name typed afterwards renames it.
+  Future<ScoreEntry?>? _savedRun;
 
   double get playerScreenY => viewHeight * kPlayerScreenFraction;
 
@@ -96,16 +114,24 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// World height at the bottom edge of the screen.
   double get bottomHeight => distance - (viewHeight - playerScreenY);
 
+  /// Whole meters climbed so far in this run.
+  int get climbedMeters => (distance / kUnitsPerMeter).floor();
+
   bool get isBoosting => player.boostTime > 0;
   bool get isPlaying => status.value == GameStatus.playing;
 
   @override
-  Color backgroundColor() => const Color(0xFF4FA9E8);
+  Color backgroundColor() => Palette.skyDayTop;
 
   @override
   Future<void> onLoad() async {
     camera.viewfinder.anchor = Anchor.topLeft;
     _fitCamera(size);
+    // Typed views of the world, kept up to date as children come and go,
+    // so per-frame code never filters the children.
+    world.children
+      ..register<Entity>()
+      ..register<Gap>();
 
     world.addAll([
       Sky(),
@@ -113,19 +139,41 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       markers = HeightMarkers(),
       player = Player(),
     ]);
-    best = await scores.bestScore();
-    await _loadMarkers();
+    // Records load in the background: the first frame doesn't wait.
+    unawaited(_refreshRecords());
     // Sign-in finishes after launch; refresh the record lines when it does.
-    online.status.addListener(() {
-      if (online.status.value == OnlineStatus.signedIn && !isPlaying) {
-        _loadMarkers();
-      }
-    });
+    online.status.addListener(_onOnlineStatus);
+  }
+
+  @override
+  void onMount() {
+    super.onMount();
+    if (status.value == GameStatus.menu) _startIdle();
+  }
+
+  @override
+  void onRemove() {
+    online.status.removeListener(_onOnlineStatus);
+    _stopIdle();
+    super.onRemove();
+  }
+
+  void _onOnlineStatus() {
+    if (online.status.value == OnlineStatus.signedIn && !isPlaying) {
+      _loadMarkers();
+    }
   }
 
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
+    devicePixelRatio =
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .implicitView
+            ?.devicePixelRatio ??
+        1;
     _fitCamera(size);
   }
 
@@ -134,6 +182,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     final zoom = size.x / kDesignWidth;
     camera.viewfinder.zoom = zoom;
     viewHeight = size.y / zoom;
+  }
+
+  Future<void> _refreshRecords() async {
+    best = await scores.bestScore();
+    await _loadMarkers();
   }
 
   Future<void> _loadMarkers() async {
@@ -158,27 +211,20 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   // ---------------------------------------------------------------- flow
 
   void startRun() {
-    for (final e in world.children.whereType<Entity>().toList()) {
-      e.removeFromParent();
-    }
-    for (final p in world.children.whereType<Debris>().toList()) {
-      p.removeFromParent();
-    }
+    _clearWorld();
     spawner.reset();
     distance = 0;
     speed = climbSpeedFor(0);
     elapsed = 0;
     _dyingTimer = 0;
     _invulnerable = 0;
-    _coinStreakForBoost = 0;
-    meters.value = 0;
+    _coinsTowardBoost = 0;
+    _savedRun = null;
+    player.reset();
+    _publishHud(force: true);
     coins.value = 0;
     boostCharge.value = 0;
-    hasShield.value = false;
-    magnetLeft.value = 0;
-    boostLeft.value = 0;
     passedBest.value = false;
-    player.reset();
 
     overlays
       ..remove(overlayMenu)
@@ -186,6 +232,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       ..remove(overlayPause)
       ..add(overlayHud);
     status.value = GameStatus.playing;
+    _stopIdle();
     resumeEngine();
   }
 
@@ -203,32 +250,81 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     resumeEngine();
   }
 
+  /// Leaves a paused run for the menu. The coins collected still count.
+  void quitRun() {
+    if (status.value == GameStatus.paused) {
+      unawaited(_quietly(scores.addCoins(coins.value), 'Saving coins'));
+    }
+    goToMenu();
+  }
+
   void goToMenu() {
     overlays
       ..remove(overlayHud)
       ..remove(overlayPause)
       ..remove(overlayGameOver);
-    for (final e in world.children.whereType<Entity>().toList()) {
-      e.removeFromParent();
-    }
+    _clearWorld();
     distance = 0;
     player.reset();
     status.value = GameStatus.menu;
     overlays.add(overlayMenu);
-    resumeEngine();
+    _startIdle();
     _loadMarkers();
   }
 
-  /// Called by the game-over screen once the player has a name.
+  void _clearWorld() {
+    for (final e in world.children.query<Entity>()) {
+      e.removeFromParent();
+    }
+    for (final d in world.children.whereType<Debris>()) {
+      d.removeFromParent();
+    }
+  }
+
+  /// Called by the game-over screen with the name the player typed. The run
+  /// was already saved when it ended; this renames it if needed. Returns
+  /// its rank on the on-phone leaderboard, or null.
   Future<int?> saveResult(String name) async {
-    final r = lastResult;
-    if (r == null) return null;
-    final rank = await scores.submit(
-      ScoreEntry(name: name, meters: r.meters, date: DateTime.now()),
-    );
+    final saved = await _savedRun;
     await scores.saveLastName(name);
-    best = await scores.bestScore();
-    return rank;
+    if (saved == null) return null;
+    if (saved.name != name) {
+      await scores.rename(saved, name);
+      _savedRun = Future.value(saved.withName(name));
+      await _loadMarkers();
+    }
+    final top = await scores.topScores();
+    final i = top.indexWhere(saved.withName(name).isSameRun);
+    return i < 0 ? null : i + 1;
+  }
+
+  // ----------------------------------------------------- the idle menu
+
+  /// On the menu only the climber's idle sway moves: tick it at a low rate
+  /// instead of drawing at the display's full refresh rate.
+  void _startIdle() {
+    pauseEngine();
+    _idleTicker?.cancel();
+    _idleTicker = Timer.periodic(
+      Duration(microseconds: (1e6 / kIdleFps).round()),
+      (_) => stepEngine(stepTime: 1 / kIdleFps),
+    );
+  }
+
+  void _stopIdle() {
+    _idleTicker?.cancel();
+    _idleTicker = null;
+  }
+
+  @override
+  void lifecycleStateChange(AppLifecycleState state) {
+    super.lifecycleStateChange(state);
+    if (state == AppLifecycleState.resumed) {
+      if (status.value == GameStatus.menu) _startIdle();
+    } else {
+      pauseRun();
+      _stopIdle();
+    }
   }
 
   // --------------------------------------------------------------- input
@@ -310,27 +406,37 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     distance += speed * dt;
     if (_invulnerable > 0) _invulnerable -= dt;
 
-    final newMeters = (distance / kUnitsPerMeter).floor();
-    if (newMeters != meters.value) {
-      meters.value = newMeters;
-      if (!passedBest.value && best > 0 && newMeters > best) {
-        passedBest.value = true;
-        HapticFeedback.mediumImpact();
-      }
+    if (!passedBest.value && best > 0 && climbedMeters > best) {
+      passedBest.value = true;
+      HapticFeedback.mediumImpact();
     }
 
     _spawnAhead();
+    final wasBoosting = isBoosting;
     player.tick(dt);
+    if (wasBoosting && !isBoosting) {
+      _invulnerable = math.max(_invulnerable, kBoostGraceTime);
+    }
+    _hudClock += dt;
+    _publishHud();
+    _checkCollisions(dt);
+  }
+
+  /// Copies the run's state to the HUD, at most [kHudUpdatesPerSecond]
+  /// times a second unless [force]d.
+  void _publishHud({bool force = false}) {
+    if (!force && _hudClock < 1 / kHudUpdatesPerSecond) return;
+    _hudClock = 0;
+    meters.value = climbedMeters;
     hasShield.value = player.hasShield;
     magnetLeft.value = player.magnetTime;
     boostLeft.value = player.boostTime;
-    _checkCollisions();
   }
 
   void _spawnAhead() {
-    final ahead = topHeight + kFloorHeight * 2;
-    for (final e in spawner.generateUpTo(ahead)) {
-      world.add(_entityFor(e));
+    final events = spawner.generateUpTo(topHeight + kFloorHeight * 2);
+    for (var i = 0; i < events.length; i++) {
+      world.add(_entityFor(events[i]));
     }
   }
 
@@ -347,12 +453,17 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     SpawnKind.rocket => PowerUp(PowerUpKind.rocket, e.lane, e.height),
   };
 
-  void _checkCollisions() {
-    final me = player.hitRect;
-    for (final e in world.children.whereType<Entity>().toList()) {
+  void _checkCollisions(double dt) {
+    final left = player.hitLeft;
+    final top = player.hitTop;
+    final right = player.hitRight;
+    final bottom = player.hitBottom;
+    final entities = world.children.query<Entity>();
+    for (var i = 0; i < entities.length; i++) {
+      final e = entities.elementAt(i);
       if (e.isRemoving || !e.isActive) continue;
-      if (e is Coin && player.magnetTime > 0) e.attractTo(player);
-      if (!e.hitRect.overlaps(me)) continue;
+      if (e is Coin && player.magnetTime > 0) e.attractTo(player, dt);
+      if (!e.overlaps(left, top, right, bottom)) continue;
 
       if (e is Pickup) {
         e.collect(this);
@@ -368,7 +479,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       }
       if (player.hasShield) {
         player.hasShield = false;
-        _invulnerable = 1.2;
+        _invulnerable = kShieldGraceTime;
         _smash(e);
         HapticFeedback.heavyImpact();
         continue;
@@ -390,10 +501,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   void collectCoin() {
     coins.value++;
     if (isBoosting) return;
-    _coinStreakForBoost++;
-    boostCharge.value = _coinStreakForBoost / kCoinsForBoost;
-    if (_coinStreakForBoost >= kCoinsForBoost) {
-      _coinStreakForBoost = 0;
+    _coinsTowardBoost++;
+    boostCharge.value = _coinsTowardBoost / kCoinsForBoost;
+    if (_coinsTowardBoost >= kCoinsForBoost) {
+      _coinsTowardBoost = 0;
       boostCharge.value = 0;
       startBoost();
     }
@@ -418,34 +529,67 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     HapticFeedback.heavyImpact();
   }
 
-  Future<void> _finishRun() async {
-    status.value = GameStatus.gameOver;
-    final previous = best;
-    lastResult = RunResult(
-      meters: meters.value,
+  void _finishRun() {
+    final result = RunResult(
+      meters: climbedMeters,
       coins: coins.value,
       cause: deathCause,
-      previousBest: previous,
+      previousBest: best,
     );
-    await scores.addCoins(coins.value);
-    unawaited(online.submit(meters.value));
+    lastResult = result;
+    _publishHud(force: true);
+    status.value = GameStatus.gameOver;
     overlays
       ..remove(overlayHud)
       ..add(overlayGameOver);
+    // Nothing moves behind the game-over screen.
+    pauseEngine();
+    _savedRun = _saveRun(result);
+  }
+
+  /// Saves a finished run straight away, under the last name used, so it
+  /// counts even if the player never taps a button on the game-over screen.
+  Future<ScoreEntry?> _saveRun(RunResult result) async {
+    unawaited(online.submit(result.meters));
+    await _quietly(scores.addCoins(result.coins), 'Saving coins');
+    try {
+      final name = await scores.lastName() ?? ScoreEntry.defaultName;
+      final entry = ScoreEntry(
+        name: name,
+        meters: result.meters,
+        date: DateTime.now(),
+      );
+      await scores.submit(entry);
+      await _refreshRecords();
+      return entry;
+    } catch (e) {
+      if (kDebugMode) debugPrint('Saving the run failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> _quietly(Future<void> work, String what) async {
+    try {
+      await work;
+    } catch (e) {
+      if (kDebugMode) debugPrint('$what failed: $e');
+    }
   }
 
   // --------------------------------------------------------------- juice
 
   void _updateShake(double dt) {
+    final position = camera.viewfinder.position;
     if (_shake > 0) {
       _shake = math.max(0, _shake - dt);
       final mag = _shake * 14;
-      camera.viewfinder.position = Vector2(
-        (_rng.nextDouble() - 0.5) * mag,
-        (_rng.nextDouble() - 0.5) * mag,
-      );
-    } else if (camera.viewfinder.position != Vector2.zero()) {
-      camera.viewfinder.position = Vector2.zero();
+      camera.viewfinder.position = position
+        ..setValues(
+          (_rng.nextDouble() - 0.5) * mag,
+          (_rng.nextDouble() - 0.5) * mag,
+        );
+    } else if (!position.isZero()) {
+      camera.viewfinder.position = position..setZero();
     }
   }
 

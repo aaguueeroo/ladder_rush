@@ -9,7 +9,7 @@ void main() {
       ScoreEntry(name: name, meters: m, date: DateTime(2026, 12, 19));
 
   test('keeps best score and sorted top 10', () async {
-    final repo = await LocalScoreRepository.create();
+    final repo = LocalScoreRepository();
     for (var i = 1; i <= 12; i++) {
       await repo.submit(e('P$i', i * 10));
     }
@@ -21,7 +21,7 @@ void main() {
   });
 
   test('returns rank, or null when off the board', () async {
-    final repo = await LocalScoreRepository.create();
+    final repo = LocalScoreRepository();
     for (var i = 0; i < 10; i++) {
       await repo.submit(e('A', 100 + i));
     }
@@ -30,11 +30,34 @@ void main() {
   });
 
   test('accumulates coins and remembers name', () async {
-    final repo = await LocalScoreRepository.create();
+    final repo = LocalScoreRepository();
     await repo.addCoins(5);
     await repo.addCoins(7);
     expect(await repo.totalCoins(), 12);
     await repo.saveLastName('Julia');
     expect(await repo.lastName(), 'Julia');
+  });
+
+  test('renames one saved run and keeps it after a restart', () async {
+    final repo = LocalScoreRepository();
+    final run = ScoreEntry(
+      name: 'Climber',
+      meters: 80,
+      date: DateTime(2026, 12, 19, 10, 30, 15, 123),
+    );
+    await repo.submit(e('Ana', 120));
+    await repo.submit(run);
+    await repo.submit(e('Bo', 40));
+
+    await repo.rename(run, 'Julia');
+
+    // A new instance reads what was written to storage.
+    final top = await LocalScoreRepository().topScores();
+    expect(top.map((s) => (s.name, s.meters)), [
+      ('Ana', 120),
+      ('Julia', 80),
+      ('Bo', 40),
+    ]);
+    expect(top[1].date, run.date);
   });
 }

@@ -24,12 +24,15 @@ class HudOverlay extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ValueListenableBuilder(
-                        valueListenable: game.meters,
-                        builder: (_, m, _) => OutlinedText(
-                          '${m}m',
-                          size: 44,
-                          align: TextAlign.left,
+                      // Each counter repaints on its own, not the whole HUD.
+                      RepaintBoundary(
+                        child: ValueListenableBuilder(
+                          valueListenable: game.meters,
+                          builder: (_, m, _) => OutlinedText(
+                            '${m}m',
+                            size: 44,
+                            align: TextAlign.left,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -43,16 +46,18 @@ class HudOverlay extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        StatChip(
-                          child: Row(
-                            children: [
-                              const CoinIcon(size: 20),
-                              const SizedBox(width: 6),
-                              ValueListenableBuilder(
-                                valueListenable: game.coins,
-                                builder: (_, c, _) => Text('$c'),
-                              ),
-                            ],
+                        RepaintBoundary(
+                          child: StatChip(
+                            child: Row(
+                              children: [
+                                const CoinIcon(size: 20),
+                                const SizedBox(width: 6),
+                                ValueListenableBuilder(
+                                  valueListenable: game.coins,
+                                  builder: (_, c, _) => Text('$c'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -64,9 +69,9 @@ class HudOverlay extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    _BoostMeter(game: game),
+                    RepaintBoundary(child: _BoostMeter(game: game)),
                     const SizedBox(height: 8),
-                    _PowerUps(game: game),
+                    RepaintBoundary(child: _PowerUps(game: game)),
                   ],
                 ),
               ],

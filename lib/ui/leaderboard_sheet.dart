@@ -49,6 +49,13 @@ class _LeaderboardBodyState extends State<_LeaderboardBody> {
 
   OnlineLeaderboard get _online => widget.game.online;
 
+  // Each list is loaded once per opening of the sheet, not on every
+  // rebuild (switching tabs, sign-in status changes).
+  late final _local = widget.game.scores.topScores();
+  Future<List<Object?>>? _worldScores;
+  Future<List<Object?>> get _worldFuture =>
+      _worldScores ??= Future.wait([_online.topScores(), _online.myScore()]);
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -127,7 +134,7 @@ class _LeaderboardBodyState extends State<_LeaderboardBody> {
           ],
         ),
         OnlineStatus.signedIn => FutureBuilder(
-          future: Future.wait([_online.topScores(), _online.myScore()]),
+          future: _worldFuture,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
               return const _Loading();
@@ -171,7 +178,7 @@ class _LeaderboardBodyState extends State<_LeaderboardBody> {
 
   Widget _localList() {
     return FutureBuilder(
-      future: widget.game.scores.topScores(),
+      future: _local,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return const _Loading();

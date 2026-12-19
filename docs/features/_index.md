@@ -16,3 +16,5 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 ## shell
 
 ## performance
+
+- [[smooth-play]]: 60/120 fps, no per-frame garbage, instant start, idle engine off · `shipped`

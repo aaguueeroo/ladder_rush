@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
+import '../services/score_repository.dart';
 import 'leaderboard_sheet.dart';
 import 'widgets.dart';
 
@@ -17,6 +18,7 @@ class GameOverOverlay extends StatefulWidget {
 class _GameOverOverlayState extends State<GameOverOverlay> {
   final _name = TextEditingController();
   Future<int?>? _saving;
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -32,18 +34,23 @@ class _GameOverOverlayState extends State<GameOverOverlay> {
     super.dispose();
   }
 
-  String get _cleanName {
-    final n = _name.text.trim();
-    return n.isEmpty ? 'Climber' : (n.length > 14 ? n.substring(0, 14) : n);
-  }
-
   /// Saves once; every exit button goes through here.
-  Future<int?> _save() => _saving ??= widget.game.saveResult(_cleanName);
+  Future<int?> _save() =>
+      _saving ??= widget.game.saveResult(ScoreEntry.cleanName(_name.text));
 
+  /// Leaves the screen once, even on a double tap, and even if the save
+  /// fails: the run itself was already saved when it ended.
   Future<void> _then(VoidCallback action) async {
+    if (_leaving) return;
+    _leaving = true;
     FocusScope.of(context).unfocus();
-    await _save();
-    action();
+    try {
+      await _save();
+    } catch (_) {
+      // The name stays as it was; nothing else to do.
+    } finally {
+      action();
+    }
   }
 
   @override
@@ -119,7 +126,7 @@ class _GameOverOverlayState extends State<GameOverOverlay> {
               const SizedBox(height: 16),
               TextField(
                 controller: _name,
-                maxLength: 14,
+                maxLength: ScoreEntry.maxNameLength,
                 textCapitalization: TextCapitalization.words,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -156,7 +163,7 @@ class _GameOverOverlayState extends State<GameOverOverlay> {
                       textColor: Palette.uiInk,
                       onPressed: () async {
                         FocusScope.of(context).unfocus();
-                        final rank = await _save();
+                        final rank = await _save().catchError((_) => null);
                         if (!context.mounted) return;
                         showLeaderboard(
                           context,

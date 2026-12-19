@@ -12,6 +12,18 @@ import 'player.dart';
 final _paint = Paint();
 Paint _fill(Color c) => _paint..color = c;
 
+final _glow = AlphaRamp.of(Palette.uiCream);
+final _magnetPaint = Paint()
+  ..color = Palette.magnetRed
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = 8;
+final _rocketBody = Path()
+  ..moveTo(0, -16)
+  ..quadraticBezierTo(9, -6, 7, 8)
+  ..lineTo(-7, 8)
+  ..quadraticBezierTo(-9, -6, 0, -16)
+  ..close();
+
 class Coin extends Pickup {
   Coin(int lane, double h) : super(lane: lane, h: h);
 
@@ -28,12 +40,12 @@ class Coin extends Pickup {
   Color get debrisColor => Palette.coin;
 
   /// Magnet: drift towards the climber when close enough.
-  void attractTo(Player player) {
+  void attractTo(Player player, double dt) {
     final dx = player.centerX - x0;
     final dy = game.distance - h;
     final dist = math.sqrt(dx * dx + dy * dy);
     if (dist > kMagnetRadius || dist < 1) return;
-    final pull = 1 / 60 * 9;
+    final pull = 1 - math.exp(-kMagnetPullRate * dt);
     x0 += dx * pull;
     h += dy * pull;
   }
@@ -108,11 +120,7 @@ class PowerUp extends Pickup {
     canvas.translate(0, bob);
     // Glowing bubble.
     final glow = 0.5 + 0.5 * math.sin(game.elapsed * 6);
-    canvas.drawCircle(
-      Offset.zero,
-      26,
-      _fill(Palette.uiCream.withValues(alpha: 0.25 + 0.2 * glow)),
-    );
+    canvas.drawCircle(Offset.zero, 26, _fill(_glow.at(0.25 + 0.2 * glow)));
     canvas.drawCircle(Offset.zero, 21, _fill(Palette.uiCream));
     switch (kind) {
       case PowerUpKind.helmet:
@@ -132,19 +140,23 @@ class PowerUp extends Pickup {
           _fill(Palette.coinEdge),
         );
       case PowerUpKind.magnet:
-        final p = Paint()
-          ..color = Palette.magnetRed
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 8;
         canvas.drawArc(
           const Rect.fromLTWH(-11, -10, 22, 22),
           0,
           math.pi,
           false,
-          p,
+          _magnetPaint,
         );
-        canvas.drawLine(const Offset(-11, 1), const Offset(-11, -10), p);
-        canvas.drawLine(const Offset(11, 1), const Offset(11, -10), p);
+        canvas.drawLine(
+          const Offset(-11, 1),
+          const Offset(-11, -10),
+          _magnetPaint,
+        );
+        canvas.drawLine(
+          const Offset(11, 1),
+          const Offset(11, -10),
+          _magnetPaint,
+        );
         canvas.drawRect(
           const Rect.fromLTWH(-15, -15, 8, 6),
           _fill(Palette.magnetSteel),
@@ -154,13 +166,7 @@ class PowerUp extends Pickup {
           _fill(Palette.magnetSteel),
         );
       case PowerUpKind.rocket:
-        final body = Path()
-          ..moveTo(0, -16)
-          ..quadraticBezierTo(9, -6, 7, 8)
-          ..lineTo(-7, 8)
-          ..quadraticBezierTo(-9, -6, 0, -16)
-          ..close();
-        canvas.drawPath(body, _fill(Palette.magnetSteel));
+        canvas.drawPath(_rocketBody, _fill(Palette.magnetSteel));
         canvas.drawCircle(const Offset(0, -4), 3.5, _fill(Palette.overalls));
         canvas.drawRect(
           const Rect.fromLTWH(-11, 2, 5, 8),

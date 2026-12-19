@@ -5,10 +5,23 @@ import '../game/palette.dart';
 import 'leaderboard_sheet.dart';
 import 'widgets.dart';
 
-class MenuOverlay extends StatelessWidget {
+class MenuOverlay extends StatefulWidget {
   const MenuOverlay({super.key, required this.game});
 
   final LadderRushGame game;
+
+  @override
+  State<MenuOverlay> createState() => _MenuOverlayState();
+}
+
+class _MenuOverlayState extends State<MenuOverlay> {
+  LadderRushGame get game => widget.game;
+
+  /// Read once each time the menu opens, not on every rebuild.
+  late final _stats = Future.wait([
+    game.scores.bestScore(),
+    game.scores.totalCoins(),
+  ]);
 
   @override
   Widget build(BuildContext context) {
@@ -42,10 +55,7 @@ class MenuOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               FutureBuilder(
-                future: Future.wait([
-                  game.scores.bestScore(),
-                  game.scores.totalCoins(),
-                ]),
+                future: _stats,
                 builder: (context, snap) {
                   final best = snap.data?[0] ?? 0;
                   final coins = snap.data?[1] ?? 0;

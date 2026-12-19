@@ -40,7 +40,8 @@ works because it builds only the active architecture.
 - **Fair generation:** a row never blocks all three ladders, and rows are
   always far enough apart to cross two ladders (see `test/spawner_test.dart`).
 - **Pickups:**
-  - coins; 25 in a row fire a rocket boost;
+  - coins; every 25 collected outside a boost fire a rocket boost (the count
+    carries across misses and resets each run);
   - helmet: absorbs one hit;
   - magnet: pulls in nearby coins;
   - rocket: 3 s of fast, invulnerable climbing that smashes obstacles.
@@ -54,17 +55,44 @@ works because it builds only the active architecture.
 
 ```
 lib/
-  main.dart                    app, swipe input, overlays
+  main.dart                    app, overlays
   game/
     ladder_rush_game.dart      game loop, state, collisions, scoring
     config.dart                every tuning number
     spawner.dart               obstacle and pickup generation (pure Dart)
     palette.dart               every colour
-    components/                building, sky, player, obstacles, pickups
+    components/                building (facade_art.dart: its cached
+                               images), sky, player, obstacles, pickups
   services/score_repository.dart   leaderboard (local; interface ready for online)
-  ui/                          menu, HUD, pause, game over, leaderboard
+  ui/                          menu, HUD, pause, game over, leaderboard,
+                               swipe input
 docs/ASSETS.md                 image-generator prompts for replacement art
 ```
+
+## Release signing (Android)
+
+Release builds are signed with the upload key named in `android/key.properties`.
+Without that file they fall back to the debug key, which the Play Store rejects.
+Neither the file nor the keystore is ever committed (both are gitignored).
+
+1. Create the upload keystore once, and keep it and its passwords somewhere safe
+   outside the repo (losing it means you can't publish updates):
+
+   ```bash
+   keytool -genkey -v -keystore ~/keys/ladder_rush_upload.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+
+2. Create `android/key.properties`:
+
+   ```properties
+   storePassword=<keystore password>
+   keyPassword=<key password>
+   keyAlias=upload
+   storeFile=/Users/<you>/keys/ladder_rush_upload.jks
+   ```
+
+3. `flutter build appbundle --release` now signs with it.
 
 ## Next steps
 
