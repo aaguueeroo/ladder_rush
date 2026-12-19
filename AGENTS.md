@@ -32,6 +32,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 - **Build side effects:** `ios/Runner.xcodeproj/project.pbxproj` and `ios/Podfile.lock` can change on iOS builds; restore them unless a feature changed them on purpose.
 - **iOS builds:** run with `export LANG=en_US.UTF-8` (CocoaPods fails without UTF-8). Simulator builds are arm64 only (`ARCHS[sdk=iphonesimulator*] = arm64`). Minimum iOS 15.
 - **Bundle / application id:** iOS `es.aaguueeroo.ladderRush`, Android `es.aaguueeroo.ladder_rush`.
+- **Installing on a real iPhone:** `flutter build ios --release`, then `xcrun devicectl device install app --device <udid> build/ios/iphoneos/Runner.app`. Not `flutter install`: it uninstalls first, which deletes the player's progress.
 - **Android:** `adb` and `emulator` are in `~/Library/Android/sdk/`.
 - **Rewarded videos are off** (`AdsConfig.enabled` in `lib/services/ads_config.dart`) until the real AdMob IDs exist. `--dart-define=ADS=true` turns them on with Google's test videos, to test the video flows.
 - **Consent testing:** `--dart-define=ADS=true --dart-define=CONSENT_EEA=true` shows the EEA consent form and "Privacy choices" anywhere (resets consent each launch).
