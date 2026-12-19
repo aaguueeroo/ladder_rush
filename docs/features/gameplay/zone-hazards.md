@@ -15,7 +15,7 @@ Each altitude zone after STREET brings **one new hazard**, so climbing higher fe
 | Zone | From | Hazard | How it works | How to beat it |
 |---|---|---|---|---|
 | DOWNTOWN | 150 m | **Window-washer cradle** | a platform on two ropes, one column wide, sliding slowly sideways across the facade (90 u/s), reversing at the edges; blocks the ladder it's over | change column around it; it never moves faster than a lane change |
-| SKYLINE | 400 m | **Gust** | leaves streak across one side of the screen for 0.9 s (warning), then the wind pushes the climber one ladder toward the other side, unless already at that edge | swipe against it during the warning: the climber leans in and holds; or use the push |
+| SKYLINE | 400 m | **Gust** | leaves streak across one side of the screen for 0.9 s (warning), then the wind pushes the climber one column toward the other side, unless already at that edge | swipe against it during the warning: the climber leans in and holds; or use the push |
 | SUNSET HEIGHTS | 900 m | **Neon sign** | a sign over two columns that flickers on and off (on 0.8 s, off 0.8 s); it hurts only when lit | pass it while it's dark, or change to the free ladder |
 | NIGHT TOWER | 1,600 m | **Power line** | a cable across all three columns at hand height, with sparks | jump over it (like bare wall on all ladders, but shown as a cable) |
 | STRATOSPHERE | 2,600 m | **Space junk** | a falling satellite part with a shadow ring on the target column 1.0 s before it arrives (time-to-impact, like the pot) | change column |
