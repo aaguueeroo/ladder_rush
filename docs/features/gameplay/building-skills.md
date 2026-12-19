@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-19
 ---
 
@@ -436,6 +436,48 @@ Inside the teaser well, under its row, full width:
 - `Palette.skillStamina #D2E3BC`, `skillStrength #FFCEB6`, `skillAgility #C1DAE3`, `skillIncome #FFE5A7` (table above).
 - `SkillButton` (`lib/ui/widgets.dart`, from the `SquareIconButton` surface and the tokens above) and `SkillsRow` (`lib/ui/skills_row.dart`, the menu and game over; it owns buying, the shake, the toast and the coin flight). The skills' words are in `lib/ui/skill_copy.dart`.
 - The grip bar component; the long-gap sign and the broken cornice in the bare-wall art; the **Hang** pose in `ClimberArt`.
+
+## Screens
+
+![Menu with the skills row, iPhone 17e](building-skills-screens/01-menu-17e.png)
+
+Menu with the skills row, iPhone 17e. iOS simulator.
+
+![Short of coins: Need 10 more](building-skills-screens/02-menu-need-more-promax.png)
+
+Short of coins: Need 10 more. iOS simulator.
+
+![Shop, SKILLS tab](building-skills-screens/03-shop-skills.png)
+
+Shop, SKILLS tab. iOS simulator.
+
+![GRIP LOW](building-skills-screens/04-grip-low.png)
+
+GRIP LOW. iOS simulator.
+
+![Game over: ran out of grip, Stamina suggested](building-skills-screens/05-ran-out-of-grip-gameover.png)
+
+Game over: ran out of grip, Stamina suggested. iOS simulator.
+
+![A long gap too far for this Strength](building-skills-screens/06-long-gap-sign-too-far.png)
+
+A long gap too far for this Strength. iOS simulator.
+
+![BIG JUMP!](building-skills-screens/07-big-jump.png)
+
+BIG JUMP!. iOS simulator.
+
+![Game over: a jump too far, Strength suggested](building-skills-screens/08-too-far-gameover-strength-arrow.png)
+
+Game over: a jump too far, Strength suggested. iOS simulator.
+
+![Cleared screen with the skills line](building-skills-screens/09-cleared-corner-house.png)
+
+Cleared screen with the skills line. iOS simulator.
+
+![All four skills at MAX](building-skills-screens/10-menu-all-max.png)
+
+All four skills at MAX. iOS simulator.
 
 ## How to test
 
