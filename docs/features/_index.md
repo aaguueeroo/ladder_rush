@@ -11,7 +11,12 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 
 ## gameplay
 
+- [[zone-hazards]]: one new hazard per altitude zone · `in-progress`
+
 ## progression
+
+- [[achievements]]: 24 trophies with coin rewards, platform achievements · `in-progress`
+- [[weekly-climb]]: a seeded weekly building with a twist and weekly goals · `in-progress`
 
 ## shell
 
