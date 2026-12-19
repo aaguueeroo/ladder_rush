@@ -20,6 +20,9 @@ enum ClimberPose {
 
   /// Knocked off the wall, arms and legs in a star.
   fall,
+
+  /// On a rooftop, both hands up.
+  cheer,
 }
 
 /// Draws a climber in any [ClimberLook], seen from behind, flat against
@@ -129,6 +132,8 @@ class ClimberArt {
         _set(-22, -16, 22, -16, -12, 24, 12, 24);
       case ClimberPose.fall:
         _set(-24, -30, 24, -26, -15, 28, 15, 24);
+      case ClimberPose.cheer:
+        _set(-18, -40, 18, -40, -9, 28, 9, 28);
     }
   }
 

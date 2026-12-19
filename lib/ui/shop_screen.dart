@@ -27,64 +27,16 @@ Future<void> showShop(
   bool showcase = false,
 }) {
   game.progress.markUnlocksSeen();
-  return Navigator.of(context).push(_ShopRoute(game, showcase: showcase));
+  return Navigator.of(context).push(
+    FullScreenRoute(
+      builder: (_) => _ShopScreen(game: game, showcase: showcase),
+      feedback: game.feedback,
+    ),
+  );
 }
 
 /// A tap on something too expensive: a soft boop, never a buzzer.
 void _cantAfford(ParkourRushGame game) => game.feedback.play(Sfx.cantAfford);
-
-class _ShopRoute extends PageRoute<void> with SheetSounds<void> {
-  _ShopRoute(this.game, {required this.showcase});
-
-  final ParkourRushGame game;
-  final bool showcase;
-
-  @override
-  bool get opaque => false;
-
-  @override
-  GameFeedback get feedback => game.feedback;
-
-  @override
-  Color get barrierColor => Palette.scrim;
-
-  @override
-  String? get barrierLabel => null;
-
-  @override
-  bool get maintainState => true;
-
-  @override
-  Duration get transitionDuration => Motion.dialogIn;
-
-  @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
-
-  @override
-  Widget buildPage(context, animation, secondaryAnimation) =>
-      _ShopScreen(game: game, showcase: showcase);
-
-  @override
-  Widget buildTransitions(context, animation, secondaryAnimation, child) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-    );
-    final fade = FadeTransition(opacity: curved, child: child);
-    if (reduceMotionOf(context) ||
-        animation.status == AnimationStatus.reverse) {
-      return fade;
-    }
-    return AnimatedBuilder(
-      animation: curved,
-      child: fade,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, 24 * (1 - curved.value)),
-        child: child,
-      ),
-    );
-  }
-}
 
 enum _Tab { upgrades, climbers }
 
@@ -651,7 +603,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     final note = !p.owns(c.id) && c.supporterOnly
         ? 'Only in the Supporter Pack'
         : freeAtZone != null && !p.owns(c.id)
-        ? 'Or reach ${kZones[freeAtZone].name} to get it free'
+        ? 'Or reach ${kZones[freeAtZone].name} in a Weekly Climb'
         : null;
     return Stack(
       children: [
@@ -857,7 +809,8 @@ class _ClimberCard extends StatelessWidget {
     } else if (c.freeAtZone != null) {
       spoken =
           '${c.name}, ${formatCount(c.price)} coins or reach '
-          '${sentenceCase(kZones[c.freeAtZone!].name)}, locked';
+          '${sentenceCase(kZones[c.freeAtZone!].name)} in a Weekly Climb, '
+          'locked';
     } else {
       spoken = '${c.name}, ${formatCount(c.price)} coins, locked';
     }

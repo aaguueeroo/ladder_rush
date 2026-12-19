@@ -19,7 +19,7 @@ String missionDescription(Mission m) {
       'Launch the rocket ${count('once', '$n times')} in one climb',
     MissionType.helmets =>
       'Get saved by a helmet ${count('once', '$n times')} in total',
-    MissionType.newZone => 'Reach ${kZones[m.zone].name} for the first time',
+    MissionType.newZone => 'Reach ${kZones[m.zone].name} in a Weekly Climb',
     MissionType.climbs => 'Play $n ${count('climb', 'climbs')} in total',
     MissionType.totalHeight => 'Climb ${n}m in total',
     MissionType.gusts => 'Ride out $n ${count('gust', 'gusts')} in one climb',

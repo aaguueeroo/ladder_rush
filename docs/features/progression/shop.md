@@ -95,7 +95,7 @@ Four cards, 12 apart: Magnet time, Rocket time, Rocket fuel, Lucky finds. Each c
 8
 [Name: OutlinedText 26 cream]
 4
-[Only when there is one: 13 w800 cream on an ink 60% pill: "Or reach STRATOSPHERE to get it free"]
+[Only when there is one: 13 w800 cream on an ink 60% pill: "Or reach STRATOSPHERE in a Weekly Climb"]
 16
 [Grid: 3 columns, 12 gap; cards with a 0.8 aspect ratio, cream, 3 px ink border, radius 18:
    a thumbnail (the climber's top half, 1.2×) in a creamDeep circle 72
@@ -210,7 +210,7 @@ Lucky finds shows only the chance in the card: it is the number players feel, an
 | Flavour line | | Does the best climbing after dark. | 40 |
 | Name | | Astronaut | 14 |
 | Flavour line | | Thinks the sky is only the warm-up. | 40 |
-| Preview pill | Astronaut, locked | Or reach STRATOSPHERE to get it free | 40 |
+| Preview pill | Astronaut, locked | Or reach STRATOSPHERE in a Weekly Climb | 40 |
 | Card status | in use | In use | 10 |
 | Card status | owned | Owned | 10 |
 | Price chip | locked | (coin icon) {price} | 7 |
@@ -221,7 +221,7 @@ Lucky finds shows only the chance in the card: it is the number players feel, an
 | Toast | Astronaut unlocked by reaching STRATOSPHERE (on the next menu) | Astronaut unlocked! | 30 |
 | Screen reader: card | in use / owned | {name}, in use / {name}, owned | |
 | Screen reader: card | locked | {name}, {price} coins, locked | |
-| Screen reader: Astronaut card | locked | Astronaut, 10,000 coins or reach Stratosphere, locked | |
+| Screen reader: Astronaut card | locked | Astronaut, 10,000 coins or reach Stratosphere in a Weekly Climb, locked | |
 | Screen reader: BUY | | Buy {name} for {price} coins | |
 | Screen reader: NEED MORE | | Need {n} more coins, dimmed | |
 | Screen reader: SELECT | | Select {name} | |

@@ -28,7 +28,7 @@ Future<ParkourRushGame> topSpeedClimb(WidgetTester tester) async {
   final game = await pumpGame(tester);
   useSmallPhone(tester);
   await tester.pump();
-  game.startRun(startMeters: 8000);
+  game.startRun(startMeters: 8000, on: endless);
   await emptyWorld(tester, game);
   await advance(tester, game, 0.2);
   expect(game.speed, closeTo(760, 1));
@@ -162,7 +162,7 @@ void main() {
       final game = await pumpGame(tester);
       useSmallPhone(tester);
       await tester.pump();
-      game.startRun(startMeters: 8000);
+      game.startRun(startMeters: 8000, on: endless);
       game.spawner.reset(
         fromHeight: game.distance,
         seed: 7,
@@ -203,7 +203,7 @@ void main() {
       bool fromLeft = true,
     }) async {
       final game = await pumpGame(tester);
-      game.startRun(startMeters: 500);
+      game.startRun(startMeters: 500, on: endless);
       await emptyWorld(tester, game);
       final gust = Gust(game.distance + kFloorHeight * 6, fromLeft: fromLeft);
       game.world.add(gust);
@@ -269,7 +269,7 @@ void main() {
   testWidgets('a neon sign only hurts while lit; passing it dark counts '
       'once it is behind the climber, unhurt', (tester) async {
     final game = await pumpGame(tester);
-    game.startRun(startMeters: 1000);
+    game.startRun(startMeters: 1000, on: endless);
     await emptyWorld(tester, game);
     game.speed = climbSpeedFor(1000);
     // Lands on the climber's column (1) while dark: lit 0.8 s from phase
@@ -312,7 +312,7 @@ void main() {
       final game = await pumpGame(tester);
       // Many starts, many first rows.
       for (var run = 0; run < 40; run++) {
-        game.startRun(startMeters: startMeters);
+        game.startRun(startMeters: startMeters, on: endless);
         for (var f = 0; f < 3; f++) {
           await advance(tester, game, 1 / 60);
           final early = game.world.children.whereType<Entity>().where(
@@ -355,7 +355,7 @@ void main() {
     game.events.listen((e) {
       if (e is HazardHintShown) hints.add(e);
     });
-    game.startRun(startMeters: 1700);
+    game.startRun(startMeters: 1700, on: endless);
     await emptyWorld(tester, game);
     for (var i = 0; i < 2; i++) {
       game.world.add(PowerLine(game.topHeight + kFloorHeight));
@@ -380,7 +380,9 @@ void main() {
     final generator = MissionGenerator(math.Random(3));
     Set<MissionType> offered(int bestZone) => {
       for (var i = 0; i < 300; i++)
-        ...generator.newSet(rank: 3, bestZone: bestZone).map((m) => m.type),
+        ...generator
+            .newSet(rank: 3, bestZone: bestZone, roofMeters: 800)
+            .map((m) => m.type),
     };
     expect(offered(1), isNot(contains(MissionType.gusts)));
     expect(offered(1), isNot(contains(MissionType.neonSigns)));

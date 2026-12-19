@@ -16,7 +16,8 @@ void main() {
       'it ends, and ends with its own sound', (tester) async {
     final feedback = FakeFeedback();
     final game = await pumpGame(tester, feedback: feedback);
-    game.startRun();
+    // Endless, so no roof ends the climb before the magnet does.
+    game.startRun(on: endless);
     await emptyWorld(tester, game);
     game.invulnerableFor = 60;
     game.giveMagnet();

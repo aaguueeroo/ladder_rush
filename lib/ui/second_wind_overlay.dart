@@ -177,7 +177,13 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
   Widget build(BuildContext context) {
     final o = offer;
     if (o == null) return const SizedBox.shrink();
-    final toBest = o.toBest;
+    // On a building the roof is the goal; in a weekly climb, the best.
+    final toRoof = o.toRoof;
+    final distance = toRoof != null
+        ? '${toRoof}m to the roof'
+        : o.toBest == null
+        ? null
+        : '${o.toBest}m to your best';
     final paused = MediaQuery.accessibleNavigationOf(context);
     final reduce = reduceMotionOf(context);
     final curve = CurvedAnimation(
@@ -214,10 +220,10 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
               Center(child: _ringView(paused)),
               const SizedBox(height: 16),
               OutlinedText('${o.meters}m', size: 32, color: Palette.uiAccent),
-              if (toBest != null) ...[
+              if (distance != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  '${toBest}m to your best',
+                  distance,
                   textAlign: TextAlign.center,
                   style: bodyTextStyle,
                 ),

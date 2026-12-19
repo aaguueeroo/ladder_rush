@@ -139,15 +139,21 @@ class ProgressStore extends ChangeNotifier
     } catch (e) {
       if (kDebugMode) debugPrint('Loading progress failed: $e');
     }
+    final fitted = p.fitMissions();
+    if (fitted != null) p = fitted;
     final needsMissions = p.missions.isEmpty;
     if (needsMissions) {
       p = p.copyWith(
-        missions: _generator.newSet(rank: p.rank, bestZone: p.stats.bestZone),
+        missions: _generator.newSet(
+          rank: p.rank,
+          bestZone: p.stats.bestZone,
+          roofMeters: p.building.roofMeters,
+        ),
       );
     }
     _value = p;
     _loaded = true;
-    if (needsMissions) _save();
+    if (needsMissions || fitted != null) _save();
     notifyListeners();
   }
 
@@ -210,6 +216,9 @@ class ProgressStore extends ChangeNotifier
   /// The shop was opened: clears the SHOP dot (free unlocks and newly
   /// affordable items).
   void markUnlocksSeen() => _update((p) => p.seeShop());
+
+  /// The city map played the latest clear: clears the MAP tag's dot.
+  void markMapClearSeen() => _update((p) => p.seeMapClear());
 
   // ----------------------------------------------------- runs, missions
 

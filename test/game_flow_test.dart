@@ -20,7 +20,7 @@ void main() {
           const Progress(tutorialDone: true, playerName: 'Bo'),
         ),
       );
-      game.startRun();
+      game.startRun(on: endless);
       await crashAt(tester, game, 100);
 
       // No button on the game-over screen was tapped.
@@ -34,7 +34,7 @@ void main() {
     ) async {
       final scores = FakeScoreRepository();
       final game = await pumpGame(tester, scores: scores);
-      game.startRun();
+      game.startRun(on: endless);
       await crashAt(tester, game, 80);
       expect(scores.entries.single.name, 'Climber');
       expect(await game.lastRunRank(), 1);
@@ -43,7 +43,7 @@ void main() {
       expect(scores.entries.map((e) => (e.name, e.meters)), [('Ana', 80)]);
       expect(game.progress.value.playerName, 'Ana');
 
-      game.startRun();
+      game.startRun(on: endless);
       await crashAt(tester, game, 60);
       await game.renamePlayer('Bea');
       expect(scores.entries.map((e) => e.name), ['Bea', 'Bea']);
@@ -54,11 +54,14 @@ void main() {
     ) async {
       final scores = FakeScoreRepository(best: 50);
       final game = await pumpGame(tester, scores: scores);
+      // The endless building shows the records.
+      game.startRun(on: endless);
+      await tester.pump();
       expect(_myBestLine(game), 50 * kUnitsPerMeter);
 
-      game.startRun();
       await crashAt(tester, game, 100);
-      game.startRun();
+      game.startRun(on: endless);
+      await tester.pump();
 
       expect(_myBestLine(game), 100 * kUnitsPerMeter);
     });
@@ -68,7 +71,7 @@ void main() {
     tester,
   ) async {
     final game = await pumpGame(tester);
-    game.startRun();
+    game.startRun(on: endless);
     game.player.boostTime = 1 / 120;
     await blockClimber(tester, game);
 
@@ -85,7 +88,7 @@ void main() {
 
   testWidgets('quitting from pause banks the coins collected', (tester) async {
     final game = await pumpGame(tester);
-    game.startRun();
+    game.startRun(on: endless);
     for (var i = 0; i < 7; i++) {
       game.collectCoin();
     }
@@ -103,12 +106,12 @@ void main() {
       FakeProgressRepository(const Progress(tutorialDone: true), gate),
     );
     final game = await pumpGame(tester, progress: progress);
-    game.startRun();
+    game.startRun(on: endless);
     expect(game.status.value, GameStatus.menu);
 
     gate.complete();
     await tester.runAsync(() => progress.ready);
-    game.startRun();
+    game.startRun(on: endless);
     expect(game.status.value, GameStatus.playing);
     expect(game.inTutorial, isFalse);
   });

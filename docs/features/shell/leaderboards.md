@@ -91,11 +91,11 @@ English only. Heights: "612m". `{n}` marks a number. The menu button that opens 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | MY BEST, empty | no climbs on this phone | No climbs yet. Your best climbs show up here. | 2 lines |
-| WORLD, signed out, iOS | | Sign in to Game Center to see the world's best climbers. | 3 lines |
-| WORLD, signed out, Android | | Sign in to Google Play Games to see the world's best climbers. | 3 lines |
+| WORLD, signed out, iOS | | Sign in to Game Center to see the best Weekly Climbs in the world. | 3 lines |
+| WORLD, signed out, Android | | Sign in to Google Play Games to see the best Weekly Climbs in the world. | 3 lines |
 | Button | signed out | SIGN IN | 10 |
 | WORLD, no connection | loading fails | Can't load world scores right now. Check your connection and try again. | 3 lines |
-| WORLD, no scores | the list comes back empty | No world scores yet. Yours could be the first. | 3 lines |
+| WORLD, no scores | the list comes back empty | No world scores yet. Do a Weekly Climb and be the first. | 3 lines |
 | Button | no connection or no scores | TRY AGAIN | 10 |
 
 ### Building markers

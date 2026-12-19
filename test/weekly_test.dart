@@ -247,6 +247,19 @@ void main() {
       expect(game.tuning.coinsForBoost, greaterThan(15));
     });
 
+    testWidgets('a weekly climb submits its height to the world '
+        'leaderboard', (tester) async {
+      final clock = _Clock(_mondayWith(WeeklyTwist.goldRush));
+      final progress = _store(clock);
+      await progress.ready;
+      final online = FakeOnlineLeaderboard();
+      final game = await pumpGame(tester, progress: progress, online: online);
+      game.startRun(startMeters: 40, weekly: true);
+      await emptyWorld(tester, game);
+      await crashAt(tester, game, 42);
+      expect(online.submitted, [game.lastResult!.meters]);
+    });
+
     testWidgets('Gold Rush: picked-up coins count 1.5', (tester) async {
       final clock = _Clock(_mondayWith(WeeklyTwist.goldRush));
       final progress = _store(clock);
