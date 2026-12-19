@@ -14,6 +14,7 @@ From death to running again takes **one tap**.
 
 - The game-over screen shows, top to bottom: the cause ("Bonked by a flower pot"), the height, "NEW BEST!" or "Xm to your best", coins earned this run (run coins + close-call, zone and mission coins), the missions panel with this run's progress (see [[missions-and-rank]]), a big **PLAY AGAIN** button, then two round icon buttons: **Scores** and **Home**.
 - The score counts up (0.6 s), a progress-to-best bar fills alongside and turns gold on a new best (with confetti); coins count up, or "No coins this time".
+- **The climb's coins go into the wallet, visibly.** The panel shows the coin balance (a `CoinChip`) as it was before the climb. After the coins row counts up, its coins fly into the balance, which counts up as they land; the ×2 (video or supporter) and a rank-up's coins fly in the same way. A tap on the score (skip) or reduce motion shows the final balance with a count-up and no flight. PLAY AGAIN works at any moment: a flight in progress never blocks it, and the coins are already saved.
 - Taps are ignored for the first 0.3 s after the screen appears, so a swipe in progress can't hit PLAY AGAIN.
 - No name field. The name is asked **once**, in a small dialog, the first time a run makes the on-phone top 10 and no name is stored. The default is the Game Center / Play Games alias when signed in, else empty ("Climber" if left empty). It can be changed in [[settings-and-sound]]; renaming updates past on-phone entries made under the old name.
 - The run is saved when it ends (best, on-phone top 10, world leaderboard, coins), whatever the player taps next.
@@ -180,6 +181,8 @@ Second Wind offer with the ring at 5. iPhone 18 Pro, iOS simulator.
 - Die: PLAY AGAIN is tappable within 1.2 s of impact; one tap starts a new run.
 - First top-10 run on a fresh install asks the name once; later runs never ask.
 - Close the app on the game-over screen, reopen: the best is kept.
+- Die with coins: the balance chip shows the old balance, the coins row counts up, then its coins fly into the balance, which ends on old balance + climb coins (+ the ×2 and rank-up coins). Home: the menu chip shows the same number.
+- Tap PLAY AGAIN while coins are flying: the climb starts at once, and the next game over's balance chip starts from the right total.
 - Design: a tap on the score skips the count-ups. A new best fills the bar gold, with the chip and confetti (no confetti with reduce motion).
 - Design: the cause text is `#C62828`. The first run ever hides the bar. A run with no coins says so instead of "+0".
 - Design: the name dialog on an iPhone SE with the keyboard open shows the field, SAVE and "Not now" without scrolling, and Return saves.

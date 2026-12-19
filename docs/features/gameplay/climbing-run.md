@@ -29,6 +29,13 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 
 **Altitude zones** (`kZones` in config): STREET 0 m, DOWNTOWN 150 m, SKYLINE 400 m, SUNSET HEIGHTS 900 m, NIGHT TOWER 1,600 m, STRATOSPHERE 2,600 m. Crossing a zone start shows a 1.6 s banner ("SKYLINE · 400 m"), plays `zone`, a medium haptic, and awards **25 × zone index** coins. Every 100 m that isn't a zone start: a small floating "100 m", a light haptic and `milestone`. The best zone ever reached is saved in the stats.
 
+**Every reward lands in the coin chip** (the player sees where the coins go). Coins picked up keep their sparkle and the chip's bump. Every other reward flies into the HUD coin chip with `CoinFly`, and the chip holds its old number until the coins land:
+- **zone bonus:** from the zone banner's "+{n}" line, as the banner settles;
+- **trophy and weekly goal:** from the toast's coin amount, when the toast is fully in;
+- **close call:** a short flight of a few coins from the pop text above the climber;
+- **tutorial reward:** from the "You're ready!" banner (as before).
+Flights never take input, never cover the climber's next floors for long, and stop with the climb (pause, death, Second Wind): coins in the air land at once. Reduce motion: no flights, the chip counts up.
+
 **Second Wind** (revive, the future rewarded-ad hook). On death outside the tutorial, once per run and only when the run reached at least **50 m**, a "SECOND WIND?" dialog appears 0.7 s into the fall, with a **5 s** countdown ring, the height and "Xm to your best" when it applies, and "Continue · 200 coins" (disabled with "you have N" when banked + run coins < 200; the cost is taken from banked coins first, then the run's) and "No thanks". If the player can't afford it, the dialog is skipped. Accept: every hazard between 1 floor below and 3 floors above the climber is removed, **2.0 s** invulnerability, a 3-2-1 countdown (0.5 s per beat), then the run continues. Timeout or "No thanks": game over. In Part 2 a "Watch ad" option joins the coin button.
 
 **Pause and resume.** Pause (button, P/Esc, or the app going to the background) freezes everything. Resume shows a 3-2-1 countdown (0.5 s per beat) before the climb continues.
@@ -324,7 +331,9 @@ Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
 
 - Unit tests: `isCloseCall` for each hazard type, with timings just under and just over each threshold; combo increments within 4 s, resets after, caps at ×5; spawner fairness tests still pass.
 - Start a run at 390 m (debug start meters) and see the SKYLINE banner fire once at 400 m with the coins.
-- Dodge a blocker late: "CLOSE CALL!" pops and coins go up by 2; a second one within 4 s shows "×2".
+- Dodge a blocker late: "CLOSE CALL!" pops, coins fly from it into the chip and it goes up by 2; a second one within 4 s shows "×2".
+- Start at 390 m: at 400 m the banner's "+50" flies into the chip, which shows the old count until the coins land. A trophy toast and a weekly goal do the same from their coin amount.
+- Pause or die while coins are flying: they land at once and the chip shows the exact total. Reduce motion: no flights, the chip counts up.
 - Die with 200+ coins: Second Wind appears, accept it, the countdown runs, the run continues with nothing on top of the climber; die again: game over directly.
 - Pause and resume: 3-2-1 before moving.
 - Design: no warning blinks faster than 3 times a second. At top speed (debug start at 2,500 m) the pot's red column shows at least 0.85 s before impact.
