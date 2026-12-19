@@ -95,6 +95,12 @@ class ClimberPainter extends CustomPainter {
       old.look != look || old.scale != scale;
 }
 
+/// What a preview box must hold, in art units: the climber is drawn about
+/// its centre and reaches 41.5 up (raised hand) and 38 down (boots), so
+/// 2 × 46 keeps the resting climber whole with a little air. A jump may
+/// still lift the hand past the top for a moment.
+const _climberHeight = 92.0;
+
 /// A short ladder with the climber idling on it: the shop's brick wall
 /// (by default) or the Supporter Pack's `creamDeep` well.
 class ClimberPreview extends StatefulWidget {
@@ -114,6 +120,9 @@ class ClimberPreview extends StatefulWidget {
 
   /// Each change is one jump.
   final ValueListenable<int> jumps;
+
+  /// The largest scale; smaller when the box is too short for the climber
+  /// (raised hand to boots, with room for the jump).
   final double scale;
   final int rungs;
   final Color background;
@@ -190,19 +199,27 @@ class _ClimberPreviewState extends State<ClimberPreview>
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(inner),
-          child: CustomPaint(
-            painter: _LadderPainter(widget.scale, widget.rungs),
-            foregroundPainter: ClimberPainter(
-              widget.look,
-              scale: widget.scale,
-              motion: _motion,
-            ),
-            child: widget.sparkles
-                ? CustomPaint(
-                    painter: _SparklePainter(_idle, widget.scale),
-                    child: const SizedBox.expand(),
-                  )
-                : const SizedBox.expand(),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final scale = math.min(
+                widget.scale,
+                box.maxHeight / (_climberHeight * kClimberDrawScale),
+              );
+              return CustomPaint(
+                painter: _LadderPainter(scale, widget.rungs),
+                foregroundPainter: ClimberPainter(
+                  widget.look,
+                  scale: scale,
+                  motion: _motion,
+                ),
+                child: widget.sparkles
+                    ? CustomPaint(
+                        painter: _SparklePainter(_idle, scale),
+                        child: const SizedBox.expand(),
+                      )
+                    : const SizedBox.expand(),
+              );
+            },
           ),
         ),
       ),

@@ -18,21 +18,22 @@ import 'widgets.dart';
 
 /// The shop: upgrades and climbers bought with coins. Opening it clears
 /// the menu's SHOP dot.
-/// [climbers] opens it on the Climbers tab (store screenshots).
+/// [showcase] opens it on the Climbers tab scrolled to show every card
+/// above the pinned button (store screenshots).
 Future<void> showShop(
   BuildContext context,
   LadderRushGame game, {
-  bool climbers = false,
+  bool showcase = false,
 }) {
   game.progress.markUnlocksSeen();
-  return Navigator.of(context).push(_ShopRoute(game, climbers: climbers));
+  return Navigator.of(context).push(_ShopRoute(game, showcase: showcase));
 }
 
 class _ShopRoute extends PageRoute<void> {
-  _ShopRoute(this.game, {required this.climbers});
+  _ShopRoute(this.game, {required this.showcase});
 
   final LadderRushGame game;
-  final bool climbers;
+  final bool showcase;
 
   @override
   bool get opaque => false;
@@ -54,7 +55,7 @@ class _ShopRoute extends PageRoute<void> {
 
   @override
   Widget buildPage(context, animation, secondaryAnimation) =>
-      _ShopScreen(game: game, climbers: climbers);
+      _ShopScreen(game: game, showcase: showcase);
 
   @override
   Widget buildTransitions(context, animation, secondaryAnimation, child) {
@@ -81,10 +82,10 @@ class _ShopRoute extends PageRoute<void> {
 enum _Tab { upgrades, climbers }
 
 class _ShopScreen extends StatefulWidget {
-  const _ShopScreen({required this.game, required this.climbers});
+  const _ShopScreen({required this.game, required this.showcase});
 
   final LadderRushGame game;
-  final bool climbers;
+  final bool showcase;
 
   @override
   State<_ShopScreen> createState() => _ShopScreenState();
@@ -92,7 +93,7 @@ class _ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<_ShopScreen> {
   final _chip = GlobalKey<CoinChipState>();
-  late var _tab = widget.climbers ? _Tab.climbers : _Tab.upgrades;
+  late var _tab = widget.showcase ? _Tab.climbers : _Tab.upgrades;
 
   LadderRushGame get game => widget.game;
 
@@ -182,6 +183,7 @@ class _ShopScreenState extends State<_ShopScreen> {
                         game: game,
                         progress: p,
                         chip: _chip,
+                        scrolledToEnd: widget.showcase,
                       ),
               ),
             ),
@@ -536,11 +538,13 @@ class _ClimbersTab extends StatefulWidget {
     required this.game,
     required this.progress,
     required this.chip,
+    this.scrolledToEnd = false,
   });
 
   final LadderRushGame game;
   final Progress progress;
   final GlobalKey<CoinChipState> chip;
+  final bool scrolledToEnd;
 
   @override
   State<_ClimbersTab> createState() => _ClimbersTabState();
@@ -550,6 +554,40 @@ class _ClimbersTabState extends State<_ClimbersTab> {
   /// The climber in use is focused when the shop opens.
   late String _focused = widget.progress.selectedClimber;
   final _cards = {for (final c in kClimbers) c.id: GlobalKey()};
+  final _scroll = ScrollController();
+  double _previewHeight = 0;
+  static const _previewMin = 150.0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scrolledToEnd) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showAllCards());
+    }
+  }
+
+  /// Scrolls just enough for the last row's pictures to clear the pinned
+  /// button (names and status may stay under it), so the preview keeps as
+  /// much of the climber as it can.
+  void _showAllCards() {
+    final card = _cards[kClimbers.last.id]!.currentContext;
+    if (!_scroll.hasClients || card == null || !mounted) return;
+    final box = card.findRenderObject()! as RenderBox;
+    final cardBottom = box.localToGlobal(Offset(0, box.size.height * 0.45)).dy;
+    final media = MediaQuery.of(context);
+    final clear = media.size.height - (media.padding.bottom + _pinnedArea);
+    // The preview keeps at least its smallest height on screen: the
+    // climber stays the subject (on a short screen nothing scrolls).
+    final double to = (_scroll.offset + cardBottom - clear).clamp(
+      0.0,
+      math.min(_scroll.position.maxScrollExtent, _previewHeight - _previewMin),
+    );
+    _scroll.jumpTo(to);
+  }
+
+  /// The pinned button's area above the bottom inset, kept free at the end
+  /// of the list.
+  static const _pinnedArea = 16.0 + 80;
 
   /// Bumped to make the preview climber jump.
   final _jumps = ValueNotifier(0);
@@ -557,6 +595,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _jumps.dispose();
     super.dispose();
   }
@@ -603,7 +642,10 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     final size = MediaQuery.sizeOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final c = focused;
-    final previewHeight = (size.height * 0.26).clamp(150.0, 260.0);
+    final double previewHeight = _previewHeight = (size.height * 0.26).clamp(
+      _previewMin,
+      260.0,
+    );
     final freeAtZone = c.freeAtZone;
     final pack = widget.game.pack;
     final showPack = pack != null && !p.supporter;
@@ -615,8 +657,9 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     return Stack(
       children: [
         ListView(
+          controller: _scroll,
           // Room for the pinned button.
-          padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + 16 + 80),
+          padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + _pinnedArea),
           children: [
             if (showPack) ...[
               ValueListenableBuilder(

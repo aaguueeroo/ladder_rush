@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show timeDilation;
 
 import '../game/components/entity.dart';
 import '../game/components/obstacles.dart';
@@ -30,15 +31,16 @@ class ScreenshotDirector {
   final caption = ValueNotifier<String?>(null);
 
   /// The progress the screenshots start from: three climbers owned, the
-  /// Firefighter in use, 3,450 coins, today's reward already claimed.
+  /// Firefighter in use, 5,450 coins (the Night Owl affordable), today's
+  /// reward already claimed.
   static Progress seed(DateTime now) => Progress(
     tutorialDone: true,
-    coins: 3450,
+    coins: 5450,
     playerName: 'Alex',
     rank: 4,
     ownedClimbers: const {kDefaultClimberId, 'washer', 'firefighter'},
     selectedClimber: 'firefighter',
-    shopSeenCoins: 3450,
+    shopSeenCoins: 5450,
     daily: DailyState(day: 3, lastClaimDay: DailyState.dayNumber(now)),
     // Counted when a climb ends: only the game-over climb ends, so the
     // panel shows it completing there and nowhere else.
@@ -77,6 +79,7 @@ class ScreenshotDirector {
     await _shot(3, () => _stratosphere(game));
     await _shot(4, () => _rocket(game));
     await _shot(6, () => _newBest(game));
+    timeDilation = 1;
     debugPrint('SHOTS done');
   }
 
@@ -103,7 +106,7 @@ class ScreenshotDirector {
   /// The menu steps aside under the shop, as when SHOP is tapped.
   Future<void> _shop(BuildContext context, LadderRushGame game) async {
     game.overlays.remove(LadderRushGame.overlayMenu);
-    unawaited(showShop(context, game, climbers: true));
+    unawaited(showShop(context, game, showcase: true));
     await _wait(2000);
   }
 
@@ -180,8 +183,16 @@ class ScreenshotDirector {
     for (var i = 0; i < 200 && game.status.value != GameStatus.gameOver; i++) {
       await _wait(30);
     }
-    await _wait(1700);
+    // The panel's animations all but stop just after the mission turns
+    // done, with the NEW BEST confetti halfway down.
+    await _wait(_confettiMidFall);
+    timeDilation = 200;
   }
+
+  /// From the game-over screen opening: the score counts up (280 + 600 ms),
+  /// the confetti starts and falls for 1,200 ms, the first mission turns
+  /// done at about 1,300 ms.
+  static const _confettiMidFall = 1400;
 
   /// The caption band over [child], which lays out below it.
   Widget frame(Widget child) => ValueListenableBuilder(
