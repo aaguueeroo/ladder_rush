@@ -85,7 +85,7 @@ The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_o
 **Skip pill**
 - an ink pill at 60%, 44 tall, padding 16;
 - "Skip" (15 w800 cream) with a chevron icon (18);
-- tapping it ends the tutorial at once: the card and dots fade out (150 ms).
+- tapping it ends the tutorial at once: the card, dots and hand go with it.
 
 **Hit during the tutorial:**
 - the obstacle bursts into debris;

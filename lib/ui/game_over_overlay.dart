@@ -183,7 +183,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   Future<void> _maybeAskName() async {
     if (game.progress.value.playerName != null || _dialogOpen) return;
     final rank = await game.lastRunRank();
-    if (rank == null || !mounted || _leaving) return;
+    // The rank-up popup may have opened meanwhile: never stack on it.
+    if (rank == null || !mounted || _leaving || _dialogOpen) return;
     _dialogOpen = true;
     await showNameDialog(context, game, fromSettings: false);
     _dialogOpen = false;

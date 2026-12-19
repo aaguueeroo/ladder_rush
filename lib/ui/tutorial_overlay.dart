@@ -22,10 +22,7 @@ class TutorialOverlay extends StatefulWidget {
   State<TutorialOverlay> createState() => _TutorialOverlayState();
 }
 
-class _TutorialOverlayState extends State<TutorialOverlay>
-    with SingleTickerProviderStateMixin {
-  late final _fade = AnimationController(vsync: this, duration: Motion.small)
-    ..value = 1;
+class _TutorialOverlayState extends State<TutorialOverlay> {
   late final StreamSubscription<GameEvent> _events;
 
   /// Every dot turns green before the overlay fades at the end.
@@ -44,13 +41,7 @@ class _TutorialOverlayState extends State<TutorialOverlay>
   @override
   void dispose() {
     _events.cancel();
-    _fade.dispose();
     super.dispose();
-  }
-
-  void _skip() {
-    _fade.reverse();
-    game.skipTutorial();
   }
 
   /// The Skip pill's top, below the HUD's right column (from the safe area).
@@ -67,45 +58,42 @@ class _TutorialOverlayState extends State<TutorialOverlay>
     );
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: kHudMaxTextScale,
-      child: FadeTransition(
-        opacity: _fade,
-        child: Stack(
-          children: [
-            ValueListenableBuilder(
-              valueListenable: game.tutorialPrompt,
-              builder: (_, prompt, _) => _GhostHand(game: game, prompt: prompt),
-            ),
-            Positioned(
-              left: 24,
-              right: 24,
-              top: cardTop,
-              child: IgnorePointer(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    child: ValueListenableBuilder(
-                      valueListenable: game.tutorialPrompt,
-                      builder: (_, prompt, _) => _PromptCard(
-                        game: game,
-                        prompt: prompt,
-                        finished: _finished,
-                      ),
+      child: Stack(
+        children: [
+          ValueListenableBuilder(
+            valueListenable: game.tutorialPrompt,
+            builder: (_, prompt, _) => _GhostHand(game: game, prompt: prompt),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            top: cardTop,
+            child: IgnorePointer(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: ValueListenableBuilder(
+                    valueListenable: game.tutorialPrompt,
+                    builder: (_, prompt, _) => _PromptCard(
+                      game: game,
+                      prompt: prompt,
+                      finished: _finished,
                     ),
                   ),
                 ),
               ),
             ),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: _skipTop, right: 16),
-                  child: _SkipPill(onTap: _skip),
-                ),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: _skipTop, right: 16),
+                child: _SkipPill(onTap: game.skipTutorial),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
