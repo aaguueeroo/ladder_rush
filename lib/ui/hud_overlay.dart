@@ -112,7 +112,7 @@ class _HudOverlayState extends State<HudOverlay>
               left: 0,
               right: 0,
               top: 116,
-              child: Center(child: SlotToasts(game: game)),
+              child: Center(child: SlotToasts(events: game.events)),
             ),
             BannerQueue(game: game),
             CountdownOverlay(game: game),

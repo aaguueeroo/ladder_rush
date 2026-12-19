@@ -34,9 +34,10 @@ class _SlotItem {
 /// behind a banner. A hint is time-critical: it goes first, and a toast on
 /// screen when one comes is cut short.
 class SlotToasts extends StatefulWidget {
-  const SlotToasts({super.key, required this.game});
+  const SlotToasts({super.key, required this.events});
 
-  final LadderRushGame game;
+  /// The climb's events ([LadderRushGame.events]).
+  final Stream<GameEvent> events;
 
   @override
   State<SlotToasts> createState() => _SlotToastsState();
@@ -51,6 +52,10 @@ class _SlotToastsState extends State<SlotToasts>
   final _waiting = Queue<_SlotItem>();
   _SlotItem? _current;
   Completer<void>? _holding;
+
+  /// A hint came while the toast on screen was still sliding in: it
+  /// leaves as soon as it is in.
+  bool _cutShort = false;
   late final AnimationController _show;
   late final CurvedAnimation _curve;
   late final StreamSubscription<GameEvent> _events;
@@ -60,7 +65,7 @@ class _SlotToastsState extends State<SlotToasts>
     super.initState();
     _show = AnimationController(vsync: this, duration: _fade);
     _curve = CurvedAnimation(parent: _show, curve: Curves.easeOut);
-    _events = widget.game.events.listen(_onEvent);
+    _events = widget.events.listen(_onEvent);
   }
 
   @override
@@ -75,8 +80,11 @@ class _SlotToastsState extends State<SlotToasts>
     if (item == null) return;
     if (item.isHint) {
       _waiting.addFirst(item);
-      // A toast on screen makes way.
-      if (_current?.isHint == false) _endHold();
+      // A toast on screen makes way, even one still sliding in.
+      if (_current?.isHint == false) {
+        _cutShort = true;
+        _endHold();
+      }
     } else {
       _waiting.add(item);
     }
@@ -126,7 +134,11 @@ class _SlotToastsState extends State<SlotToasts>
 
     final isPast = item.isPast;
     if (isPast == null) {
-      Timer(_hold, finish);
+      if (_cutShort) {
+        finish();
+      } else {
+        Timer(_hold, finish);
+      }
     } else {
       final maxChecks = (kHintMaxHold * 1000) ~/ _hintCheck.inMilliseconds;
       Timer.periodic(_hintCheck, (t) {
@@ -144,6 +156,7 @@ class _SlotToastsState extends State<SlotToasts>
     while (_waiting.isNotEmpty) {
       if (!mounted) return;
       final item = _waiting.removeFirst();
+      _cutShort = false;
       setState(() => _current = item);
       SemanticsService.sendAnnouncement(
         View.of(context),
