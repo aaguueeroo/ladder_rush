@@ -22,6 +22,16 @@ abstract final class Palette {
   static const facadeGlass = Color(0xFF3E6A8A);
   static const facadeConcrete = Color(0xFF6E7487);
   static const facadeScaffold = Color(0xFF2A2F4A);
+
+  /// The facade of each altitude zone, by its index in `kZones`.
+  static const zoneFacades = [
+    facade,
+    facade,
+    facadeSandstone,
+    facadeGlass,
+    facadeConcrete,
+    facadeScaffold,
+  ];
   static const brickLine = Color(0x22000000);
   static const ledge = Color(0xFFEAD9BF);
   static const ledgeShadow = Color(0x33000000);

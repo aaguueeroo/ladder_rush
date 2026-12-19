@@ -14,7 +14,9 @@ import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/menu_overlay.dart';
 import 'ui/pause_overlay.dart';
+import 'ui/second_wind_overlay.dart';
 import 'ui/swipe_detector.dart';
+import 'ui/tutorial_overlay.dart';
 
 /// Nothing is awaited before the first frame: portrait is locked in the
 /// native config too, and storage opens in the background.
@@ -83,10 +85,13 @@ class _GameScreenState extends State<GameScreen> {
       (_) => unawaited(_game.feedback.preload()),
     );
     _signInTimer = Timer(_signInDelay, _signInWhenIdle);
+    _game.status.addListener(_applySystemUi);
+    _applySystemUi();
   }
 
   @override
   void dispose() {
+    _game.status.removeListener(_applySystemUi);
     _signInTimer?.cancel();
     _stopWaitingForIdle();
     super.dispose();
@@ -113,10 +118,24 @@ class _GameScreenState extends State<GameScreen> {
     _game.status.removeListener(_signInWhenIdle);
   }
 
-  static bool _isLive(GameStatus status) => switch (status) {
-    GameStatus.playing || GameStatus.paused || GameStatus.dying => true,
-    GameStatus.menu || GameStatus.gameOver => false,
-  };
+  static bool _isLive(GameStatus status) => status.isLive;
+
+  /// The status bar is hidden during a climb and light on the menus.
+  bool? _immersive;
+
+  void _applySystemUi() {
+    final live = _game.status.value.isLive;
+    if (live == _immersive) return;
+    _immersive = live;
+    if (live) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+    } else {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+      SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+    }
+  }
 
   void _onSwipe(SwipeDirection direction) => switch (direction) {
     SwipeDirection.left => _game.moveLeft(),
@@ -142,6 +161,9 @@ class _GameScreenState extends State<GameScreen> {
             LadderRushGame.overlayHud: (_, g) => HudOverlay(game: g),
             LadderRushGame.overlayPause: (_, g) => PauseOverlay(game: g),
             LadderRushGame.overlayGameOver: (_, g) => GameOverOverlay(game: g),
+            LadderRushGame.overlaySecondWind: (_, g) =>
+                SecondWindOverlay(game: g),
+            LadderRushGame.overlayTutorial: (_, g) => TutorialOverlay(game: g),
           },
         ),
       ),

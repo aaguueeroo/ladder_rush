@@ -8,6 +8,7 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 import '../config.dart';
 import '../ladder_rush_game.dart';
 import '../palette.dart';
+import 'entity.dart';
 import 'facade_art.dart';
 import 'obstacles.dart';
 import 'sky.dart';
@@ -25,8 +26,20 @@ class Building extends Component with HasGameReference<LadderRushGame> {
   static const left = FacadeArt.left;
   static const right = FacadeArt.right;
 
-  FacadeArt? _art;
+  /// The art of the zones on screen, newest first. Floors of at most two
+  /// zones are ever visible together, so two are kept.
+  final _arts = <FacadeArt>[];
+  static const _maxArts = 2;
   final _paint = Paint();
+
+  /// Drawn over the last floor of the zone below, for the cross-fade.
+  static const _blend = Color(0x80000000);
+  static const _opaque = Color(0xFF000000);
+
+  /// Per visible floor, a bit per ladder with a hazard on it: no flower
+  /// box there, so decoration never hides a hazard.
+  final _hazardLanes = Int32List(_maxFloors);
+  static const _maxFloors = 24;
   final _glowPaint = Paint();
   static final _glow = AlphaRamp.of(Palette.glassLit);
   static final _dim = AlphaRamp.of(Palette.nightTint);
@@ -45,7 +58,8 @@ class Building extends Component with HasGameReference<LadderRushGame> {
 
   @override
   void render(Canvas canvas) {
-    final art = _artFor(game.camera.viewfinder.zoom * game.devicePixelRatio);
+    final scale = game.baseZoom * game.devicePixelRatio;
+    final art = _artFor(scale, _zoneOf(game.distance / kFloorHeight));
     final top = game.topHeight + 40;
     final bottom = game.bottomHeight - 40;
     final night = Sky.nightness(game.distance / kUnitsPerMeter);
@@ -53,8 +67,9 @@ class Building extends Component with HasGameReference<LadderRushGame> {
     final firstFloor = math.max(0, (bottom / kFloorHeight).floor());
     final lastFloor = (top / kFloorHeight).ceil();
 
+    _findHazardLanes(firstFloor);
     for (var f = firstFloor; f <= lastFloor; f++) {
-      _drawFloor(canvas, art, f, night);
+      _drawFloor(canvas, scale, f, night, firstFloor);
     }
     for (var f = firstFloor; f <= lastFloor; f++) {
       if (f > 0 && f % 10 == 0) _drawFloorSign(canvas, f);
@@ -77,8 +92,10 @@ class Building extends Component with HasGameReference<LadderRushGame> {
 
   @override
   void onRemove() {
-    _art?.dispose();
-    _art = null;
+    for (final a in _arts) {
+      a.dispose();
+    }
+    _arts.clear();
     for (final s in _signs.values) {
       s.dispose();
     }
@@ -86,11 +103,33 @@ class Building extends Component with HasGameReference<LadderRushGame> {
     super.onRemove();
   }
 
-  FacadeArt _artFor(double scale) {
-    final art = _art;
-    if (art != null && art.scale == scale) return art;
-    art?.dispose();
-    return _art = FacadeArt.render(scale);
+  /// The zone (an index in [kZones]) of the floor at [floor].
+  static int _zoneOf(num floor) =>
+      zoneIndexFor(floor * kFloorHeight / kUnitsPerMeter);
+
+  /// The images for [zone]'s facade at [scale], drawn once and kept while
+  /// the zone is on screen.
+  FacadeArt _artFor(double scale, int zone) {
+    final facade = Palette.zoneFacades[zone];
+    for (var i = 0; i < _arts.length; i++) {
+      final a = _arts[i];
+      if (a.scale == scale && a.colors.facade == facade) return a;
+    }
+    final art = FacadeArt.render(scale, FacadeColors.forZone(zone));
+    _arts.insert(0, art);
+    if (_arts.length > _maxArts) _arts.removeLast().dispose();
+    return art;
+  }
+
+  void _findHazardLanes(int firstFloor) {
+    _hazardLanes.fillRange(0, _maxFloors, 0);
+    final entities = game.world.children.query<Entity>();
+    for (var i = 0; i < entities.length; i++) {
+      final e = entities.elementAt(i);
+      if (!e.hasHazardArt) continue;
+      final f = (e.h / kFloorHeight).floor() - firstFloor;
+      if (f >= 0 && f < _maxFloors) _hazardLanes[f] |= 1 << e.lane;
+    }
   }
 
   Rect _wallRect() {
@@ -120,27 +159,49 @@ class Building extends Component with HasGameReference<LadderRushGame> {
   void _drawSprite(Canvas canvas, FacadeSprite s) =>
       canvas.drawImageRect(s.image, s.src, s.dst, _paint);
 
-  void _drawFloor(Canvas canvas, FacadeArt art, int f, double night) {
-    _paint.color = const Color(0xFF000000);
+  void _drawFloor(
+    Canvas canvas,
+    double scale,
+    int f,
+    double night,
+    int firstFloor,
+  ) {
+    final zone = _zoneOf(f);
+    final art = _artFor(scale, zone);
+    _paint.color = _opaque;
     _enterFloor(canvas, art, f);
     if (f == 0) {
       _drawSprite(canvas, art.ground);
     } else {
-      _drawSprite(canvas, art.floor);
+      final below = f > 1 ? _zoneOf(f - 1) : zone;
+      if (Palette.zoneFacades[below] != Palette.zoneFacades[zone]) {
+        // The first floor of a new facade cross-fades from the one below.
+        _drawSprite(canvas, _artFor(scale, below).floor);
+        _paint.color = _blend;
+        _drawSprite(canvas, art.floor);
+        _paint.color = _opaque;
+      } else {
+        _drawSprite(canvas, art.floor);
+      }
+      final hazards = f - firstFloor < _maxFloors
+          ? _hazardLanes[f - firstFloor]
+          : 0;
       for (var l = 0; l < kLaneCount; l++) {
         final h = _hash(f, l);
         if (night == 0 && _isLit(f, l, night)) {
           _drawSprite(canvas, art.lit[FacadeArt.litIndex(l, h)]);
         }
-        // Flower box on some windows.
-        if (h % 7 == 0) _drawSprite(canvas, art.flowerBox[l]);
+        // Flower box on some windows, never next to a hazard.
+        if (h % 7 == 0 && hazards & (1 << l) == 0) {
+          _drawSprite(canvas, art.flowerBox[l]);
+        }
       }
     }
     canvas.restore();
   }
 
   void _relightFloor(Canvas canvas, FacadeArt art, int f, double night) {
-    _paint.color = const Color(0xFF000000);
+    _paint.color = _opaque;
     _enterFloor(canvas, art, f);
     for (var l = 0; l < kLaneCount; l++) {
       if (!_isLit(f, l, night)) continue;

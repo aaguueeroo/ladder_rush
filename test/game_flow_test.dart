@@ -1,33 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/obstacles.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
 import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/spawner.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
-
-/// Puts a blocker on the climber's ladder at their height.
-Future<void> blockClimber(WidgetTester tester, LadderRushGame game) async {
-  game.world.add(Blocker(SpawnKind.balcony, game.player.lane, game.distance));
-  await tester.pump();
-}
-
-/// Crashes the climber at [meters] and plays the fall to the game-over
-/// screen.
-Future<void> crashAt(
-  WidgetTester tester,
-  LadderRushGame game,
-  int meters,
-) async {
-  game.distance = meters * kUnitsPerMeter;
-  await blockClimber(tester, game);
-  await advance(tester, game, 1 / 60);
-  expect(game.status.value, GameStatus.dying);
-  await advance(tester, game, 1.5, dt: 1 / 30);
-  expect(game.status.value, GameStatus.gameOver);
-}
 
 void main() {
   group('a finished run', () {

@@ -33,7 +33,13 @@ bool isBlocker(SpawnKind k) =>
     k == SpawnKind.shutters || k == SpawnKind.acUnit || k == SpawnKind.balcony;
 
 class SpawnEvent {
-  const SpawnEvent(this.kind, this.lane, this.height, {this.fromLeft = true});
+  const SpawnEvent(
+    this.kind,
+    this.lane,
+    this.height, {
+    this.fromLeft = true,
+    this.tutorialStep,
+  });
 
   final SpawnKind kind;
   final int lane;
@@ -43,6 +49,9 @@ class SpawnEvent {
 
   /// Pigeons only: which side they enter from.
   final bool fromLeft;
+
+  /// The tutorial step (an index in `TutorialStep`) this row teaches.
+  final int? tutorialStep;
 
   @override
   String toString() => 'SpawnEvent($kind, lane $lane, h ${height.round()})';
@@ -71,11 +80,42 @@ class Spawner {
   int powerUpRows = kPowerUpRows.first;
   double powerUpChance = kPowerUpChances.first;
 
-  void reset() {
-    nextRowHeight = kFloorHeight * 5;
+  /// Tutorial rows still to place, each built at the height it lands on.
+  final _tutorialRows = <List<SpawnEvent> Function(double rowH)>[];
+
+  bool get hasTutorialRows => _tutorialRows.isNotEmpty;
+
+  /// Starts again at [fromHeight] (the climber's height). With [tutorial],
+  /// the first rows are the five tutorial rows, [kTutorialRowFloors] apart.
+  void reset({double fromHeight = 0, bool tutorial = false}) {
+    nextRowHeight = fromHeight + kFloorHeight * 5;
     _rowsSinceCalm = 0;
     _rowsSincePowerUp = 0;
+    _tutorialRows.clear();
+    if (tutorial) {
+      _tutorialRows.addAll([
+        (h) => [SpawnEvent(SpawnKind.shutters, 1, h, tutorialStep: 0)],
+        (h) => [
+          for (var l = 0; l < kLaneCount; l++)
+            SpawnEvent(SpawnKind.gap, l, h, tutorialStep: 1),
+        ],
+        (h) => [
+          SpawnEvent(
+            SpawnKind.pigeon,
+            1,
+            h,
+            fromLeft: _rng.nextBool(),
+            tutorialStep: 2,
+          ),
+        ],
+        (h) => [SpawnEvent(SpawnKind.potThrower, 1, h, tutorialStep: 3)],
+        (h) => _coinArc(h, tutorialStep: 4),
+      ]);
+    }
   }
+
+  /// Drops the tutorial rows not placed yet (the tutorial was skipped).
+  void endTutorial() => _tutorialRows.clear();
 
   /// Produces everything that should exist up to [aheadHeight].
   /// Called every frame, so it returns the same empty list when there is
@@ -84,6 +124,11 @@ class Spawner {
     if (nextRowHeight >= aheadHeight) return const [];
     final out = <SpawnEvent>[];
     while (nextRowHeight < aheadHeight) {
+      if (_tutorialRows.isNotEmpty) {
+        out.addAll(_tutorialRows.removeAt(0)(_rowCentre(nextRowHeight)));
+        nextRowHeight += kTutorialRowFloors * kFloorHeight;
+        continue;
+      }
       final meters = nextRowHeight / kUnitsPerMeter;
       final d = difficultyFor(meters);
       out.addAll(_row(nextRowHeight, d));
@@ -104,8 +149,7 @@ class Spawner {
     _rowsSinceCalm++;
     _rowsSincePowerUp++;
 
-    // Window centre on this floor.
-    final rowH = (h / kFloorHeight).floor() * kFloorHeight + kFloorHeight / 2;
+    final rowH = _rowCentre(h);
 
     // Breathing room every few rows: just coins.
     if (_rowsSinceCalm > 6 + _rng.nextInt(3)) {
@@ -175,21 +219,40 @@ class Spawner {
     return out;
   }
 
+  /// The window centre of the floor at [h].
+  static double _rowCentre(double h) =>
+      (h / kFloorHeight).floor() * kFloorHeight + kFloorHeight / 2;
+
   int _otherLane(int lane) => (lane + 1 + _rng.nextInt(2)) % kLaneCount;
 
   List<SpawnEvent> _coinLine(int lane, double fromH, int count) => [
     for (var i = 0; i < count; i++)
-      SpawnEvent(SpawnKind.coin, lane, fromH + i * 38),
+      SpawnEvent(SpawnKind.coin, lane, fromH + i * coinSpacing),
   ];
 
-  List<SpawnEvent> _coinArc(double rowH) {
+  /// Nine coins over three ladders.
+  List<SpawnEvent> _coinArc(double rowH, {int? tutorialStep}) {
     final start = _rng.nextInt(kLaneCount);
     final end = _otherLane(start);
     final out = <SpawnEvent>[];
-    for (var i = 0; i < 9; i++) {
+    for (var i = 0; i < coinArcLength; i++) {
       final lane = i < 3 ? start : (i < 6 ? 1 : end);
-      out.add(SpawnEvent(SpawnKind.coin, lane, rowH - 120 + i * 38));
+      out.add(
+        SpawnEvent(
+          SpawnKind.coin,
+          lane,
+          rowH + coinArcStart + i * coinSpacing,
+          tutorialStep: tutorialStep,
+        ),
+      );
     }
     return out;
   }
+
+  static const coinArcLength = 9;
+  static const coinArcStart = -120.0;
+  static const coinSpacing = 38.0;
+
+  /// How far above its row the coin arc's last coin is.
+  static const coinArcTop = coinArcStart + (coinArcLength - 1) * coinSpacing;
 }

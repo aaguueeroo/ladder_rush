@@ -67,4 +67,37 @@ void main() {
       expect(climbSpeedFor(100000), lessThanOrEqualTo(760));
     });
   });
+
+  test('with the tutorial on, the first rows are the five tutorial rows, '
+      '4 floors apart, then normal rows', () {
+    final spawner = Spawner(random: math.Random(7))..reset(tutorial: true);
+    final events = spawner.generateUpTo(kUnitsPerMeter * 300);
+    final tutorial = events.takeWhile((e) => e.tutorialStep != null).toList();
+    expect(
+      events.skip(tutorial.length).any((e) => e.tutorialStep != null),
+      isFalse,
+    );
+    expect(tutorial.map((e) => e.kind).toSet().toList(), [
+      SpawnKind.shutters,
+      SpawnKind.gap,
+      SpawnKind.pigeon,
+      SpawnKind.potThrower,
+      SpawnKind.coin,
+    ]);
+    expect(tutorial.first.lane, 1);
+    expect(tutorial.where((e) => e.kind == SpawnKind.gap).map((e) => e.lane), [
+      0,
+      1,
+      2,
+    ]);
+    expect(tutorial.where((e) => e.kind == SpawnKind.coin), hasLength(9));
+    final rows = [
+      for (var step = 0; step < 4; step++)
+        tutorial.firstWhere((e) => e.tutorialStep == step).height,
+    ];
+    for (var i = 1; i < rows.length; i++) {
+      expect(rows[i] - rows[i - 1], kTutorialRowFloors * kFloorHeight);
+    }
+    expect(events.length, greaterThan(tutorial.length));
+  });
 }

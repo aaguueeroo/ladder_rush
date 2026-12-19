@@ -52,6 +52,7 @@ class Coin extends Pickup {
   void collect(LadderRushGame game) {
     _collected = true;
     game.collectCoin();
+    game.effects.sparkles(x0, h);
   }
 
   @override
@@ -73,6 +74,7 @@ class Coin extends Pickup {
     final squash = math.cos(game.elapsed * 4 + h * 0.05).abs() * 0.7 + 0.3;
     canvas.save();
     canvas.scale(squash, 1);
+    canvas.drawCircle(Offset.zero, 13.5, _fill(Palette.uiInk));
     canvas.drawCircle(Offset.zero, 12, _fill(Palette.coinEdge));
     canvas.drawCircle(Offset.zero, 9.5, _fill(Palette.coin));
     canvas.drawRect(
@@ -117,6 +119,7 @@ class PowerUp extends Pickup {
     // Glowing bubble.
     final glow = 0.5 + 0.5 * math.sin(game.elapsed * 6);
     canvas.drawCircle(Offset.zero, 26, _fill(_glow.at(0.25 + 0.2 * glow)));
+    canvas.drawCircle(Offset.zero, 22.5, _fill(Palette.uiInk));
     canvas.drawCircle(Offset.zero, 21, _fill(Palette.uiCream));
     switch (kind) {
       case PowerUpKind.helmet:

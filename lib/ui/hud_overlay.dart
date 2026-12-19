@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
+import 'run_banners.dart';
 import 'widgets.dart';
 
 class HudOverlay extends StatelessWidget {
@@ -75,10 +76,14 @@ class HudOverlay extends StatelessWidget {
                 ),
               ],
             ),
-            Align(
-              alignment: const Alignment(0, -0.45),
-              child: _NewBestBanner(game: game),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 116,
+              child: Center(child: MissionToast(game: game)),
             ),
+            BannerQueue(game: game),
+            CountdownOverlay(game: game),
           ],
         ),
       ),
@@ -229,48 +234,6 @@ class _Badge extends StatelessWidget {
           ),
         ],
       ),
-    ),
-  );
-}
-
-class _NewBestBanner extends StatefulWidget {
-  const _NewBestBanner({required this.game});
-  final LadderRushGame game;
-
-  @override
-  State<_NewBestBanner> createState() => _NewBestBannerState();
-}
-
-class _NewBestBannerState extends State<_NewBestBanner> {
-  bool _show = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.game.passedBest.addListener(_onPassed);
-  }
-
-  @override
-  void dispose() {
-    widget.game.passedBest.removeListener(_onPassed);
-    super.dispose();
-  }
-
-  void _onPassed() {
-    if (!widget.game.passedBest.value) return;
-    setState(() => _show = true);
-    Future.delayed(const Duration(milliseconds: 2200), () {
-      if (mounted) setState(() => _show = false);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: AnimatedScale(
-      scale: _show ? 1 : 0,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.elasticOut,
-      child: const OutlinedText('NEW BEST!', size: 48, color: Palette.uiGold),
     ),
   );
 }

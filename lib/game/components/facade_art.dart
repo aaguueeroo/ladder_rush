@@ -15,6 +15,7 @@ import '../palette.dart';
 class FacadeArt {
   FacadeArt._(
     this.scale,
+    this.colors,
     this.floor,
     this.ground,
     this.lit,
@@ -25,9 +26,9 @@ class FacadeArt {
   );
 
   /// Builds every image. [scale] is device pixels per design unit.
-  factory FacadeArt.render(double scale) {
+  factory FacadeArt.render(double scale, FacadeColors colors) {
     final floor = FacadeSprite.record(scale, _floorBounds, (c) {
-      _drawFloorBase(c);
+      _drawFloorBase(c, colors);
       for (var l = 0; l < kLaneCount; l++) {
         final r = windowRect(l);
         _p.color = Palette.windowFrame;
@@ -43,7 +44,7 @@ class FacadeArt {
       _drawLedge(c);
     }, wholePixels: true);
     final ground = FacadeSprite.record(scale, _floorBounds, (c) {
-      _drawFloorBase(c);
+      _drawFloorBase(c, colors);
       _drawShopFront(c);
       _drawLedge(c);
     }, wholePixels: true);
@@ -66,6 +67,7 @@ class FacadeArt {
     ];
     return FacadeArt._(
       scale,
+      colors,
       floor,
       ground,
       lit,
@@ -78,6 +80,9 @@ class FacadeArt {
 
   /// Device pixels per design unit these images were drawn for.
   final double scale;
+
+  /// The wall colours these images were drawn with.
+  final FacadeColors colors;
 
   /// A floor with dark windows, its ledge and the ledge's shadow.
   final FacadeSprite floor;
@@ -129,11 +134,11 @@ class FacadeArt {
 
   static final _p = Paint();
 
-  static void _drawFloorBase(Canvas c) {
+  static void _drawFloorBase(Canvas c, FacadeColors colors) {
     // Wall, from the top of floor space to the bottom of the floor.
-    _p.color = Palette.facade;
+    _p.color = colors.facade;
     c.drawRect(const Rect.fromLTRB(left, 0, right, _bottom), _p);
-    _p.color = Palette.facadeShade;
+    _p.color = colors.shade;
     c.drawRect(const Rect.fromLTRB(left, 0, left + 8, _bottom), _p);
     c.drawRect(const Rect.fromLTRB(right - 8, 0, right, _bottom), _p);
     // Brick courses.
@@ -143,7 +148,7 @@ class FacadeArt {
     }
     // Pillars between ladders with a drainpipe.
     for (final x in [laneX(0.5), laneX(1.5)]) {
-      _p.color = Palette.pillar;
+      _p.color = colors.pillar;
       c.drawRect(Rect.fromLTRB(x - 9, 0, x + 9, _bottom), _p);
       _p.color = Palette.drainpipe;
       c.drawRect(Rect.fromLTRB(x - 2.5, 0, x + 2.5, _bottom), _p);
@@ -272,6 +277,35 @@ class FacadeArt {
   }
 }
 
+/// The wall colours of one altitude zone.
+class FacadeColors {
+  const FacadeColors(this.facade, this.shade, this.pillar);
+
+  /// The brick of the lower zones, as it always was.
+  static const brick = FacadeColors(
+    Palette.facade,
+    Palette.facadeShade,
+    Palette.pillar,
+  );
+
+  /// The facade of zone [zone] (an index in `kZones`); the shade is the
+  /// facade 12% toward black, the pillars a little less dark.
+  factory FacadeColors.forZone(int zone) {
+    final facade = Palette.zoneFacades[zone];
+    if (facade == Palette.facade) return brick;
+    const black = Color(0xFF000000);
+    return FacadeColors(
+      facade,
+      Color.lerp(facade, black, 0.12)!,
+      Color.lerp(facade, black, 0.06)!,
+    );
+  }
+
+  final Color facade;
+  final Color shade;
+  final Color pillar;
+}
+
 /// An image of part of floor space, and where it goes in floor space.
 class FacadeSprite {
   FacadeSprite(this.image, this.dst)
@@ -337,6 +371,9 @@ class LadderTile {
       for (final x in [0.0, kLadderWidth]) {
         _p.color = Palette.railShadow;
         c.drawRect(Rect.fromLTRB(x + 0.5, y - 1, x + 5.5, y + 2), _p);
+        // Ink under-stroke, so the rails read over lit windows.
+        _p.color = _underStroke;
+        c.drawRect(Rect.fromLTRB(x - 3.5, y - 1, x + 3.5, y + 2), _p);
         _p.color = Palette.rail;
         c.drawRect(Rect.fromLTRB(x - 2.5, y - 1, x + 2.5, y + 2), _p);
       }
@@ -351,6 +388,8 @@ class LadderTile {
     draw: (c, y) {
       _p.color = Palette.railShadow;
       c.drawRect(Rect.fromLTRB(0, y + 0.5, kLadderWidth, y + 5.5), _p);
+      _p.color = _underStroke;
+      c.drawRect(Rect.fromLTRB(0, y - 3, kLadderWidth, y + 3), _p);
       _p.color = Palette.rung;
       c.drawRect(Rect.fromLTRB(0, y - 2, kLadderWidth, y + 2), _p);
     },
@@ -407,6 +446,9 @@ class LadderTile {
   }
 
   static const rungStep = 26.0;
+
+  /// Ink at 50%, 2 units wider than the rail or rung it sits under.
+  static final _underStroke = Palette.uiInk.withAlpha(128);
 
   /// Tile space starts this far left of the left rail's centre.
   static const originX = -7.0;

@@ -67,7 +67,7 @@ class _GameOverOverlayState extends State<GameOverOverlay> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                r.cause,
+                r.cause.message,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 16,

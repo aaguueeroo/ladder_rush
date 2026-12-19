@@ -261,3 +261,9 @@ const double kTutorialNiceTime = 0.5;
 
 /// Coins for finishing the tutorial.
 const int kTutorialCoins = 50;
+
+// ----------------------------------------------------------------- debug
+
+/// Debug builds start every climb this high (meters), for checking zones
+/// and top speed: `flutter run --dart-define=START_METERS=390`.
+const int kDebugStartMeters = int.fromEnvironment('START_METERS');
