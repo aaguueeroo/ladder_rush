@@ -890,7 +890,10 @@ class Pigeon extends Entity with Hazard {
     final wanted = needsDuck && _arrivesFirst(timeToReach);
     final age = _signAge;
     if (age == null) {
-      if (wanted) _signAge = 0;
+      if (wanted) {
+        _signAge = 0;
+        game.feedback.play(Sfx.duckNow);
+      }
       return;
     }
     _signAge = age + dt;
