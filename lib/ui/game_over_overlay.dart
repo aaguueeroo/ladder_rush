@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../game/ladder_rush_game.dart';
+import '../game/missions.dart';
 import '../game/palette.dart';
-import '../services/score_repository.dart';
+import '../services/feedback.dart';
+import 'design.dart';
+import 'format.dart';
 import 'leaderboard_sheet.dart';
+import 'missions_panel.dart';
+import 'name_dialog.dart';
 import 'widgets.dart';
 
+/// From the fall to climbing again in one tap: how far, what was gained,
+/// then PLAY AGAIN. The run is already saved; nothing here waits for it.
 class GameOverOverlay extends StatefulWidget {
   const GameOverOverlay({super.key, required this.game});
 
@@ -15,178 +24,433 @@ class GameOverOverlay extends StatefulWidget {
   State<GameOverOverlay> createState() => _GameOverOverlayState();
 }
 
-class _GameOverOverlayState extends State<GameOverOverlay> {
-  final _name = TextEditingController();
-  Future<int?>? _saving;
+class _GameOverOverlayState extends State<GameOverOverlay>
+    with TickerProviderStateMixin {
+  /// Taps are ignored at first, so a swipe in progress can't hit a button.
+  static const _tapGuard = Duration(milliseconds: 300);
+  static const _scoreDelay = Duration(milliseconds: 280);
+  static const _coinTime = Duration(milliseconds: 400);
+  static const _missionGap = Duration(milliseconds: 100);
+  static const _nameDelay = Duration(milliseconds: 800);
+  static const _metersPerTick = 50;
+  static const _maxTicks = 12;
+
+  late final RunResult r = widget.game.lastResult!;
+  late final _score = AnimationController(
+    vsync: this,
+    duration: Motion.countUp,
+  );
+  late final _scoreCurve = CurvedAnimation(
+    parent: _score,
+    curve: Curves.easeOutCubic,
+  );
+  late final _fadeIn = AnimationController(vsync: this, duration: Motion.small)
+    ..forward();
+
+  /// False for the first [_tapGuard].
+  bool _armed = false;
+  final _timers = <Timer>[];
+  final _coinsRow = GlobalKey<CoinChipState>();
+
+  int _ticks = 0;
+  bool _celebrated = false;
+  int _coinsShown = 0;
+  late List<Mission> _missionsShown = r.missionsBefore;
+
+  /// A rank-up popup or the name dialog is open, or the rank-up is still
+  /// to be shown: PLAY AGAIN waits for it.
+  bool _dialogOpen = false;
+  bool _rankUpShown = false;
   bool _leaving = false;
+
+  LadderRushGame get game => widget.game;
 
   @override
   void initState() {
     super.initState();
-    final n = widget.game.progress.value.playerName;
-    if (n != null) _name.text = n;
+    _score.addListener(_onScoreTick);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (reduceMotionOf(context)) {
+        _skip();
+      } else {
+        _after(_scoreDelay, _score.forward);
+        _score.addStatusListener((s) {
+          if (s == AnimationStatus.completed) _afterScore();
+        });
+      }
+    });
+    _after(_tapGuard, () => _armed = true);
+    _after(_nameDelay, _maybeAskName);
   }
 
   @override
   void dispose() {
-    _name.dispose();
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _score.dispose();
+    _fadeIn.dispose();
     super.dispose();
   }
 
-  /// Saves once; every exit button goes through here.
-  Future<int?> _save() =>
-      _saving ??= widget.game.saveResult(ScoreEntry.cleanName(_name.text));
+  void _after(Duration d, VoidCallback f) => _timers.add(
+    Timer(d, () {
+      if (mounted) f();
+    }),
+  );
 
-  /// Leaves the screen once, even on a double tap, and even if the save
-  /// fails: the run itself was already saved when it ended.
-  Future<void> _then(VoidCallback action) async {
-    if (_leaving) return;
-    _leaving = true;
-    FocusScope.of(context).unfocus();
-    try {
-      await _save();
-    } catch (_) {
-      // The name stays as it was; nothing else to do.
-    } finally {
-      action();
+  bool get _hasBest => !r.isFirstClimb;
+  bool get _newBest => r.isNewBest && _hasBest;
+
+  void _onScoreTick() {
+    final shown = (r.meters * _scoreCurve.value).round();
+    if (_ticks < _maxTicks && shown >= (_ticks + 1) * _metersPerTick) {
+      _ticks++;
+      game.feedback.haptic(HapticLevel.light);
     }
+    if (_newBest && !_celebrated && shown > r.previousBest) _celebrate();
+  }
+
+  void _celebrate() {
+    setState(() => _celebrated = true);
+    game.feedback.play(Sfx.newBest);
+  }
+
+  /// After the score: the coins count up, then each mission bar moves.
+  void _afterScore() {
+    if (_newBest && !_celebrated) _celebrate();
+    setState(() => _coinsShown = r.coins);
+    for (var i = 0; i < r.missions.length; i++) {
+      _after(_coinTime + _missionGap * i, () => _revealMission(i));
+    }
+    _after(
+      _coinTime + _missionGap * r.missions.length + Motion.barFill,
+      _maybeRankUp,
+    );
+  }
+
+  void _revealMission(int i) {
+    if (i >= _missionsShown.length || i >= r.missions.length) return;
+    final before = _missionsShown[i];
+    final after = r.missions[i];
+    setState(() => _missionsShown = [..._missionsShown]..[i] = after);
+    if (!before.isDone && after.isDone) game.feedback.play(Sfx.mission);
+  }
+
+  /// A tap on the score: everything at its final value.
+  void _skip() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _timers.clear();
+    _armed = true;
+    _score.value = 1;
+    setState(() {
+      _celebrated = _newBest;
+      _coinsShown = r.coins;
+      _missionsShown = r.missions;
+    });
+    _after(Motion.barFill, _maybeRankUp);
+  }
+
+  Future<void> _maybeRankUp() async {
+    final rankUp = r.rankUp;
+    if (rankUp == null || _rankUpShown) return;
+    if (_dialogOpen) {
+      _after(const Duration(milliseconds: 200), _maybeRankUp);
+      return;
+    }
+    _rankUpShown = true;
+    _dialogOpen = true;
+    await showRankUpPopup(
+      context,
+      reward: rankUp,
+      onNice: (from) => CoinFly.toChip(
+        context,
+        from: from,
+        chip: _coinsRow,
+        commit: () {
+          setState(() => _coinsShown = r.totalCoins);
+          return r.missionCoins;
+        },
+      ),
+    );
+    _dialogOpen = false;
+  }
+
+  /// The name is asked once: on the first top-10 climb with no name yet.
+  Future<void> _maybeAskName() async {
+    if (game.progress.value.playerName != null || _dialogOpen) return;
+    final rank = await game.lastRunRank();
+    if (rank == null || !mounted || _leaving) return;
+    _dialogOpen = true;
+    await showNameDialog(context, game, fromSettings: false);
+    _dialogOpen = false;
+  }
+
+  bool get _guarded => !_armed;
+
+  void _leave(VoidCallback action) {
+    if (_guarded || _leaving || _dialogOpen) return;
+    if (r.rankUp != null && !_rankUpShown) {
+      // The rank-up shows before the next climb.
+      _skip();
+      return;
+    }
+    _leaving = true;
+    action();
+  }
+
+  Future<void> _openScores() async {
+    if (_guarded || _dialogOpen) return;
+    final rank = await game.lastRunRank();
+    if (!mounted) return;
+    await showLeaderboard(context, game, highlightRank: rank);
+  }
+
+  String get _summary {
+    final status = r.isFirstClimb
+        ? 'Your first climb.'
+        : _newBest
+        ? 'New best!'
+        : '${r.previousBest - r.meters} meters to your best.';
+    final coins = r.totalCoins == 0
+        ? 'No coins this time.'
+        : '${coinsSpoken(r.totalCoins)}.';
+    return 'Game over. ${r.cause.message}. ${r.meters} meters. $status $coins';
   }
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.game.lastResult;
-    if (r == null) return const SizedBox.shrink();
-    return Container(
-      color: const Color(0xAA000000),
-      alignment: Alignment.center,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Panel(
-          padding: const EdgeInsets.all(24),
+    return FadeTransition(
+      opacity: _fadeIn,
+      child: Container(
+        color: const Color(0xAA000000),
+        alignment: Alignment.center,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Stack(
+                  children: [
+                    Panel(child: _content()),
+                    if (_celebrated) const Positioned.fill(child: Confetti()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Semantics(
+        container: true,
+        label: _summary,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _skip,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 r.cause.message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Palette.danger,
-                ),
+                maxLines: 2,
+                style: bodyTextStyle.copyWith(color: Palette.dangerText),
               ),
               const SizedBox(height: 8),
-              OutlinedText('${r.meters}m', size: 72, color: Palette.uiAccent),
-              const SizedBox(height: 8),
-              if (r.isNewBest)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Palette.uiGold,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Palette.uiInk, width: 2),
-                  ),
-                  child: const Text(
-                    'NEW PERSONAL BEST!',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: Palette.uiInk,
-                    ),
-                  ),
-                )
-              else
-                Text(
-                  'Your best: ${r.previousBest}m  ·  '
-                  '${r.previousBest - r.meters}m to go',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Palette.uiInk,
+              AnimatedBuilder(
+                animation: _scoreCurve,
+                builder: (_, _) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: OutlinedText(
+                    '${(r.meters * _scoreCurve.value).round()}m',
+                    size: 72,
+                    stroke: 10,
+                    color: Palette.uiAccent,
                   ),
                 ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CoinIcon(),
-                  const SizedBox(width: 6),
-                  Text(
-                    '+${r.coins}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Palette.uiInk,
-                    ),
-                  ),
-                ],
               ),
+              if (_hasBest) ...[const SizedBox(height: 12), _bestBar()],
+              const SizedBox(height: 8),
+              _status(),
               const SizedBox(height: 16),
-              TextField(
-                controller: _name,
-                maxLength: ScoreEntry.maxNameLength,
-                textCapitalization: TextCapitalization.words,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: Palette.uiInk,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Your name for the leaderboard',
-                  counterText: '',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              ChunkyButton(
-                label: 'CLIMB AGAIN',
-                icon: Icons.replay_rounded,
-                big: true,
-                onPressed: () => _then(widget.game.startRun),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: ChunkyButton(
-                      label: 'RANKS',
-                      icon: Icons.emoji_events_rounded,
-                      color: Palette.uiGold,
-                      textColor: Palette.uiInk,
-                      onPressed: () async {
-                        FocusScope.of(context).unfocus();
-                        final rank = await _save().catchError((_) => null);
-                        if (!context.mounted) return;
-                        showLeaderboard(
-                          context,
-                          widget.game,
-                          highlightRank: rank,
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ChunkyButton(
-                      label: 'MENU',
-                      icon: Icons.home_rounded,
-                      color: Palette.uiInk,
-                      onPressed: () => _then(widget.game.goToMenu),
-                    ),
-                  ),
-                ],
-              ),
+              _coins(),
             ],
           ),
         ),
       ),
+      const SizedBox(height: 16),
+      MissionsWell(missions: _missionsShown),
+      const SizedBox(height: 24),
+      SizedBox(
+        width: double.infinity,
+        child: ChunkyButton(
+          label: 'PLAY AGAIN',
+          semanticLabel: 'Play again',
+          icon: Icons.replay_rounded,
+          big: true,
+          onPressed: () => _leave(game.startRun),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          RoundIconButton(
+            icon: Icons.emoji_events_rounded,
+            semanticLabel: 'Scores',
+            label: 'Scores',
+            size: 56,
+            color: Palette.uiGold,
+            onTap: _openScores,
+          ),
+          const SizedBox(width: 32),
+          RoundIconButton(
+            icon: Icons.home_rounded,
+            semanticLabel: 'Home',
+            label: 'Home',
+            size: 56,
+            color: Palette.uiInk,
+            onTap: () => _leave(game.goToMenu),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _bestBar() {
+    final reduce = reduceMotionOf(context);
+    final ratio = r.meters / r.previousBest;
+    return Row(
+      children: [
+        Expanded(
+          child: ProgressBar.driven(
+            value: _scoreCurve.drive(Tween(begin: 0, end: ratio)),
+            compact: false,
+            height: 16,
+            fill: _celebrated ? Palette.uiGold : Palette.uiAccent,
+          ),
+        ),
+        const SizedBox(width: 8),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_celebrated),
+          tween: Tween(begin: _celebrated && !reduce ? 1.4 : 1, end: 1),
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.elasticOut,
+          builder: (_, s, child) => Transform.scale(scale: s, child: child),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.flag_rounded, size: 20, color: Palette.uiGold),
+              Text(
+                '${r.previousBest}m',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: Palette.uiInk,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _status() {
+    if (r.isFirstClimb) {
+      return const Text(
+        'First climb done! Now beat it.',
+        textAlign: TextAlign.center,
+        style: bodyTextStyle,
+      );
+    }
+    if (!_newBest) {
+      final left = r.previousBest - r.meters;
+      return Text(
+        '${left}m to your best',
+        textAlign: TextAlign.center,
+        style: bodyTextStyle,
+      );
+    }
+    return AnimatedOpacity(
+      opacity: _celebrated ? 1 : 0,
+      duration: Motion.small,
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(_celebrated),
+        tween: Tween(
+          begin: _celebrated && !reduceMotionOf(context) ? 0.4 : 1,
+          end: 1,
+        ),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.elasticOut,
+        builder: (_, s, child) => Transform.scale(scale: s, child: child),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Palette.uiGold,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Palette.uiInk, width: 2),
+          ),
+          child: const Text(
+            'NEW BEST!',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: Palette.uiInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _coins() {
+    if (r.totalCoins == 0) {
+      return Text(
+        'No coins this time',
+        style: bodyTextStyle.copyWith(
+          color: Palette.uiInk.withValues(alpha: 0.6),
+        ),
+      );
+    }
+    final parts = [
+      if (r.coinsPicked > 0) '${formatCount(r.coinsPicked)} picked up',
+      if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
+      if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
+      if (r.missionCoins > 0) '${formatCount(r.missionCoins)} missions',
+    ];
+    final onlyPicked = parts.length == 1 && r.coinsPicked > 0;
+    return Column(
+      children: [
+        // Part 2: the "×2" ad button goes at the end of this row.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [CoinChip.plain(key: _coinsRow, coins: _coinsShown)],
+        ),
+        if (!onlyPicked) ...[
+          const SizedBox(height: 4),
+          Text(
+            parts.join(', '),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Palette.uiInk.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
