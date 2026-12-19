@@ -24,6 +24,7 @@ The home screen, over the idle building.
 
 - **Buildings and stages** ([[buildings-and-stages]]): the next-zone pill becomes the building button with its MAP tag (it opens the city map); the world behind the menu is the current building's.
 - **Weekly climb** ([[weekly-climb]]): the WEEKLY tile first in the square-button row, whose gap goes from 16 to 12.
+- **Stages** ([[buildings-and-stages]], Menu, every stage): the building button has two lines (the stage over the building and its best); the world behind wears the stage's season; the idle climber wears the Spare helmet once it's unlocked; a new gear lights the SHOP dot.
 - **Building skills** ([[building-skills]]): the skills row above CLIMB!; the WEEKLY · SHOP · MISSIONS · SCORES tiles move to two side rails beside the climber (left WEEKLY over SHOP, right MISSIONS over SCORES); the title becomes a one-line wordmark (OutlinedText 48, stroke 8); the layout there replaces the sketch below.
 - **Achievements** ([[achievements]]): the SCORES dot can mean a new trophy; the trophies backfill popup comes after the consent form and before the daily reward, once.
 

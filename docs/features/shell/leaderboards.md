@@ -36,7 +36,14 @@ AppDialog
 [Row: SEE ALL (uiGold, only on WORLD while signed in) · CLOSE (uiInk)]
 ```
 
-**Rows.** The existing `_Row` (17 w800). Medal colours stay for ranks 1–3.
+**Rows.** The existing `ScoreRow` (17 w800). Medal colours stay for ranks 1–3.
+
+**MY BEST rows name the place:** under the name, a second line, the place (Copy: "Grand Hotel · Stage 2" or "Weekly Climb"), 13 w800 ink 60%, one line, ellipsized; the height stays on the right, vertically centred on both lines. The row is 52 tall instead of 40 (padding 4 as today). A row saved before buildings existed has no place line and stays 40. WORLD rows are unchanged (one line). The skeleton rows stay 40 (they show only on WORLD).
+
+```
+[rank 28] 12 [Column: "Julia" 17 w800 ink
+                     "Apartment Block · Stage 10" 13 w800 ink 60%]   ......   [612m 17 w900]
+```
 
 **Your own row:**
 - `uiGold` at 35%, a 2 px ink border, radius 12;
@@ -49,7 +56,7 @@ AppDialog
 - **WORLD, signed out:** a globe icon (40) over the sign-in message, then a SIGN IN button (`uiAccent`).
 - **WORLD, no scores or no connection:** a cloud-off icon (40) over the message, then TRY AGAIN (`uiGold`).
 - **You, below the top 10:** the existing "···" row, then your row, highlighted.
-- **Large text:** the rows grow and the list scrolls; the dialog's height never changes.
+- **Large text:** the rows grow and the list scrolls; the dialog's height never changes. The place line stays one line and ellipsizes (the screen reader says it in full).
 
 **Interactions**
 - Switching tabs cross-fades the list (150 ms). The dialog's size stays the same.
@@ -66,6 +73,7 @@ AppDialog
 
 - The leaderboard dialog: a fixed list height, skeletons instead of the spinner, the gold "you" row, the tab renamed MY BEST, and the WORLD tab hidden while it isn't configured.
 - The building markers: outlined pills and the waving flag on the YOUR BEST line.
+- Phase 3: MY BEST rows get the place line ([[buildings-and-stages]]).
 
 ## Copy
 
@@ -81,11 +89,29 @@ English only. Heights: "612m". `{n}` marks a number. The menu button that opens 
 | Button | WORLD, signed in | SEE ALL | 10 |
 | Button | always | CLOSE | 10 |
 | Row | each entry | {rank} · {name} · {n}m (as the existing row lays them out) | name 14 |
+| Row, where | MY BEST, a building climb | {building} · Stage {stage} (Grand Hotel · Stage 2) | 26 |
+| Row, where | MY BEST, a weekly climb | Weekly Climb | 26 |
+| Row, where | MY BEST, a climb saved before buildings existed | (none: the row shows as before) | |
 | Screen reader: row | | {rank}, {name}, {n} meters | |
-| Screen reader: your row | | {rank}, {name}, {n} meters, you | |
+| Screen reader: row, MY BEST | building / weekly | {rank}, {name}, {n} meters, {building}, Stage {stage} / {rank}, {name}, {n} meters, Weekly Climb | |
+| Screen reader: your row | | {rank}, {name}, {n} meters, you (in MY BEST, ", you" goes after the place) | |
 | Screen reader: "···" row | | (excluded) | |
 | Screen reader: loading | skeleton rows | Loading scores | |
 | Screen reader: tabs | | World, tab 1 of 2 / My best, tab 2 of 2 (the platform adds "tab" and the position) | |
+
+Longest place: "Apartment Block · Stage 10" (26). "Weekly Climb" in full, as the mode is called everywhere else, not "Weekly". A height means little without its building (612m on the Sky Palace is 77%, the Corner House has no 612m), so the place is part of the row, not a detail.
+
+### Platform leaderboards (Game Center, Play Games)
+
+Set in App Store Connect and the Play Console (`docs/LEADERBOARD_SETUP.md`), not in the app. The world leaderboard keeps its name.
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Name, second leaderboard | its ID is set | Buildings Cleared | 32 |
+| Score unit (Game Center formatter suffix; Play Games "Numeric", no unit) | | building / buildings | 16 |
+| Description (Play Console) | | Every building you've cleared, across all stages. Stage 2's Corner House is your 6th. | 200 |
+
+"Buildings Cleared" and not "Highest stage": the score is (stage − 1) × 5 + buildings cleared, so a player on Stage 2's Apartment Block shows 6, which under "Highest stage" reads as Stage 6. Under "Buildings Cleared", 6 is simply true. The code may keep calling it the highest-stage board.
 
 ### States
 
@@ -118,6 +144,7 @@ Top climbers (this phone). iPhone 18 Pro, iOS simulator.
 - Without store IDs: only MY BEST shows.
 - Switching tabs doesn't change the dialog's size.
 - Design: skeleton rows instead of a spinner while loading. Your row is gold and VoiceOver says "you". The YOUR BEST line has its flag.
+- Design: MY BEST with building, weekly and old climbs mixed: building rows show "Grand Hotel · Stage 2" under the name (52 tall), weekly rows "Weekly Climb", old rows one line; "Apartment Block · Stage 10" fits an iPhone SE beside the height; at 1.6× it ellipsizes; your row stays gold on two lines.
 
 ---
 

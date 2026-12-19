@@ -70,6 +70,7 @@ There are two sizes, built from the same data.
 | moves (jumps, ducks, pots, close calls, combo) | `uiAccent` | north / south / warning / bolt / local_fire |
 | power-ups (rocket, helmet) | `curtainC #8E7DD8` | rocket_launch / shield |
 | zones | `curtainB #7BC6A4` | landscape |
+| buildings (clear buildings, reach 75% of the building) | `curtainA #E86A92` | apartment (the TROPHIES Buildings group's) |
 | runs played | `ledge #EAD9BF` | replay |
 
 ### Missions panel (from the menu)
@@ -98,7 +99,8 @@ When all 3 are done and a rank-up is waiting, the footer reads "All done!" and t
   - an ink pill at 90%, radius 20, padding 10/16;
   - a 24 `success` check tile;
   - 8 gap;
-  - a Column with "Mission complete!" (15 w900 cream) over the description (13 w700 cream 80%, 1 line).
+  - a Column with "Mission complete!" (15 w900 cream) over the description (13 w700 cream 80%, up to 2 lines: "Reach 75% of the Apartment Block in one climb" takes 2 on an iPhone SE);
+  - at most screen − 48 wide. Two lines make it 17 taller; it still ends far above the climber (74% of the screen).
 - **Motion:**
   - it slides down 16 and fades in (200 ms `easeOut`);
   - it holds for 1.6 s;
@@ -135,7 +137,7 @@ AppDialog (scrim; shows over game over or the menu)
 
 ## Copy
 
-English only. Heights: "612m". Coins over 999 take a comma. `{n}` is the mission's number after scaling; `{zone}` a zone name. The player-facing word for a run is **climb**: "in one climb", never "in one run". Each mission ends in "in one climb" or "in total", so the player knows whether progress resets.
+English only. Heights: "612m". Coins over 999 take a comma. `{n}` is the mission's number after scaling; `{zone}` a zone name; `{building}` a building's name, with "the" before it. The player-facing word for a run is **climb**: "in one climb", never "in one run". Each mission ends in "in one climb" or "in total", so the player knows whether progress resets.
 
 ### Mission descriptions
 
@@ -155,8 +157,12 @@ The pool's wording for each type is in **bold**. The other column is there in ca
 | New zone | **Reach {zone} in a Weekly Climb** (the next zone not reached yet, e.g. Reach SKYLINE in a Weekly Climb; longest: Reach SUNSET HEIGHTS in a Weekly Climb, 38) | — | 40 |
 | Climbs | — | **Play {n} climbs in total** | 40 |
 | Total height | — | **Climb {n}m in total** | 40 |
+| Buildings cleared | — | **Clear {n} buildings in total** | 40 |
+| Three quarters of the building | **Reach 75% of the {building} in one climb** (the current building, e.g. Reach 75% of the Grand Hotel in one climb; longest: Reach 75% of the Apartment Block in one climb, 45) | — | 46 |
 
-**Singular** (when `{n}` is 1): Jump 1 gap · Duck 1 pigeon · Dodge 1 flower pot · Get 1 close call · Launch the rocket once · Get saved by a helmet once · Play 1 climb · Collect 1 coin.
+**Singular** (when `{n}` is 1): Jump 1 gap · Duck 1 pigeon · Dodge 1 flower pot · Get 1 close call · Launch the rocket once · Get saved by a helmet once · Play 1 climb · Collect 1 coin · Clear 1 building in total.
+
+**Screen reader:** the 75% mission reads "Reach 75 percent of the {building} in one climb" (labels never contain "%", as in [[buildings-and-stages]]). Its building name is the current one when the mission is shown, so the text changes when the player moves on: the mission is only offered while the building isn't cleared, and reaching the roof also reaches 75%, so it is always done before that happens.
 
 ### Mission rows
 
@@ -167,7 +173,7 @@ The pool's wording for each type is in **bold**. The other column is there in ca
 | Screen reader: row | in progress | {description}, {done} of {goal} | |
 | Screen reader: row | done | {description}, done | |
 
-For the new-zone mission the count is 0 / 1 until it's done.
+For the new-zone and 75% missions the count is 0 / 1 until it's done. For the buildings mission it counts buildings cleared since it was offered (1 / 3).
 
 ### Missions panel
 
@@ -218,6 +224,7 @@ Rank-up popup. iPhone 18 Pro, iOS simulator.
 - Unit tests: the generator never gives duplicate types, scales and caps correctly; the tracker resets one-run progress and keeps total progress; all 3 done → rank up, coins, 3 new missions.
 - Play: complete "Jump 10 gaps in total" across runs; the toast and the game-over bar show it.
 - Design: the full and compact rows in progress and done, at 1.0× and 1.6× text. The toast never covers the climber and doesn't wait for a banner.
+- Design: "Reach 75% of the Apartment Block in one climb" in the in-run toast on an iPhone SE (2 lines, nothing cut, above the climber) and in the compact row (2 lines); the buildings missions use the pink building tile.
 - Design: the rank-up popup's coins fly into a visible coin chip.
 
 ---

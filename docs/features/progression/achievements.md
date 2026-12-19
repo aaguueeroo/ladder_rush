@@ -37,11 +37,12 @@ One drawing, used in the toast (24), the grid (56), the detail (96) and the back
 | Group | Tint | Icon |
 |---|---|---|
 | Height | `#4FA9E8` (`skyDayTop`) | `Icons.flag_rounded` |
+| Buildings | `curtainA #E86A92` | `Icons.apartment_rounded`; the three stage trophies wear their season's icon instead (`Icons.wb_sunny_rounded`, `Icons.eco_rounded`, `Icons.ac_unit_rounded`: [[buildings-and-stages]], Season identity) |
 | Zones | `curtainB #7BC6A4` | `Icons.landscape_rounded` |
 | Skill | `uiAccent #FF5A36` | `Icons.bolt_rounded` |
 | Dedication | `curtainC #8E7DD8` | `Icons.favorite_rounded` |
 
-The same tints as the mission categories ([[missions-and-rank]]), so "blue flag = height" means the same thing in both places. The star stays reserved for the Supporter Pack ([[supporter-pack]]).
+The same tints as the mission categories ([[missions-and-rank]]), so "blue flag = height" means the same thing in both places (the buildings missions use the Buildings tint and icon). Ink on `curtainA` is 5.1:1. The star stays reserved for the Supporter Pack ([[supporter-pack]]).
 
 ### Trophy toast (mid-climb)
 
@@ -79,12 +80,12 @@ SafeArea
   8
   [Grid, 2 columns, 12 gap: trophy cards]
   24
-  [... ZONES, SKILL, DEDICATION, then WEEKLY BADGES ([[weekly-climb]]) ...]
+  [... BUILDINGS, ZONES, SKILL, DEDICATION, then WEEKLY BADGES ([[weekly-climb]]), then STAGE BADGES ...]
   24 + bottom safe area
 ```
 
 - **Order inside a group:** unlocked first, newest first; then locked, closest to done first (highest progress share), then in the list's order. So the top of each group is what you have, and right after it is what's next.
-- **Group order:** HEIGHT, ZONES, SKILL, DEDICATION, WEEKLY BADGES.
+- **Group order:** HEIGHT, BUILDINGS, ZONES, SKILL, DEDICATION, WEEKLY BADGES, STAGE BADGES (the last only once a stage badge exists). BUILDINGS comes second because it is the main climb's group now; ZONES is the Weekly Climb's.
 
 **Trophy card** (2 columns: (screen − 48 − 12) / 2 wide, at least 156 on an iPhone SE; height from content; cream, 3 px ink border, radius 18, 12 padding; content centred):
 
@@ -110,7 +111,7 @@ SafeArea
 | New (unlocked since TROPHIES was last opened) | as Unlocked, plus a "NEW" ribbon (accent pill, 13 w900 white with ink stroke) overlapping the top edge by 10, like the daily "TODAY" ribbon; it pops in once (scale 0→1, `elasticOut`, 300 ms, after the stagger) |
 | Locked | locked medallion; name in ink 60%; goal in full ink 70% (it's the thing to read); progress bar where there is one; reward chip |
 
-- **Measurable goals** (they get a bar): heights (from the best climb), zones (0 / 1), 100 pigeons, 250 gaps, climbs, the 7-day streak (current streak / 7), Rank 10 (rank / 10), every coin climber (owned / 5, the free Builder included), 10,000 coins (coins earned in total), max an upgrade (the highest upgrade level / 5).
+- **Measurable goals** (they get a bar): heights (from the best climb), buildings (0 / 1), stages (the buildings cleared in it, n / 5), zones (0 / 1), 100 pigeons, 250 gaps, climbs, the 7-day streak (current streak / 7), Rank 10 (rank / 10), every coin climber (owned / 5, the free Builder included), 10,000 coins (coins earned in total), max an upgrade (the highest upgrade level / 5).
 - **One-climb skill goals** (10 close calls, ×5 combo, 500 m without a helmet, 1,000 m without a power-up) have no bar: they reset every climb, and a bar of "best ever" would read as progress that isn't kept.
 - **Content stagger:** cards fade in 60 ms apart per row on open (none with reduce motion).
 - **Tap a card:** the trophy detail dialog.
@@ -140,6 +141,17 @@ It exists so the grid can stay short while anyone can read every detail at large
 - Each card is one control: "{name}. {goal}. Unlocked {date}." or "{name}. {goal}. Locked, {progress}. {coins} coins." (Copy).
 - Group headers are headings, with their count.
 - The NEW ribbon is read as "New" at the start of the card's label.
+
+### Stage badges in TROPHIES
+
+The last group, "STAGE BADGES", after WEEKLY BADGES, shown from the first stage badge (Stage 4); not counted in the top bar's total, as weekly badges.
+
+- **Badge:** a shield, 56 wide and 64 tall (flat top with 8 radius corners, sides curving to a point at the bottom), 3 px ink border, filled with the stage's season **badge colour** ([[buildings-and-stages]], Season identity: autumn `leafOrange`, winter `snowBlue`, rainy night `rainIndigo`), the medallion's white highlight on its top-left, the stage number in OutlinedText 26 white (stroke 4), and the season's icon 14 ink in a 22 cream circle (2 px ink) overlapping its bottom point. A shield and not the weekly hexagon, so the two kinds never mix up, even in greyscale.
+- **Card:** the weekly badges' 3-column grid card: the shield, then the badge name (13 w900 ink, 1 line, scaled down to fit), then the date (13 w700 ink 60%).
+- **The next one, not earned yet:** always the first card: the shield in `creamDeep` with an ink 30% number and no highlight, the goal (Copy) in place of the date, and a compact `ProgressBar` 8 of the stage's buildings cleared with "2/5". So the group always shows what's next.
+- **Order:** the next one first, then earned badges newest first.
+- **The 88 shield** on the stage reward card ([[buildings-and-stages]]) is the same drawing.
+- **Accessibility:** each card is one element (Copy); the icon circle is excluded.
 
 ### Backfill popup (first launch after the update)
 
@@ -179,12 +191,13 @@ Game Center and Play Games show their own banners when an achievement is reporte
 - **Menu** ([[menu]]): the SCORES dot can mean "new trophy".
 - **Game over** ([[game-over-and-retry]]): the breakdown part "{n} from trophies".
 - **Mission toast slot** ([[missions-and-rank]]): trophy toasts share its queue.
+- **Phase 3:** the BUILDINGS group (second) and the STAGE BADGES group (last) in TROPHIES.
 
 ## Copy
 
 English only, final. Heights "612m". Coins over 999 take a comma. Trophy names are title case (they are names); goals are sentences without a full stop. Dates are day, short month, year ("12 Dec 2026"); the screen reader gets the full month ("12 December 2026").
 
-### The 24 trophies
+### The 32 trophies
 
 | Group | Name | Goal (shown on the card) | Coins |
 |:--|:--|:--|:--|
@@ -194,6 +207,14 @@ English only, final. Heights "612m". Coins over 999 take a comma. Trophy names a
 | Height | Kilometre Club | Reach 1,000m in one climb | 400 |
 | Height | Cloud Hopper | Reach 2,000m in one climb | 800 |
 | Height | Sky's No Limit | Reach 3,000m in one climb | 1,500 |
+| Buildings | Housewarming | Clear the Corner House | 50 |
+| Buildings | Block Party | Clear the Apartment Block | 100 |
+| Buildings | Promoted to the Roof | Clear the Office Tower | 200 |
+| Buildings | Penthouse Suite | Clear the Grand Hotel | 400 |
+| Buildings | Top of the City | Clear the Sky Palace | 800 |
+| Buildings | Summer in the City | Clear Stage 1 | 1,000 |
+| Buildings | Sweater Weather | Clear Stage 2 | 2,000 |
+| Buildings | Snow Problem | Clear Stage 3 | 3,000 |
 | Zones | City Slicker | Reach DOWNTOWN in a Weekly Climb | 50 |
 | Zones | Skyline Spotter | Reach SKYLINE in a Weekly Climb | 100 |
 | Zones | Golden Hour | Reach SUNSET HEIGHTS in a Weekly Climb | 200 |
@@ -211,9 +232,24 @@ English only, final. Heights "612m". Coins over 999 take a comma. Trophy names a
 | Dedication | Seasoned Climber | Reach Rank 10 | 500 |
 | Dedication | Full Crew | Own every climber you can buy with coins | 1,000 |
 | Dedication | Coin Collector | Collect 10,000 coins in total | 500 |
-| Dedication | Maxed Out | Max out any upgrade | 300 |
+| Dedication | Maxed Out | Max out any gear | 300 |
 
-Limits: name 22, goal 60 (3 lines on the card). "After Dark", not "Night Owl", because Night Owl is already a climber. "Own every climber you can buy with coins" leaves out the Gold Climber, which coins can't buy.
+Limits: name 22, goal 60 (3 lines on the card). "After Dark", not "Night Owl", because Night Owl is already a climber. "Own every climber you can buy with coins" leaves out the Gold Climber, which coins can't buy. "Max out any gear" (was "any upgrade"): the shop's Upgrades are now GEAR ([[shop]]); skills don't count, they start again on each building.
+
+**Buildings group.** The building goals don't say "in any stage": a clear on any stage counts, and "Clear the Corner House" is already true of every one. Each name plays on its building (a house, a block, an office, a hotel's top suite, the city's top) or its stage's season (summer, autumn sweaters, winter snow). "Summer in the City" also tells the player that Stage 1 has a season, before they see Autumn. None of the names says "ladder", "level" or "fall". Measurable: a building is 0 / 1; a stage is the buildings cleared in it, {n} / 5 (the stage being climbed; 5 / 5 once past it).
+
+### Stage badges
+
+Stage 4 and later give a badge instead of a trophy ([[buildings-and-stages]]). They sit in their own group after WEEKLY BADGES and, like weekly badges, aren't counted in the trophies total.
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Group header | at least one stage badge | STAGE BADGES | 16 |
+| Badge name | | Stage {n} (Stage 5) | 12 |
+| Badge goal | | Clear Stage {n} | 20 |
+| Badge progress (next badge only) | | {n}/5 | 4 |
+| Card footer | | {d} {Mon} {yyyy} | 12 |
+| Screen reader: badge | | Stage {n} badge. Clear Stage {n}. Unlocked {d} {Month} {yyyy}. | |
 
 ### Toast and entry rows
 
@@ -223,9 +259,9 @@ Limits: name 22, goal 60 (3 lines on the card). "After Dark", not "Night Owl", b
 | Toast, line 2 | | {name} · +{coins} | 36 |
 | Breakdown part (game over) | trophy coins above 0 | {n} from trophies | |
 | Entry row | Scores dialog, Settings | Trophies | 14 |
-| Entry row count | | {unlocked} / 24 (weekly badges aren't counted: there is no total) | 7 |
+| Entry row count | | {unlocked} / 32 (weekly and stage badges aren't counted: there is no total) | 7 |
 | Screen reader: toast | | Trophy unlocked! {name}, {coins} coins | |
-| Screen reader: entry row | no dot / dot | Trophies, {n} of 24 / Trophies, {n} of 24, new trophy | |
+| Screen reader: entry row | no dot / dot | Trophies, {n} of 32 / Trophies, {n} of 32, new trophy | |
 | Screen reader: SCORES on the menu, dot | | Scores, new trophy | |
 
 ### TROPHIES screen
@@ -233,15 +269,15 @@ Limits: name 22, goal 60 (3 lines on the card). "After Dark", not "Night Owl", b
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | Title | always | TROPHIES | 12 |
-| Top bar chip | always | {n} / 24 | 7 |
-| Group header | | HEIGHT / ZONES / SKILL / DEDICATION / WEEKLY BADGES | 16 |
+| Top bar chip | always | {n} / 32 | 7 |
+| Group header | | HEIGHT / BUILDINGS / ZONES / SKILL / DEDICATION / WEEKLY BADGES / STAGE BADGES | 16 |
 | Group count | | {n} / {total} | 7 |
 | Card footer | unlocked | {d} {Mon} {yyyy} (12 Dec 2026) | 12 |
 | Card footer | locked, height | {best} / {goal}m (612 / 1,000m) | 14 |
 | Card footer | locked, other counts | {n} / {goal} (37 / 100) | 14 |
 | Ribbon | new | NEW | 4 |
 | Screen reader: back | | Back | |
-| Screen reader: top bar chip | | {n} of 24 trophies | |
+| Screen reader: top bar chip | | {n} of 32 trophies | |
 | Screen reader: group header | | {Group}, {n} of {total} | |
 | Screen reader: card | unlocked | {name}. {goal}. Unlocked {d} {Month} {yyyy}. | |
 | Screen reader: card | new | New. {name}. {goal}. Unlocked {d} {Month} {yyyy}. | |
@@ -299,6 +335,7 @@ Trophy toast mid-climb. iPhone 18 Pro, iOS simulator.
 - Design: at 1.6× text on an iPhone SE nothing is cut; names and goals ellipsize and the detail shows them in full. VoiceOver reads each card as one sentence.
 - Design: the backfill popup shows once, after the consent form and before the daily reward, and COLLECT flies the coins to the menu chip. No popup when nothing was backfilled.
 - Design: the trophies row in the Scores dialog and in Settings → Stats; the dot on SCORES for a new trophy clears when TROPHIES opens.
+- Design, Phase 3: BUILDINGS is the second group, pink with the building icon and the season icons on the three stage trophies; a stage trophy's bar counts the stage's buildings (n / 5). After `STAGE=5` (Stage 4 cleared) STAGE BADGES shows last: the next badge first, locked with its 2/5 bar, then the earned shields; shields and weekly hexagons told apart in greyscale; the top bar total stays "/ 32".
 
 ---
 
