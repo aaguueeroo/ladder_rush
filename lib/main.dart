@@ -1,21 +1,28 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'game/ladder_rush_game.dart';
+import 'game/palette.dart';
 import 'services/online_leaderboard.dart';
 import 'services/score_repository.dart';
 import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/menu_overlay.dart';
 import 'ui/pause_overlay.dart';
+import 'ui/swipe_detector.dart';
 
-Future<void> main() async {
+/// Nothing is awaited before the first frame: portrait is locked in the
+/// native config too, and storage opens in the background.
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  final scores = await LocalScoreRepository.create();
-  runApp(LadderRushApp(scores: scores));
+  unawaited(
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+  );
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  runApp(LadderRushApp(scores: LocalScoreRepository()));
 }
 
 class LadderRushApp extends StatelessWidget {
@@ -41,66 +48,46 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+class _GameScreenState extends State<GameScreen> {
   late final LadderRushGame _game = LadderRushGame(
     scores: widget.scores,
     online: GamesServicesLeaderboard(),
   );
 
-  // Swipe tracking: one action per finger stroke, fired as soon as the
-  // finger has moved far enough, so it feels instant.
-  Offset _drag = Offset.zero;
-  bool _fired = false;
-  static const _swipeThreshold = 22.0;
+  /// Game Center / Play Games sign-in waits until the menu has settled, so
+  /// the platform's work doesn't compete with the first frames.
+  static const _signInDelay = Duration(seconds: 2);
+  Timer? _signIn;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    // Game Center / Play Games sign-in. Silent if already signed in on the
-    // device; otherwise the platform shows its own sign-in prompt once.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _game.online.signIn());
+    // Silent if already signed in on the device; otherwise the platform
+    // shows its own sign-in prompt once.
+    _signIn = Timer(_signInDelay, _game.online.signIn);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _signIn?.cancel();
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _game.pauseRun();
-  }
-
-  void _onPanUpdate(DragUpdateDetails d) {
-    if (_fired) return;
-    _drag += d.delta;
-    if (_drag.distance < _swipeThreshold) return;
-    _fired = true;
-    if (_drag.dx.abs() > _drag.dy.abs()) {
-      _drag.dx < 0 ? _game.moveLeft() : _game.moveRight();
-    } else {
-      _drag.dy < 0 ? _game.jump() : _game.duck();
-    }
-  }
-
-  void _resetDrag() {
-    _drag = Offset.zero;
-    _fired = false;
-  }
+  void _onSwipe(SwipeDirection direction) => switch (direction) {
+    SwipeDirection.left => _game.moveLeft(),
+    SwipeDirection.right => _game.moveRight(),
+    SwipeDirection.up => _game.jump(),
+    SwipeDirection.down => _game.duck(),
+  };
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      // The launch screen's colour, so nothing flashes before the game draws.
+      backgroundColor: Palette.skyDayTop,
       resizeToAvoidBottomInset: false,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanStart: (_) => _resetDrag(),
-        onPanUpdate: _onPanUpdate,
-        onPanEnd: (_) => _resetDrag(),
-        onPanCancel: _resetDrag,
+      body: SwipeDetector(
+        onSwipe: _onSwipe,
         child: GameWidget<LadderRushGame>(
           game: _game,
           autofocus: true,
