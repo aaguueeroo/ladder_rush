@@ -10,7 +10,7 @@ updated: 2026-12-19
 
 ## Behavior
 
-**Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Sounds: `coin`, `swipe`, `jump`, `duck`, `helmet_get`, `helmet_break`, `magnet`, `rocket_start`, `close_call`, `pigeon_warn`, `pot_warn`, `crash`, `new_best`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `ui_tap`, `countdown`.
+**Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Sounds: `coin`, `swipe`, `jump`, `duck`, `helmet_get`, `helmet_break`, `magnet`, `rocket_start`, `close_call`, `pigeon_warn` (wing flutter and a low coo-coo), `duck_now` (the pigeon's duck sign), `pot_warn`, `crash`, `new_best`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `ui_tap`, `countdown`.
 - Coin pitch chain: each coin within **0.6 s** of the previous plays one semitone higher, up to +12, then stays there; a gap resets it.
 - Short, soft, cartoon sounds; nothing louder than the crash. Music: none in Part 1.
 - Sounds respect the phone's silent switch on iOS (ambient audio session) and never stop other apps' music.

@@ -20,6 +20,9 @@ enum Sfx {
   rocketStart('rocket_start'),
   closeCall('close_call'),
   pigeonWarn('pigeon_warn'),
+
+  /// The pigeon's duck sign pops: duck now.
+  duckNow('duck_now'),
   potWarn('pot_warn'),
   crash('crash'),
   newBest('new_best'),

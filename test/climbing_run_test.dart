@@ -8,7 +8,9 @@ import 'package:ladder_rush/game/missions.dart';
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/game/spawner.dart';
 import 'package:ladder_rush/game/tutorial.dart';
+import 'package:ladder_rush/services/feedback.dart';
 
+import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
 
 void main() {
@@ -309,6 +311,10 @@ void main() {
         expect(signAt, greaterThan(kPigeonDuckSignTime - 0.05));
         expect(game.status.value, GameStatus.playing);
         expect(game.stats.pigeonsDucked, 1);
+        // A warning sound as it appears, then "duck now" once, with the sign.
+        final sounds = (game.feedback as FakeFeedback).sounds
+            .where((s) => s == Sfx.pigeonWarn || s == Sfx.duckNow);
+        expect(sounds, [Sfx.pigeonWarn, Sfx.duckNow]);
 
         game = await meetPigeon(
           tester,
