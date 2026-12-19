@@ -14,6 +14,7 @@ import '../game/missions.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/weekly.dart';
+import '../game/zone_hazards.dart';
 import '../game/shop.dart';
 import '../game/spawner.dart';
 import 'shop_screen.dart';
@@ -47,6 +48,8 @@ class ScreenshotDirector {
     // Every trophy already in: no popup or trophy toast in a scene.
     trophies: {for (final t in Trophy.values) t: now},
     trophiesBackfilled: true,
+    // Every hazard already met: no hint pill over a scene.
+    hazardHints: {for (final z in ZoneHazard.values) z: kHazardHintMeetings},
     // This week's dialog already opened: no dot on WEEKLY.
     weekly: WeeklyState(weekKey: WeekId.of(now).key, seen: true),
     // Counted when a climb ends: only the game-over climb ends, so the
@@ -160,7 +163,18 @@ class ScreenshotDirector {
     for (var i = 0; i < 100 && game.climbedMeters < 2600; i++) {
       await _wait(30);
     }
-    await _wait(700);
+    // The zone's own hazard on the next ladder: space junk half-way down,
+    // its ring growing where it will land.
+    // Timed in the game's own clock, so the banner and the junk meet the
+    // same way on every device.
+    final junk = SpaceJunk(
+      2,
+      game.distance + kPlayerHeight / 2 + game.speed * (kJunkWarnTime + 0.25),
+    );
+    game.world.add(junk);
+    for (var i = 0; i < 200 && junk.screenY < game.playerScreenY * 0.45; i++) {
+      await _wait(10);
+    }
     game.pauseEngine();
   }
 
