@@ -9,6 +9,7 @@ import 'daily_reward.dart';
 import 'fall_cause.dart';
 import 'missions.dart';
 import 'shop.dart';
+import 'skills.dart';
 import 'zone_hazards.dart';
 
 /// The player's switches. Saved the moment they change.
@@ -190,6 +191,7 @@ class Progress {
     this.buildingBest = const [],
     this.buildingsCleared = 0,
     this.mapClearsSeen = 0,
+    this.skills = SkillLevels.zero,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -251,6 +253,10 @@ class Progress {
   /// Clears the city map has shown with its animation; fewer than
   /// [buildingsCleared] while one waits (the MAP tag's dot).
   final int mapClearsSeen;
+
+  /// The skill levels on the current building; all 0 again once it is
+  /// cleared.
+  final SkillLevels skills;
 
   StageDef get stageDef => kStages[(stage - 1).clamp(0, kStages.length - 1)];
 
@@ -348,6 +354,7 @@ class Progress {
     List<int>? buildingBest,
     int? buildingsCleared,
     int? mapClearsSeen,
+    SkillLevels? skills,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -373,6 +380,7 @@ class Progress {
     buildingBest: buildingBest ?? this.buildingBest,
     buildingsCleared: buildingsCleared ?? this.buildingsCleared,
     mapClearsSeen: mapClearsSeen ?? this.mapClearsSeen,
+    skills: skills ?? this.skills,
   );
 
   // ------------------------------------------------------------- rules
@@ -391,6 +399,17 @@ class Progress {
     return spend(cost)?.copyWith(upgrades: {...upgrades, track: level + 1});
   }
 
+  /// The price of [skill]'s next level on the current building, or null
+  /// at the top level.
+  int? skillPriceOf(Skill skill) => skillPrice(skills[skill], buildingIndex);
+
+  /// One level more on [skill], or null when maxed out or too expensive.
+  Progress? buySkill(Skill skill) {
+    final price = skillPriceOf(skill);
+    if (price == null) return null;
+    return spend(price)?.copyWith(skills: skills.raised(skill));
+  }
+
   /// Buys and selects [climberId], or null when owned or too expensive.
   Progress? buyClimber(String climberId) {
     final c = climberById(climberId);
@@ -406,9 +425,11 @@ class Progress {
       owns(climberId) ? copyWith(selectedClimber: climberId) : null;
 
   /// The building progress after a climb on building [i] that reached
-  /// [meters] (and its roof when [cleared]): its best kept, and the next
-  /// building opened when it was the current one.
-  ({List<int> best, int cleared}) _buildingAfter(
+  /// [meters] (and its roof when [cleared]): its best kept, the next
+  /// building opened when it was the current one, and the skills started
+  /// again when the current one was cleared (the last one of a stage stays
+  /// current: they start again for its next climb).
+  ({List<int> best, int cleared, SkillLevels? skills}) _buildingAfter(
     int i,
     int meters, {
     required bool cleared,
@@ -418,7 +439,12 @@ class Progress {
         b == i ? math.max(bestOn(b), meters) : bestOn(b),
     ];
     final opens = cleared && i == buildingsCleared && !stageCleared;
-    return (best: best, cleared: buildingsCleared + (opens ? 1 : 0));
+    final restart = cleared && i == buildingIndex;
+    return (
+      best: best,
+      cleared: buildingsCleared + (opens ? 1 : 0),
+      skills: restart ? SkillLevels.zero : null,
+    );
   }
 
   /// Banks a climb: coins, missions, stats, free unlocks and, on a
@@ -453,6 +479,7 @@ class Progress {
       ),
       buildingBest: after?.best,
       buildingsCleared: after?.cleared,
+      skills: after?.skills,
     );
   }
 
@@ -555,6 +582,7 @@ class Progress {
     'buildingBest': buildingBest,
     'buildingsCleared': buildingsCleared,
     'mapClearsSeen': mapClearsSeen,
+    'skills': skills.toJson(),
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -632,6 +660,8 @@ class Progress {
       ],
       buildingsCleared: cleared,
       mapClearsSeen: (jsonInt(j['mapClearsSeen']) ?? cleared).clamp(0, cleared),
+      // A save from before skills: all 0.
+      skills: SkillLevels.fromJson(obj('skills')),
     );
   }
 }

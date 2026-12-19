@@ -57,6 +57,7 @@ class SpawnEvent {
     this.fromLeft = true,
     this.phase = 0,
     this.tutorialStep,
+    this.floors = 1,
   });
 
   final SpawnKind kind;
@@ -69,6 +70,10 @@ class SpawnEvent {
   /// they start sliding right.
   final bool fromLeft;
 
+  /// Gaps: how many floors of bare wall, from [height] up (more than 1
+  /// is a long gap).
+  final int floors;
+
   /// The same, [by] units higher.
   SpawnEvent lifted(double by) => SpawnEvent(
     kind,
@@ -77,7 +82,11 @@ class SpawnEvent {
     fromLeft: fromLeft,
     phase: phase,
     tutorialStep: tutorialStep,
+    floors: floors,
   );
+
+  /// World height of the centre of its top floor.
+  double get topHeight => height + (floors - 1) * kFloorHeight;
 
   /// Neon signs: seconds into their lit/dark cycle when placed.
   final double phase;
@@ -131,7 +140,9 @@ SpawnKind spawnKindOf(ZoneHazard h) => switch (h) {
 ///    from its rule), on a row of their own; after a gust the next row is
 ///    three floors up, so its push never meets a hazard;
 ///  * on a building nothing is placed above the roof, and the last
-///    [kRoofCalmFloors] floors below it stay calm.
+///    [kRoofCalmFloors] floors below it stay calm;
+///  * a long gap covers one or two columns, never three, and the floor
+///    above it is free for the landing.
 ///
 /// With the same seed and rules the rows are the same: power-ups draw from
 /// their own random source, so the upgrades never move the obstacles.
@@ -274,7 +285,9 @@ class Spawner {
         break;
       }
       out.addAll(row);
-      _lastSpacing = _spacing(d, afterGust: gust);
+      // After a long gap, its floors and the landing floor stay free.
+      final landing = (_longGapFloors(row) + 1) * kFloorHeight;
+      _lastSpacing = math.max(_spacing(d, afterGust: gust), landing);
       nextRowHeight += _lastSpacing;
     }
     return out;
@@ -285,9 +298,20 @@ class Spawner {
   bool _reachesRoof(List<SpawnEvent> row) {
     if (_rowsEnd == double.infinity) return false;
     for (final e in row) {
-      if (rowCentre(e.height) + kFloorHeight / 2 > _rowsEnd) return true;
+      if (rowCentre(e.topHeight) + kFloorHeight / 2 > _rowsEnd) return true;
     }
     return false;
+  }
+
+  /// The longest long gap in [row], or 0 when it has none.
+  static int _longGapFloors(List<SpawnEvent> row) {
+    var floors = 0;
+    for (final e in row) {
+      if (e.kind == SpawnKind.gap && e.floors > 1) {
+        floors = math.max(floors, e.floors);
+      }
+    }
+    return floors;
   }
 
   /// The row being made is a gust's (set by [_zoneHazardRow]).
@@ -365,6 +389,9 @@ class Spawner {
         ? (0.07 + 0.08 * d) * rules.pigeonFactor
         : 0.0;
     final gapRowChance = d < 0.05 ? 0.0 : 0.10 + 0.08 * d;
+    // Never on the endless building: its layouts stay what they were.
+    final longest = course.longestGapAt(rowH / kUnitsPerMeter);
+    final longGapChance = longest > 1 ? 0.10 + 0.06 * d : 0.0;
 
     if (roll < potChance) {
       final lane = _rng.nextInt(kLaneCount);
@@ -384,8 +411,25 @@ class Spawner {
         ..._coinLine(coinLane, rowH + 70, 3),
       ];
     }
+    if (roll < potChance + pigeonChance + gapRowChance + longGapChance) {
+      return _longGapRow(rowH, d, longest);
+    }
 
     return _blockerRow(rowH, d);
+  }
+
+  /// A long gap of 2 to [longest] floors on one or two columns; the other
+  /// has its windows (and coins): there is always a way round.
+  List<SpawnEvent> _longGapRow(double rowH, double d, int longest) {
+    final floors = 2 + _rng.nextInt(longest - 1);
+    final lanes = [0, 1, 2]..shuffle(_rng);
+    final two = _rng.nextDouble() < 0.3 + 0.3 * d;
+    final gaps = lanes.take(two ? 2 : 1).toList();
+    final free = lanes.firstWhere((l) => !gaps.contains(l));
+    return [
+      for (final l in gaps) SpawnEvent(SpawnKind.gap, l, rowH, floors: floors),
+      ..._coinLine(free, rowH - 60, 4),
+    ];
   }
 
   List<SpawnEvent> _zoneHazardRow(ZoneHazard hazard, double rowH) {

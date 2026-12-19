@@ -48,6 +48,8 @@ String _fallName(FallCause c) => switch (c) {
   FallCause.neonSign => 'Neon signs',
   FallCause.powerLine => 'Power lines',
   FallCause.spaceJunk => 'Space junk',
+  FallCause.grip => 'Out of grip',
+  FallCause.tooFar => 'Too far to jump',
 };
 
 class _SettingsSheet extends StatefulWidget {

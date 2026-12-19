@@ -21,6 +21,9 @@ sealed class ClimbCourse {
   /// Pigeons can be placed at [meters] (at difficulty [d]).
   bool pigeonsAt(double meters, double d);
 
+  /// The longest bare-wall gap (floors) that can be placed at [meters].
+  int longestGapAt(double meters);
+
   /// World height of the roof line, or null when the climb never ends.
   double? get roofHeight;
 }
@@ -48,6 +51,10 @@ class EndlessCourse extends ClimbCourse {
 
   @override
   bool pigeonsAt(double meters, double d) => d >= 0.08;
+
+  /// The same for everyone: 1-floor gaps only.
+  @override
+  int longestGapAt(double meters) => 1;
 
   @override
   double? get roofHeight => null;
@@ -84,6 +91,9 @@ class BuildingCourse extends ClimbCourse {
   @override
   bool pigeonsAt(double meters, double d) =>
       building.hasHazardAt(BuildingHazard.pigeon, meters);
+
+  @override
+  int longestGapAt(double meters) => building.longestGapAt(meters);
 
   @override
   double get roofHeight => building.roofHeight;

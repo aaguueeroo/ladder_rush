@@ -13,7 +13,13 @@ enum FallCause {
   gust('Blown off course'),
   neonSign('Zapped by a neon sign'),
   powerLine('Caught on a power line'),
-  spaceJunk('Clonked by space junk');
+  spaceJunk('Clonked by space junk'),
+
+  /// The grip bar ran out (Stamina).
+  grip('Ran out of grip'),
+
+  /// A jump at a long gap the climber's Strength can't clear.
+  tooFar('A jump too far, for now');
 
   const FallCause(this.message);
 

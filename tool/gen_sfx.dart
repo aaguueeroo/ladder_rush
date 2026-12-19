@@ -28,11 +28,7 @@ void main() {
     'zone': _zone(),
     'milestone': _bell(1046.5, 0.3, peak: 0.35),
     'mission': _arpeggio([659.3, 880.0], 0.1, peak: 0.5),
-    'rank_up': _arpeggio(
-      [523.3, 659.3, 784.0, 1046.5, 1318.5],
-      0.1,
-      peak: 0.6,
-    ),
+    'rank_up': _arpeggio([523.3, 659.3, 784.0, 1046.5, 1318.5], 0.1, peak: 0.6),
     'buy': _buy(),
     'ui_tap': _sweep(900, 700, 0.04, peak: 0.3),
     'countdown': _bell(660, 0.14, peak: 0.45),
@@ -168,13 +164,7 @@ List<double> _coin(double pitch) {
   _mix(out, _sweep(987.8 * pitch, 987.8 * pitch, 0.05, peak: 0.3));
   _mix(
     out,
-    _sweep(
-      1318.5 * pitch,
-      1318.5 * pitch,
-      0.12,
-      peak: 0.3,
-      wave: _softSquare,
-    ),
+    _sweep(1318.5 * pitch, 1318.5 * pitch, 0.12, peak: 0.3, wave: _softSquare),
     (0.04 * _rate).round(),
   );
   return out;
@@ -239,7 +229,8 @@ List<double> _pigeonWarn() {
       final t = i / _rate;
       final f = from + (to - from) * (t / length) + 18 * _sine(t * 28);
       phase += f / _rate;
-      final v = (_softSquare(phase) * 0.6 + _sine(phase * 2) * 0.25) *
+      final v =
+          (_softSquare(phase) * 0.6 + _sine(phase * 2) * 0.25) *
           _env(t, length, attack: 0.02) *
           0.5;
       if (at + i < out.length) out[at + i] += v;

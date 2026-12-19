@@ -38,6 +38,7 @@ class BuildingDef {
     required this.hazards,
     required this.newHazards,
     required this.style,
+    this.longestGap = 1,
   });
 
   /// Title case: it is a name ("Clear the Corner House first").
@@ -56,6 +57,14 @@ class BuildingDef {
   /// [kNewHazardFrom] of its height only.
   final Set<BuildingHazard> newHazards;
   final BuildingStyle style;
+
+  /// The longest bare-wall gap, in floors: 1 is the usual gap; longer ones
+  /// come from [kNewHazardFrom] of its height, so each climb starts calm.
+  final int longestGap;
+
+  /// The longest gap that can be placed at [meters].
+  int longestGapAt(double meters) =>
+      meters >= roofMeters * kNewHazardFrom ? longestGap : 1;
 
   /// World height of the roof line (design units).
   double get roofHeight => roofMeters * kUnitsPerMeter;
@@ -181,4 +190,5 @@ BuildingDef _building(
   hazards: hazards,
   newHazards: newHazards,
   style: style,
+  longestGap: kStage1LongestGap[i],
 );
