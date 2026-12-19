@@ -12,7 +12,7 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 ## gameplay
 
 - [[zone-hazards]]: one new hazard per altitude zone · `shipped`
-- [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `shipped`
+- [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `needs-review`
 
 ## progression
 
