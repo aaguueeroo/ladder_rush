@@ -52,6 +52,9 @@ abstract class OnlineLeaderboard {
 
   /// Opens the platform's own leaderboard screen.
   Future<void> showNative();
+
+  /// The player's Game Center / Play Games alias, or null when signed out.
+  Future<String?> playerName();
 }
 
 /// Failures are expected (no network, signed out) and never shown; they
@@ -163,6 +166,17 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
     }
   }
 
+  @override
+  Future<String?> playerName() async {
+    if (!_ready) return null;
+    try {
+      return await GamesServices.getPlayerName();
+    } catch (e) {
+      _log('Loading the player name failed: $e');
+      return null;
+    }
+  }
+
   OnlineScore _map(LeaderboardScoreData s) => OnlineScore(
     rank: s.rank,
     name: s.scoreHolder.displayName,
@@ -188,4 +202,6 @@ class OfflineLeaderboard implements OnlineLeaderboard {
   Future<OnlineScore?> myScore() async => null;
   @override
   Future<void> showNative() async {}
+  @override
+  Future<String?> playerName() async => null;
 }

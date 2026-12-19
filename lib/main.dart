@@ -6,13 +6,18 @@ import 'package:flutter/services.dart';
 
 import 'game/ladder_rush_game.dart';
 import 'game/palette.dart';
+import 'services/feedback.dart';
 import 'services/online_leaderboard.dart';
+import 'services/progress_repository.dart';
 import 'services/score_repository.dart';
+import 'ui/design.dart';
 import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/menu_overlay.dart';
 import 'ui/pause_overlay.dart';
+import 'ui/second_wind_overlay.dart';
 import 'ui/swipe_detector.dart';
+import 'ui/tutorial_overlay.dart';
 
 /// Nothing is awaited before the first frame: portrait is locked in the
 /// native config too, and storage opens in the background.
@@ -22,27 +27,92 @@ void main() {
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
   );
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  runApp(LadderRushApp(scores: LocalScoreRepository()));
+  final progress = ProgressStore(LocalProgressRepository());
+  runApp(
+    LadderRushApp(
+      scores: LocalScoreRepository(),
+      progress: progress,
+      feedback: FeedbackService(settings: () => progress.value.settings),
+      online: GamesServicesLeaderboard(),
+    ),
+  );
 }
 
 class LadderRushApp extends StatelessWidget {
-  const LadderRushApp({super.key, required this.scores});
+  const LadderRushApp({
+    super.key,
+    required this.scores,
+    required this.progress,
+    required this.feedback,
+    required this.online,
+  });
 
   final ScoreRepository scores;
+  final ProgressStore progress;
+  final GameFeedback feedback;
+  final OnlineLeaderboard online;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Ladder Rush',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, fontFamily: null),
-    home: GameScreen(scores: scores),
+    // Above the navigator, so dialogs get them too.
+    builder: (context, child) => FeedbackScope(
+      feedback: feedback,
+      child: _ReduceMotionScope(
+        progress: progress,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: kPanelMaxTextScale,
+          child: child!,
+        ),
+      ),
+    ),
+    home: GameScreen(
+      scores: scores,
+      progress: progress,
+      feedback: feedback,
+      online: online,
+    ),
+  );
+}
+
+/// Merges the player's reduce-motion setting into the system's, so every
+/// widget reads one flag ([reduceMotionOf]).
+class _ReduceMotionScope extends StatelessWidget {
+  const _ReduceMotionScope({required this.progress, required this.child});
+
+  final ProgressStore progress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: progress,
+    child: child,
+    builder: (context, p, child) {
+      final media = MediaQuery.of(context);
+      final reduce = media.disableAnimations || p.settings.reduceMotion;
+      return MediaQuery(
+        data: media.copyWith(disableAnimations: reduce),
+        child: child!,
+      );
+    },
   );
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.scores});
+  const GameScreen({
+    super.key,
+    required this.scores,
+    required this.progress,
+    required this.feedback,
+    required this.online,
+  });
 
   final ScoreRepository scores;
+  final ProgressStore progress;
+  final GameFeedback feedback;
+  final OnlineLeaderboard online;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -51,7 +121,9 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   late final LadderRushGame _game = LadderRushGame(
     scores: widget.scores,
-    online: GamesServicesLeaderboard(),
+    progress: widget.progress,
+    feedback: widget.feedback,
+    online: widget.online,
   );
 
   /// Game Center / Play Games sign-in waits until the menu has settled, so
@@ -63,11 +135,18 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    // Sounds load after the first frame; nothing waits for them.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_game.feedback.preload()),
+    );
     _signInTimer = Timer(_signInDelay, _signInWhenIdle);
+    _game.status.addListener(_applySystemUi);
+    _applySystemUi();
   }
 
   @override
   void dispose() {
+    _game.status.removeListener(_applySystemUi);
     _signInTimer?.cancel();
     _stopWaitingForIdle();
     super.dispose();
@@ -94,10 +173,24 @@ class _GameScreenState extends State<GameScreen> {
     _game.status.removeListener(_signInWhenIdle);
   }
 
-  static bool _isLive(GameStatus status) => switch (status) {
-    GameStatus.playing || GameStatus.paused || GameStatus.dying => true,
-    GameStatus.menu || GameStatus.gameOver => false,
-  };
+  static bool _isLive(GameStatus status) => status.isLive;
+
+  /// The status bar is hidden during a climb and light on the menus.
+  bool? _immersive;
+
+  void _applySystemUi() {
+    final live = _game.status.value.isLive;
+    if (live == _immersive) return;
+    _immersive = live;
+    if (live) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+    } else {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+      SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
+    }
+  }
 
   void _onSwipe(SwipeDirection direction) => switch (direction) {
     SwipeDirection.left => _game.moveLeft(),
@@ -119,13 +212,30 @@ class _GameScreenState extends State<GameScreen> {
           autofocus: true,
           initialActiveOverlays: const [LadderRushGame.overlayMenu],
           overlayBuilderMap: {
-            LadderRushGame.overlayMenu: (_, g) => MenuOverlay(game: g),
-            LadderRushGame.overlayHud: (_, g) => HudOverlay(game: g),
-            LadderRushGame.overlayPause: (_, g) => PauseOverlay(game: g),
-            LadderRushGame.overlayGameOver: (_, g) => GameOverOverlay(game: g),
+            for (final MapEntry(:key, :value) in {
+              LadderRushGame.overlayMenu: MenuOverlay.new,
+              LadderRushGame.overlayHud: HudOverlay.new,
+              LadderRushGame.overlayPause: PauseOverlay.new,
+              LadderRushGame.overlayGameOver: GameOverOverlay.new,
+              LadderRushGame.overlaySecondWind: SecondWindOverlay.new,
+              LadderRushGame.overlayTutorial: TutorialOverlay.new,
+            }.entries)
+              key: (_, g) => _OverlayScope(child: value(game: g)),
           },
         ),
       ),
     );
   }
+}
+
+/// Each overlay is its own node for the screen reader, so its labels and
+/// buttons stay apart instead of merging into the game's swipe area.
+class _OverlayScope extends StatelessWidget {
+  const _OverlayScope({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, explicitChildNodes: true, child: child);
 }

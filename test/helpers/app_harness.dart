@@ -1,0 +1,70 @@
+import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ladder_rush/game/ladder_rush_game.dart';
+import 'package:ladder_rush/main.dart';
+import 'package:ladder_rush/services/online_leaderboard.dart';
+import 'package:ladder_rush/services/progress_repository.dart';
+import 'package:ladder_rush/services/score_repository.dart';
+
+import 'fakes.dart';
+import 'game_harness.dart';
+
+/// Pumps the whole app with fakes behind it, on a portrait phone, and
+/// returns its game. The menu has settled.
+Future<LadderRushGame> pumpApp(
+  WidgetTester tester, {
+  ProgressStore? progress,
+  ScoreRepository? scores,
+  OnlineLeaderboard? online,
+  Size size = const Size(393, 852),
+  double textScale = 1,
+}) async {
+  tester.view
+    ..physicalSize = size * 3
+    ..devicePixelRatio = 3;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(
+    LadderRushApp(
+      scores: scores ?? FakeScoreRepository(),
+      progress: progress ?? fakeProgress(),
+      feedback: FakeFeedback(),
+      online: online ?? OfflineLeaderboard(),
+    ),
+  );
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  return tester
+      .widget<GameWidget<LadderRushGame>>(
+        find.byType(GameWidget<LadderRushGame>),
+      )
+      .game!;
+}
+
+/// A world leaderboard that is set up and signed in, with no scores.
+class FakeOnlineLeaderboard implements OnlineLeaderboard {
+  final _status = ValueNotifier(OnlineStatus.signedIn);
+
+  @override
+  ValueListenable<OnlineStatus> get status => _status;
+  @override
+  String get serviceName => 'Game Center';
+  @override
+  Future<void> signIn() async {}
+  @override
+  Future<void> submit(int meters) async {}
+  @override
+  Future<List<OnlineScore>> topScores({int limit = 10}) async => const [
+    OnlineScore(rank: 1, name: 'Zed', meters: 900),
+  ];
+  @override
+  Future<OnlineScore?> myScore() async => null;
+  @override
+  Future<void> showNative() async {}
+  @override
+  Future<String?> playerName() async => 'GC Alias';
+}

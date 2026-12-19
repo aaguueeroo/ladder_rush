@@ -3,19 +3,42 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ladder_rush/game/components/entity.dart';
+import 'package:ladder_rush/game/components/obstacles.dart';
+import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
+import 'package:ladder_rush/game/progress.dart';
+import 'package:ladder_rush/services/feedback.dart';
+import 'package:ladder_rush/services/progress_repository.dart';
 import 'package:ladder_rush/services/score_repository.dart';
+import 'package:ladder_rush/game/spawner.dart';
 
 import 'fakes.dart';
+
+/// A progress store over an in-memory repository holding [saved]; by
+/// default a player who has done the tutorial.
+ProgressStore fakeProgress([
+  Progress saved = const Progress(tutorialDone: true),
+]) => ProgressStore(FakeProgressRepository(saved), random: math.Random(1));
 
 /// Mounts a [LadderRushGame] in a [GameWidget] with empty overlays, loaded
 /// and ready to be driven with its own methods and [LadderRushGame.update].
 Future<LadderRushGame> pumpGame(
   WidgetTester tester, {
   ScoreRepository? scores,
+  ProgressStore? progress,
+  GameFeedback? feedback,
 }) async {
+  // A portrait phone (iPhone 15 Pro), so what's on screen and how early
+  // hazards show match play.
+  tester.view
+    ..physicalSize = const Size(1179, 2556)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
   final game = LadderRushGame(
     scores: scores ?? FakeScoreRepository(),
+    progress: progress ?? fakeProgress(),
+    feedback: feedback ?? FakeFeedback(),
     random: math.Random(1),
   );
   await tester.pumpWidget(
@@ -28,6 +51,8 @@ Future<LadderRushGame> pumpGame(
             LadderRushGame.overlayHud,
             LadderRushGame.overlayPause,
             LadderRushGame.overlayGameOver,
+            LadderRushGame.overlaySecondWind,
+            LadderRushGame.overlayTutorial,
           ])
             name: (_, _) => const SizedBox.shrink(),
         },
@@ -50,4 +75,52 @@ Future<void> advance(
     game.update(dt);
   }
   await tester.pump();
+}
+
+/// Puts a blocker on the climber's ladder at their height.
+Future<void> blockClimber(WidgetTester tester, LadderRushGame game) async {
+  game.world.add(Blocker(SpawnKind.balcony, game.player.lane, game.distance));
+  await tester.pump();
+}
+
+/// Crashes the climber at [meters] and plays the fall to the game-over
+/// screen.
+Future<void> crashAt(
+  WidgetTester tester,
+  LadderRushGame game,
+  int meters,
+) async {
+  game.distance = meters * kUnitsPerMeter;
+  await blockClimber(tester, game);
+  await advance(tester, game, 1 / 60);
+  expect(game.status.value, GameStatus.dying);
+  await advance(tester, game, 1.5, dt: 1 / 30);
+  expect(game.status.value, GameStatus.gameOver);
+}
+
+/// Clears the climb of everything spawned and stops new rows, so a test
+/// places only what it needs.
+Future<void> emptyWorld(WidgetTester tester, LadderRushGame game) async {
+  game.spawner.nextRowHeight = double.infinity;
+  for (final e in game.world.children.query<Entity>()) {
+    e.removeFromParent();
+  }
+  await tester.pump();
+}
+
+/// Advances frame by frame until [done], for at most [seconds]; returns
+/// the game seconds it took.
+Future<double> advanceUntil(
+  WidgetTester tester,
+  LadderRushGame game,
+  bool Function() done, {
+  double seconds = 10,
+  double dt = 1 / 60,
+}) async {
+  final start = game.elapsed;
+  for (var t = 0.0; t < seconds && !done(); t += dt) {
+    game.update(dt);
+  }
+  await tester.pump();
+  return game.elapsed - start;
 }

@@ -1,0 +1,272 @@
+---
+type: feature
+project: Ladder Rush
+tags: [feature, project/ladder-rush]
+status: shipped
+updated: 2026-12-19
+---
+
+# Menu
+
+## Behavior
+
+The home screen, over the idle building.
+
+- **Top bar:** coin balance (left), settings gear (right).
+- **Title:** LADDER RUSH, the best-height chip, "Rank N Climber", and "Next zone: SKYLINE · Xm above your best" (while a zone is left).
+- **The climber stays visible** in the middle (with the selected climber's look); nothing covers it.
+- **Bottom, in thumb reach:** CLIMB! (big), then three square icon buttons: **Shop**, **Missions**, **Scores**. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
+- The old "how to play" strip is gone (the tutorial teaches it).
+- The daily reward popup shows over the menu once a day (see [[daily-reward]]), never before the tutorial is done.
+- Starting a run animates the title up and the buttons down (250 ms) while the HUD slides in.
+
+## Design
+
+Phone only, portrait (iOS and Android). Smallest supported screen: iPhone SE (375 × 667 pt); largest: Pro Max class (440 × 956 pt). All texts below are placeholders for the writer.
+
+### Shared design system
+
+Every Part 1 screen uses these. Other specs link here instead of repeating them.
+
+**Colours.** Everything already in `lib/game/palette.dart`, plus these new entries:
+
+| Token | Hex | Use |
+|---|---|---|
+| `success` | `#4CAF50` (same as `plant`) | done states, "on" toggles, success flashes. Labels on it are ink (5.9:1) |
+| `successSoft` | `#DDEFD9` | background of a done mission row |
+| `creamDeep` | `#F1E2C6` | wells, progress tracks, locked cards, disabled buttons, skeletons |
+| `locked` | `#B8B2A7` | price chip of something you can't afford yet |
+| `dangerText` | `#C62828` | red text on cream (5.2:1). `danger #E53935` stays for art and fills only, never for text on cream |
+| `scrim` | `#99000000` | barrier behind every dialog |
+
+**Type.** System font only (no bundled font in Part 1), weight w800–w900. Sizes, and nothing else:
+
+| Size | Use |
+|---|---|
+| 72 | final score |
+| 56 | countdown numbers in dialogs |
+| 48 | big banners |
+| 32 | dialog titles, screen titles in OutlinedText |
+| 26 | panel titles in ink, big button labels |
+| 20 | button labels, tutorial prompts, pop texts |
+| 17 | list rows, names |
+| 15 | body |
+| 13 | captions. **This is the minimum: no text is smaller.** |
+
+Large display text uses `OutlinedText`, with a stroke of about one seventh of the size (at least 3).
+
+**Contrast.** White `ChunkyButton` labels on accent `#FF5A36` get a 3 px ink stroke, using OutlinedText's technique. Plain white on accent is only 3.1:1.
+
+**Spacing:** 4, 8, 12, 16, 24, 32.
+- Screen side margin: 24.
+- Panel padding: 24 (16 for compact cards).
+
+**Radii:**
+- 12: chips, tabs, rows;
+- 18: buttons, cards, wells;
+- 24: panels and sheets.
+
+**Borders and depth:**
+- 3 px ink on panels, buttons and cards; 2 px on chips, bars and toggles.
+- `ChunkyButton` depth: 5 (7 for big). Panel shadow: 8.
+
+**Disabled ChunkyButton.**
+- Look: `creamDeep` fill, ink label at 45%, no depth, no press animation.
+- The screen reader still reads it, marked as dimmed.
+- Add a `ChunkyButton.enabled` flag.
+
+**Motion:**
+
+| What | Duration and curve |
+|---|---|
+| button press | 60 ms (existing) |
+| small state change (colour, toggle, tab) | 150 ms `easeOut` |
+| dialog in | scale 0.85→1 plus fade, 280 ms `easeOutBack` |
+| dialog out | fade, 150 ms |
+| content stagger | 60 ms |
+| banner | in 400 ms `elasticOut`, hold, out 250 ms (fade plus 40 pt up) |
+| count-ups | 600 ms `easeOutCubic` |
+| attention pulse | scale 1→1.05→1, 1.2 s `easeInOut`, looping |
+
+**Reduce motion.** It applies when the setting is on or the system's `MediaQuery.disableAnimations` is on:
+- every scale or slide becomes a 150 ms fade;
+- no looping pulses, no confetti, no screen shake, no white flash.
+
+**Text scale** (from [[settings-and-sound]]): the HUD and in-run overlays are clamped to 1.3×, menus and panels to 1.6×.
+
+**Status bar:** light style on every menu screen, hidden during a run ([[climbing-run]]).
+
+**New shared widgets.** They go in `lib/ui/widgets.dart`, built only from the tokens above.
+
+- **`RoundIconButton`:** the current private `_RoundButton`, made public.
+  - Sizes 44 and 56; fill colour as a parameter (cream by default); 3 px ink border; ink icon.
+  - An optional label under it (13 w800).
+  - An optional `NotificationDot`.
+  - A Semantics label is required.
+- **`SquareIconButton`:** a 72 × 72 chunky tile (radius 18, 3 px ink, depth 5, the same press as `ChunkyButton`).
+  - A 30 pt icon over a 13 w900 label, scaled down to fit.
+  - An optional `NotificationDot` and an optional footer (the missions pips).
+- **`NotificationDot`:** a 14 pt circle, fill `danger`, 2 px cream ring, offset (-4, -4) from the top-right corner. It never stands alone: the button's Semantics label adds the reason, e.g. "Shop, something new".
+- **`CoinChip`:** a `StatChip` with `CoinIcon` 20 and the count.
+  - The count animates to its new value (`easeOutCubic`, 300 ms for spends, per landing coin for `CoinFly`).
+  - It bumps on each gain: scale 1→1.18→1, 140 ms.
+  - It is used in the menu top bar, the shop, the HUD and dialogs.
+- **`ProgressBar`:**
+  - height 12 (8 when compact), radius 6;
+  - `creamDeep` track, 2 px ink border;
+  - fill `uiGold`, or `success` when complete;
+  - the fill animates from its old value to the new one, 400 ms `easeOutCubic`;
+  - an optional trailing count ("87 / 150", 13 w900).
+- **`ChunkyToggle`:**
+  - a 56 × 32 pill with a 2 px ink border;
+  - off: `creamDeep`; on: `success`;
+  - a 24 pt cream knob with a 2 px ink border that slides in 150 ms;
+  - a light haptic and `ui_tap` on change.
+  - Semantics: toggled plus the row's label.
+  - The whole settings row is the tap target, not just the pill.
+- **`AppDialog`:**
+  - `scrim` barrier;
+  - a `Panel` at most 360 wide, 24 from the screen edges;
+  - a title in ink w900 26 (or OutlinedText 32 for celebrations);
+  - actions at the bottom: the main one first, full width, secondary ones under it;
+  - the dialog in and out motion from the table above.
+  - With the keyboard open, the dialog sits 16 above the keyboard.
+- **`CoinFly`:** an overlay helper that flies 8 `CoinIcon` 22 from a source rectangle to a target `CoinChip` (found by `GlobalKey`).
+  - The coins leave 50 ms apart, each flight 450 ms `easeInCubic`, on a quadratic curve that bends 80 pt upward.
+  - Each landing bumps the chip and adds 1/8 of the amount; the last one lands on the exact total.
+  - It plays `coin` with the pitch chain.
+  - Reduce motion: no flight, the chip counts up over 400 ms.
+- **`Toast`:**
+  - an ink pill at 90%, radius 20, padding 12/16, text 15 w800 cream;
+  - 24 above the bottom safe area, unless a spec says otherwise;
+  - shown for 1.6 s, fade 150 ms, one at a time, never takes input.
+- **`SegmentedTabs`:** the leaderboard's private `_Tabs`, made public and generic (2 or more tabs, each with an icon and a label).
+- **`BannerQueue`, `PopText`, `CountdownOverlay`:** defined in [[climbing-run]].
+
+### Menu
+
+**Purpose:** start a climb in one tap. Everything else (coins, rank, shop, missions, ranks) is one glance or one tap away.
+
+```
+SafeArea
+[Top bar, 56 tall: CoinChip (left) ............ RoundIconButton 44, gear "Settings" (right)]
+24
+[OutlinedText "LADDER\nRUSH" 64, stroke 10, scaled down to fit]
+12
+[Row, centred, 8 gap: StatChip flag "BEST 312m"  ·  StatChip rank badge "Rank 7 Climber"]
+8
+[Next-zone pill: ink 60%, radius 12, 15 w800 cream: "Next zone: SKYLINE · 88m above your best"]
+[Flexible empty space: the climber, idle, in the selected look]
+[CLIMB! : ChunkyButton big, accent, play icon, width = screen − 48]
+16
+[Row, centred, 16 gap: SquareIconButton SHOP (cream) · MISSIONS (gold) · SCORES (cream)]
+24 + bottom safe area
+```
+
+- **The climber is never covered.** On the menu the camera puts the player at `kMenuPlayerScreenFraction = 0.58` of the screen height (it is 0.74 in a run). On an iPhone SE this puts the climber's whole body between the next-zone pill and CLIMB!. The street stays visible at its feet.
+- **Rank badge:** a gold circle, 20 pt, 2 px ink border, the rank number 13 w900 ink, followed by the text.
+- **MISSIONS button footer:** three pips, 14 × 4, 3 gap, radius 2, under the label. A done mission is `success`; one not done is `creamDeep` with an ink 1 px border. This is how the menu shows mission progress at a glance; the panel opens on tap ([[missions-and-rank]]).
+- **Dots:**
+  - **MISSIONS:** a `NotificationDot` when all 3 are done and a rank-up is waiting.
+  - **SHOP:** a dot when an upgrade or climber has become affordable since the shop was last opened. Opening the shop clears it.
+- **Removed:** the "How high can you climb?" tagline, the `_HowToPlay` strip, and the wide LEADERBOARD button (now RANKS).
+
+**States**
+- **First launch:**
+  - the coin chip shows 0;
+  - the BEST chip is hidden while the best is 0;
+  - the rank chip shows "Rank 1 Climber";
+  - the next-zone pill shows the first zone with no "above your best" part (copy needed).
+- **Every zone reached:** the next-zone pill is hidden, and the space closes up.
+- **Loading:** none. The progress store is loaded before the first frame (`main` awaits it), so the menu reads its values synchronously. No `FutureBuilder`, so no "0" flashes before the real numbers.
+- **Large text (1.6×):**
+  - the title scales down to fit;
+  - the chips row wraps to two centred lines;
+  - the next-zone pill wraps to 2 lines;
+  - the square-button labels scale down to fit.
+  - The climber may then share the space with the pill on the SE; the buttons never move.
+- **Daily reward:** shows over the menu ([[daily-reward]]).
+
+**Interactions**
+- **CLIMB!** starts a run, or the tutorial when it isn't done.
+- **Gear:** opens the settings sheet ([[settings-and-sound]]).
+- **SHOP:** opens [[shop]]. **MISSIONS:** opens the missions panel. **SCORES:** opens [[leaderboards]].
+- **Start transition (250 ms):**
+  - the title group moves 80 pt up and fades (`easeIn`);
+  - the bottom group moves 120 pt down and fades;
+  - the top bar fades;
+  - the camera eases the climber from 0.58 to 0.74 (300 ms, `easeInOut`);
+  - the HUD slides in from 40 pt above and fades in (200 ms `easeOut`, starting 100 ms in).
+  - Reduce motion: a 150 ms cross-fade, and the camera jumps.
+- **Returning to the menu:** the reverse, the same durations.
+
+**Accessibility.** The reading order is top bar, title, chips, CLIMB!, then the three buttons. Labels:
+- "209 coins";
+- "Settings";
+- "Climb, start climbing";
+- "Shop" (plus ", something new to buy" when it has a dot);
+- "Missions, 2 of 3 done", or "Missions, rank up ready";
+- "Scores".
+
+### Changes to existing screens
+
+The menu layout above replaces the old one:
+- the coin and best chips moved, and the coin chip went into the top bar;
+- the LEADERBOARD button became RANKS;
+- the tagline and the how-to-play strip are gone;
+- the gear is new.
+
+## Copy
+
+English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` marks a number. The leaderboard button is **SCORES**, not RANKS: "Rank" already means the mission level ("Rank 7 Climber"), and one word can't mean two things.
+
+### Menu
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Title | always | LADDER RUSH (two lines: LADDER / RUSH) | |
+| BEST chip | best above 0 | BEST {n}m | 12 |
+| Rank chip | always | Rank {n} Climber | 16 |
+| Next-zone pill | a best exists and a zone is left | Next zone: {ZONE}, {n}m above your best (1m above your best) | 44 |
+| Next-zone pill | no best yet | Next zone: DOWNTOWN at 150m | 44 |
+| Main button | always | CLIMB! | 10 |
+| Square button | always | SHOP | 7 |
+| Square button | always | MISSIONS | 8 |
+| Square button | always | SCORES | 7 |
+| Toast | the Astronaut was unlocked by reaching STRATOSPHERE | Astronaut unlocked! | 30 |
+| Screen reader: coin chip | 0 / 1 / many | 0 coins / 1 coin / {n} coins | |
+| Screen reader: gear | | Settings | |
+| Screen reader: BEST chip | | Best, {n} meters | |
+| Screen reader: rank chip | | Rank {n} Climber | |
+| Screen reader: next-zone pill | | Next zone, {Zone}, {n} meters above your best / Next zone, Downtown, at 150 meters | |
+| Screen reader: CLIMB! | | Climb, start climbing | |
+| Screen reader: SHOP | no dot / dot | Shop / Shop, something new to buy | |
+| Screen reader: MISSIONS | in progress / rank-up waiting | Missions, {n} of 3 done / Missions, rank up ready | |
+| Screen reader: SCORES | | Scores | |
+
+The player-facing word for a run is **climb** everywhere (CLIMB!, "Leave this climb?", "in one climb", "No climbs yet"); "run" stays a team word.
+
+## Screens
+
+![Menu, rank 2 climber with best height](screens/menu-menu.png)
+
+Menu, rank 2 climber with best height. iPhone 18 Pro, iOS simulator.
+
+
+## How to test
+
+- The climber is fully visible on the menu on the smallest and largest supported iPhones.
+- Each button opens its screen; dots appear and clear as described.
+- Design: on iPhone SE and a Pro Max, the climber's whole body is visible between the next-zone pill and CLIMB!, and CLIMB! plus the three square buttons sit in the bottom half.
+- Design: at 1.6× system text nothing is cut or overflows. With reduce motion, starting a run is a plain cross-fade.
+- Design: no white label on orange without its ink stroke. Every dot has a spoken reason. The menu never shows "0" coins before the real number.
+
+---
+
+## Context for agents
+
+- Leaderboards: [[leaderboards]] (tabs WORLD and MY BEST; WORLD is hidden while the world leaderboard isn't configured; fixed-height list so switching tabs doesn't jump; skeleton rows while loading; highlighted row in gold).
+- Design tokens and shared widgets live in this spec's Design section (Shared design system) and in `lib/ui/widgets.dart`. New screens use them; they don't invent colours, sizes or motion.
+- `kMenuPlayerScreenFraction` (0.58) exists so the climber, the menu's hero, is never under the buttons. The 0.74 in-run value must not change: it sets how far ahead you see.
+- The layouts leave room for Part 2's ad and purchase buttons (each new button stacks under an existing one), so adding them doesn't move anything else.
+- No bundled display font until the art pass (the founder must approve font downloads). The system font is used at w800–w900.

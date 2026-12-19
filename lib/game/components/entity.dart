@@ -2,9 +2,13 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../close_call.dart';
 import '../config.dart';
+import '../fall_cause.dart';
 import '../ladder_rush_game.dart';
 import 'player.dart';
+
+export '../close_call.dart' show Dodge;
 
 /// Anything that lives on the building facade and scrolls with the climb.
 ///
@@ -32,6 +36,9 @@ abstract class Entity extends PositionComponent
   bool get isActive => true;
 
   Color get debrisColor;
+
+  /// Hazards, and what throws them: never hidden behind decoration.
+  bool get hasHazardArt => false;
 
   double get screenY => game.screenY(h);
 
@@ -69,8 +76,21 @@ mixin Hazard on Entity {
   /// Whether the player, in their current pose, actually gets hit.
   bool hits(Player player);
 
-  /// Shown on the game-over screen.
-  String get deathMessage;
+  FallCause get cause;
+
+  Dodge get dodge;
+
+  /// Set by the game the first frame this hazard [reaches] the climber,
+  /// so a dodge is judged once.
+  bool reached = false;
+
+  /// Whether the hazard is now level with the climber: its lower edge is
+  /// below the top of the standing climber's hit box.
+  bool reaches(Player player) =>
+      screenY + hitSize.height / 2 > player.hitBottom - kPlayerHeight;
+
+  @override
+  bool get hasHazardArt => true;
 }
 
 abstract class Pickup extends Entity {
