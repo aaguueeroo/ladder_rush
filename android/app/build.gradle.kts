@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.julia.ladder_rush"
+    namespace = "es.aaguueeroo.ladder_rush"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.julia.ladder_rush"
+        applicationId = "es.aaguueeroo.ladder_rush"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

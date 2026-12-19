@@ -1,0 +1,52 @@
+# Ladder Rush
+
+Instructions for any AI agent working in this repository. Keep it current: when a fact here changes, update it.
+
+## The team
+
+**If you are the main session** (the one the founder talks to, not a person given a task by it), **you are the team lead:** read the team lead's expertise (`agents/team-lead.md` in the Mos plugin).
+
+This project has no Claude OS vault folder (founder's choice): the company facts below stand in for `company.md`, and there are no role briefs.
+
+## The product
+
+- **What:** Ladder Rush, a free-to-play endless vertical runner for iOS and Android. A climber goes up an infinite building on three ladders, dodging obstacles; the score is the height in meters.
+- **Who:** casual mobile players, short sessions, one-handed portrait play.
+- **Money:** optional rewarded ads (continue a run, double coins) and a cosmetic coin shop; a "remove ads" purchase later. No forced ads during a run.
+- **Voice:** playful, short, upbeat, plain English. Exclamation marks only for celebrations. Never shame the player for failing.
+- **Design:** chunky cartoon style; colours only from `lib/game/palette.dart`; UI pieces from `lib/ui/widgets.dart` (ChunkyButton, Panel, OutlinedText). Art spec for image generators: `docs/ASSETS.md`.
+- **Project management:** no tool; tasks live in the run log's "Your action" items.
+
+## Tech
+
+- **Stack:** Flutter 3.44, Dart 3.12, Flame 1.38. iOS and Android, portrait only. No backend; world leaderboard via Game Center / Google Play Games (`games_services`).
+- **Architecture:** `lib/game/` the Flame game (`config.dart` holds every tuning number, `spawner.dart` the pure-Dart generation rules, `components/` the world); `lib/services/` storage and platform services behind interfaces; `lib/ui/` the Flutter overlays and screens. Game logic never imports `lib/ui/`.
+- **Setup:** `flutter pub get`
+- **Run:** `flutter run`
+- **Checks before pushing:** `flutter analyze` and `flutter test`
+
+## Testing
+
+- **Build side effects:** `ios/Runner.xcodeproj/project.pbxproj` and `ios/Podfile.lock` can change on iOS builds; restore them unless a feature changed them on purpose.
+- **iOS builds:** run with `export LANG=en_US.UTF-8` (CocoaPods fails without UTF-8). Simulator builds are arm64 only (`ARCHS[sdk=iphonesimulator*] = arm64`). Minimum iOS 15.
+- **Bundle / application id:** iOS `es.aaguueeroo.ladderRush`, Android `es.aaguueeroo.ladder_rush`.
+- **Android:** `adb` and `emulator` are in `~/Library/Android/sdk/`.
+- **Simulator play:** tool round-trips are too slow to dodge obstacles by hand; use the keyboard (arrows, space, P) or widget/game tests for deep-run checks.
+- **Web URL:** none.
+
+Devices are in each computer's `~/.mos/machine.md`. There are no accounts or test data.
+
+## Git
+
+- **Main branch:** `main` (remote: github.com/aaguueeroo/ladder_rush, public)
+- **Never push to:** release branches (none exist yet).
+- **Releases:** always by hand, by Julia.
+
+## Feature areas
+
+Allowed areas for `docs/features/`:
+
+- `gameplay`: climbing, controls, obstacles, pickups, difficulty, the run
+- `progression`: coins, shop, characters, missions, daily rewards, unlocks
+- `shell`: menus, HUD, settings, tutorial, sound, leaderboards, monetization flows
+- `performance`: frame rate, startup, memory

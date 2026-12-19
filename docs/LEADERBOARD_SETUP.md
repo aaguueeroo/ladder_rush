@@ -10,8 +10,8 @@ store listings exist:
 
 | Platform | Current ID | Where it is set |
 |---|---|---|
-| iOS bundle ID | `com.julia.ladderRush` | Xcode > Runner > Signing & Capabilities |
-| Android package | `com.julia.ladder_rush` | `android/app/build.gradle.kts` (`applicationId`) |
+| iOS bundle ID | `es.aaguueeroo.ladderRush` | Xcode > Runner > Signing & Capabilities |
+| Android package | `es.aaguueeroo.ladder_rush` | `android/app/build.gradle.kts` (`applicationId`) |
 
 To use another ID (for example your company's domain), change it first.
 
