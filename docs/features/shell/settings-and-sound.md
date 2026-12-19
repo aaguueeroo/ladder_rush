@@ -10,17 +10,21 @@ updated: 2026-12-19
 
 ## Behavior
 
-**Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Sounds: `coin`, `swipe`, `jump`, `duck`, `helmet_get`, `helmet_break`, `magnet`, `rocket_start`, `close_call`, `pigeon_warn` (wing flutter and a low coo-coo), `duck_now` (the pigeon's duck sign), `pot_warn`, `crash`, `new_best`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `ui_tap`, `countdown`.
-- Coin pitch chain: each coin within **0.6 s** of the previous plays one semitone higher, up to +12, then stays there; a gap resets it.
-- Short, soft, cartoon sounds; nothing louder than the crash. Music: none in Part 1.
-- Sounds respect the phone's silent switch on iOS (ambient audio session) and never stop other apps' music.
+**Audio engine:** `flutter_soloud` (pinned exact version) mixes everything natively, with an iOS **ambient** audio session set through `audio_session`: the silent switch mutes the game and other apps' music keeps playing. Android: game usage, no audio focus. `flame_audio` is gone. Three buses, each with its own volume: **music**, **sfx** (gameplay) and **ui**, into a master limiter at −1 dBFS. After a rewarded video and on every return to the foreground, the session is set active again and the audio device restarted if it stopped, so sound never goes silent for good.
+
+**Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Sounds: `coin`, `swipe`, `jump`, `duck`, `helmet_get`, `helmet_break`, `magnet`, `rocket_start`, `close_call`, `pigeon_warn` (wing flutter and a low coo-coo), `duck_now` (the pigeon's duck sign), `pot_warn`, `crash`, `new_best`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `ui_tap`, `countdown`, `gust`, `buzz`, `crackle`, `trophy`.
+- Every play can set its own pitch (playback speed), volume and pan; sounds the player hears hundreds of times can vary a little each time.
+- Coin pitch chain: each coin within **0.6 s** of the previous plays one semitone higher, up to +12, then stays there; a gap resets it. One `coin` file, pitched at play time.
+- Short, soft, cartoon sounds; nothing louder than the crash.
+- **Music:** none yet; the music bus and the Music setting exist for [[music]].
 
 **Feedback service** (`lib/services/feedback.dart`): every sound and haptic in the game goes through it and obeys the settings. Haptic levels: light (coin, at most one per 80 ms; swipe; milestone), medium (power-up, zone, mission), heavy (crash, shield break). A swipe against the building edge gives a tiny shake, no haptic.
 
-**Pause screen:** RESUME and QUIT the same width, Sound and Haptics toggles under them, and QUIT asks "Leave this climb?" (KEEP CLIMBING first, LEAVE second); leaving banks the run's coins but doesn't count as a finished run.
+**Pause screen:** RESUME and QUIT the same width, Music, Sound effects and Haptics toggles under them, and QUIT asks "Leave this climb?" (KEEP CLIMBING first, LEAVE second); leaving banks the run's coins but doesn't count as a finished run.
 
 **Settings sheet** (gear button on the menu):
-- Sound on/off
+- Music on/off
+- Sound effects on/off
 - Haptics on/off
 - Reduce motion: no screen shake, no slow-motion pulse animations, simpler banner animations
 - Name (the leaderboard name)
@@ -52,7 +56,8 @@ Panel, 300 wide, 24 padding
 12
 [QUIT: ChunkyButton, uiInk, home icon, same width]
 20
-[Row 48: speaker icon 22 · "Sound" 17 w800 · spacer · ChunkyToggle]
+[Row 48: music note icon 22 · "Music" 17 w800 · spacer · ChunkyToggle]
+[Row 48: speaker icon 22 · "Sound effects" 17 w800 · spacer · ChunkyToggle]
 [Row 48: vibration icon 22 · "Vibration" 17 w800 · spacer · ChunkyToggle]
 ```
 
@@ -86,7 +91,8 @@ AppDialog
 [Row: "SETTINGS" ink w900 26, centred · RoundIconButton 44 ✕ "Close", at the right]
 16
 [Well 1 (creamDeep, radius 18, 16 side padding), rows 56 tall, divided by 2 px ink 10% lines:
-   speaker icon 24 · "Sound" 17 w800 ............ ChunkyToggle
+   music note icon 24 · "Music" 17 w800 ......... ChunkyToggle
+   speaker icon 24 · "Sound effects" ............ ChunkyToggle
    vibration icon 24 · "Vibration" .............. ChunkyToggle
    motion icon 24 · "Reduce motion" + caption 13 ink 60% "Less shaking and flashing" ... ChunkyToggle]
 16
@@ -106,7 +112,7 @@ AppDialog
 
 **Interactions**
 - A toggle saves the moment it changes.
-- Turning Sound on plays `ui_tap` as a preview. Turning Haptics on plays one medium haptic.
+- Turning Sound effects on plays `ui_tap` as a preview; turning Music off fades the music out over 300 ms, on fades it in. Turning Haptics on plays one medium haptic.
 - Reduce motion applies when this toggle **or** the system setting is on. The toggle shows only the player's own setting.
 
 **States**
@@ -115,7 +121,7 @@ AppDialog
 - **Large text:** the rows grow taller (minimum 56) and the labels wrap to 2 lines; the toggles stay at their size.
 
 **Accessibility**
-- Each toggle row is one control: "Sound, on". The Name row reads "Name, Julia, edit". Each stats tile reads "Climbs, 42".
+- Each toggle row is one control: "Sound effects, on". The Name row reads "Name, Julia, edit". Each stats tile reads "Climbs, 42".
 
 ### Changes to existing screens
 
@@ -132,9 +138,10 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 | Title | always | PAUSED | 12 |
 | Main button | always | RESUME | 12 |
 | Second button | always | QUIT | 12 |
-| Toggle row | always | Sound | 18 |
+| Toggle row | always | Music | 18 |
+| Toggle row | always | Sound effects | 18 |
 | Toggle row | always | Vibration | 18 |
-| Screen reader: toggle rows | | Sound, on / Sound, off; Vibration, on / Vibration, off | |
+| Screen reader: toggle rows | | Music, on / Music, off; Sound effects, on / Sound effects, off; Vibration, on / Vibration, off | |
 
 ### QUIT confirm
 
@@ -151,7 +158,8 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 |:--|:--|:--|:--|
 | Title | always | SETTINGS | 14 |
 | Screen reader: ✕ | | Close | |
-| Toggle row | always | Sound | 18 |
+| Toggle row | always | Music | 18 |
+| Toggle row | always | Sound effects | 18 |
 | Toggle row | always | Vibration | 18 |
 | Toggle row | always | Reduce motion | 18 |
 | Caption under Reduce motion | always | Less shaking and flashing | 30 |
@@ -160,7 +168,7 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 | Row | always | Replay tutorial | 20 |
 | Toast | Replay tutorial tapped | The tutorial plays on your next climb | 40 |
 | Footer | always | Version {version} ({build}) | |
-| Screen reader: toggle rows | | Sound, on / off; Vibration, on / off; Reduce motion, less shaking and flashing, on / off | |
+| Screen reader: toggle rows | | Music, on / off; Sound effects, on / off; Vibration, on / off; Reduce motion, less shaking and flashing, on / off | |
 | Screen reader: Name row | | Name, {name}, edit | |
 | Screen reader: Replay tutorial | | Replay tutorial | |
 
@@ -206,9 +214,11 @@ Pause screen. iPhone 18 Pro, iOS simulator.
 
 ## How to test
 
-- Sound off: no sound anywhere; haptics off: no vibration; reduce motion: the camera never shakes.
+- Sound effects off: no sound effect anywhere; Music off: no music; an old save with Sound off starts with both off; haptics off: no vibration; reduce motion: the camera never shakes.
 - Coins collected quickly rise in pitch; after a pause they start low again.
 - With the iPhone silent switch on, no game sound; music from another app keeps playing.
+- After a rewarded video (`--dart-define=ADS=true`), after backgrounding and returning, and after a phone call or Siri, sounds still play.
+- Quick coin chains rise smoothly and none is dropped.
 - Change the name: the on-phone leaderboard shows the new name for past entries.
 - Design: RESUME and QUIT are the same width. QUIT asks first, and KEEP CLIMBING comes first.
 - Design: the settings sheet closes by dragging, by the scrim and by ✕. Every whole row toggles. At 1.6× text the labels wrap and the toggles keep their size.
@@ -217,8 +227,10 @@ Pause screen. iPhone 18 Pro, iOS simulator.
 
 ## Context for agents
 
-- Audio via `flame_audio` (AudioPool for coins and other rapid sounds); preload everything at startup without blocking the first frame.
+- Audio via `flutter_soloud`: sounds load once at startup without blocking the first frame; music streams from disk (`LoadMode.disk`) so decoded stems don't fill memory. Never bring back `flame_audio`/`audioplayers`: two engines fight over the iOS session.
+- Known engine pitfalls: no sound after an AdMob video on iOS (reactivate the session and restart the device), lasting ducking if the session has duck options (it has none), an interruption that never ends on iOS 27 (restart the device on resume).
+- Old saves have one `sound` key: it seeds both `music` and `sfx`.
 - Settings live in the progress store (see [[shop]] context), not in separate prefs keys. The sheet and pause call `ProgressStore.updateSettings`, which changes the settings as they are at that moment (two quick toggles both stick); the feedback service reads the settings on every call, so a toggle applies at once.
-- Every sound and haptic goes through `GameFeedback` (`lib/services/feedback.dart`): never call `HapticFeedback` or an audio player directly. The WAVs are generated by `dart run tool/gen_sfx.dart`; the coin pitch chain is 13 pre-pitched files because a playback rate change may keep the pitch on iOS.
+- Every sound and haptic goes through `GameFeedback` (`lib/services/feedback.dart`): never call `HapticFeedback` or an audio player directly. The WAVs are generated by `dart run tool/gen_sfx.dart`; the coin pitch chain changes the playback speed of one file (in SoLoud that changes the pitch).
 - `game.reduceMotion` is the player's setting or the system's; shakes, the death flash and slow motion check it.
 - Large system text: the HUD is clamped to 1.3× text scale, menus and panels to 1.6×; nothing overflows.
