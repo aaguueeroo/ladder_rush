@@ -191,7 +191,9 @@ No exclamation marks: they are invitations, not celebrations. No prices, no "fre
 
 ## Screens
 
-(QA adds the icon on both home screens and the six screenshots as built.)
+![App icon on the iOS home screen](screens/store-presence-ios-home-icon.png)
+![App icon in the Android launcher](screens/store-presence-android-launcher-icon.png)
+The six store screenshots as built are in `docs/store/screenshots/`.
 
 ## How to test
 

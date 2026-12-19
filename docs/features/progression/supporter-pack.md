@@ -292,7 +292,9 @@ English only, final. `{price}` is the store's own localized price string, shown 
 
 ## Screens
 
-(QA adds the screens as built.)
+![Supporter Pack dialog, store not available](screens/supporter-pack-dialog.png)
+![Shop Climbers tab with the Supporter card](screens/supporter-pack-shop-card.png)
+(Buy, celebration, Gold Climber in use and the menu star were not captured: purchases need the app run from Xcode.)
 
 ## How to test
 

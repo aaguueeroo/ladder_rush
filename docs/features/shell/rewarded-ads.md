@@ -250,7 +250,10 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 
 ## Screens
 
-(QA adds the screens as built.)
+![Game over, coins doubled](screens/rewarded-ads-gameover-doubled.png)
+![Second Wind, can't afford 200 coins, video button](screens/rewarded-ads-second-wind-video.png)
+![Daily reward with CLAIM x2](screens/rewarded-ads-daily-claim-x2.png)
+![Settings, privacy rows](screens/rewarded-ads-settings-privacy.png)
 
 ## How to test
 
