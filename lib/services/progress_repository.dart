@@ -139,6 +139,8 @@ class ProgressStore extends ChangeNotifier
     } catch (e) {
       if (kDebugMode) debugPrint('Loading progress failed: $e');
     }
+    final fitted = p.fitMissions();
+    if (fitted != null) p = fitted;
     final needsMissions = p.missions.isEmpty;
     if (needsMissions) {
       p = p.copyWith(
@@ -151,7 +153,7 @@ class ProgressStore extends ChangeNotifier
     }
     _value = p;
     _loaded = true;
-    if (needsMissions) _save();
+    if (needsMissions || fitted != null) _save();
     notifyListeners();
   }
 

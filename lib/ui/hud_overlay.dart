@@ -127,7 +127,7 @@ class _HudOverlayState extends State<HudOverlay>
   @override
   Widget build(BuildContext context) {
     final reduce = reduceMotionOf(context);
-    return MediaQuery.withClampedTextScaling(
+    final hud = MediaQuery.withClampedTextScaling(
       maxScaleFactor: kHudMaxTextScale,
       child: SafeArea(
         child: Stack(
@@ -177,7 +177,19 @@ class _HudOverlayState extends State<HudOverlay>
         ),
       ),
     );
+    // The rooftop ending: the HUD fades out before the cleared screen.
+    return ValueListenableBuilder(
+      valueListenable: game.hudLeaving,
+      builder: (_, leaving, child) => AnimatedOpacity(
+        opacity: leaving ? 0 : 1,
+        duration: _fadeOut,
+        child: child,
+      ),
+      child: hud,
+    );
   }
+
+  static final _fadeOut = Duration(milliseconds: (kHudFadeTime * 1000).round());
 
   Widget _left() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

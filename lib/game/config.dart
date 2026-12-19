@@ -194,6 +194,13 @@ const double kRoofCameraTime = 0.8;
 const double kRoofSquashTime = 0.08;
 const double kRoofClearedTime = 2.6;
 
+/// The climb brakes to a stop over this long at the roof (seconds).
+const double kRoofBrakeTime = 0.25;
+
+/// The HUD fades out over this long before the building-cleared screen
+/// (seconds).
+const double kHudFadeTime = 0.15;
+
 /// Where the camera holds the climber on the rooftop (share of the screen
 /// height from the top).
 const double kRoofPlayerScreenFraction = 0.60;

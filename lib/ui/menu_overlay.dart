@@ -459,22 +459,11 @@ class _MenuOverlayState extends State<MenuOverlay>
 
 /// The current building and its progress, with the MAP tag: the city
 /// map's entry. Presses like a [ChunkyButton].
-class _BuildingButton extends StatefulWidget {
+class _BuildingButton extends StatelessWidget {
   const _BuildingButton({required this.progress, required this.onTap});
 
   final Progress progress;
   final VoidCallback onTap;
-
-  @override
-  State<_BuildingButton> createState() => _BuildingButtonState();
-}
-
-class _BuildingButtonState extends State<_BuildingButton> {
-  bool _down = false;
-
-  void _set(bool down) {
-    if (_down != down) setState(() => _down = down);
-  }
 
   /// "Apartment Block · best 62%", and how the screen reader says it.
   static ({String text, String spoken}) lineOf(Progress p) {
@@ -500,7 +489,7 @@ class _BuildingButtonState extends State<_BuildingButton> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.progress;
+    final p = progress;
     final line = lineOf(p);
     final dot = p.mapClearPending;
     final map =
@@ -510,18 +499,12 @@ class _BuildingButtonState extends State<_BuildingButton> {
       button: true,
       label: '${line.spoken}. $map${dot ? ', something new' : ''}',
       excludeSemantics: true,
-      onTap: widget.onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _set(true),
-        onTapCancel: () => _set(false),
-        onTapUp: (_) {
-          _set(false);
-          widget.onTap();
-        },
-        child: AnimatedContainer(
+      onTap: onTap,
+      child: Pressable(
+        onTap: onTap,
+        builder: (_, down) => AnimatedContainer(
           duration: Motion.press,
-          transform: Matrix4.translationValues(0, _down ? 2 : 0, 0),
+          transform: Matrix4.translationValues(0, down ? 2 : 0, 0),
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(

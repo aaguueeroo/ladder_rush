@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
@@ -13,10 +15,12 @@ import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/game/shop.dart';
 import 'package:parkour_rush/game/spawner.dart';
 import 'package:parkour_rush/game/zone_hazards.dart';
+import 'package:parkour_rush/services/online_leaderboard.dart';
 import 'package:parkour_rush/services/progress_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/app_harness.dart';
+import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
 
 RunRecord _climb(int building, int meters, {bool cleared = false}) => RunRecord(
@@ -37,6 +41,18 @@ const _kinds = {
   BuildingHazard.neonSign: SpawnKind.neonSign,
   BuildingHazard.powerLine: SpawnKind.powerLine,
 };
+
+/// A world leaderboard whose top scores come only when the test says.
+class _SlowLeaderboard extends FakeOnlineLeaderboard {
+  final pending = <Completer<List<OnlineScore>?>>[];
+
+  @override
+  Future<List<OnlineScore>?> topScores({int limit = 10}) {
+    final c = Completer<List<OnlineScore>?>();
+    pending.add(c);
+    return c.future;
+  }
+}
 
 void main() {
   group('Stage 1', () {
@@ -183,6 +199,35 @@ void main() {
       expect(read.bestOn(4), 800);
     });
 
+    test('a save from before buildings: a height mission above the '
+        "building's cap is brought down to it, progress kept", () async {
+      final old = const Progress(
+        tutorialDone: true,
+        missions: [
+          Mission(type: MissionType.height, goal: 500, progress: 40),
+          Mission(type: MissionType.coins, goal: 200, progress: 10),
+        ],
+      ).toJson();
+      for (final k in ['stage', 'buildingBest', 'buildingsCleared']) {
+        old.remove(k);
+      }
+      SharedPreferences.setMockInitialValues({
+        LocalProgressRepository.key: jsonEncode(old),
+      });
+      final store = ProgressStore(LocalProgressRepository());
+      await store.ready;
+      final cap = MissionGenerator.heightGoalCap(60);
+      expect(cap, 50);
+      expect(
+        [for (final m in store.value.missions) (m.type, m.goal, m.progress)],
+        [(MissionType.height, cap, 40), (MissionType.coins, 200, 10)],
+      );
+      // Saved, so it loads the same next time.
+      final again = ProgressStore(LocalProgressRepository());
+      await again.ready;
+      expect(again.value.missions.first.goal, cap);
+    });
+
     test('a save from a newer stage table is held in range', () {
       final json = const Progress().toJson()
         ..['buildingsCleared'] = 9
@@ -227,6 +272,82 @@ void main() {
       expect(progress.value.buildingIndex, 1);
       expect(progress.value.bestOn(0), 60);
       expect(online.submitted, isEmpty);
+    });
+
+    for (final landed in [false, true]) {
+      testWidgets('going to the background on the rooftop '
+          '${landed ? 'after' : 'before'} the landing clears the building '
+          'once', (tester) async {
+        final progress = fakeProgress();
+        final game = await pumpGame(tester, progress: progress);
+        final events = <GameEvent>[];
+        game.events.listen(events.add);
+        var gameOvers = 0;
+        game.status.addListener(() {
+          if (game.status.value == GameStatus.gameOver) gameOvers++;
+        });
+        await progress.ready;
+        final climbs = progress.value.stats.climbs;
+        game.startRun(startMeters: 50);
+        await emptyWorld(tester, game);
+        await advanceUntil(
+          tester,
+          game,
+          () => game.status.value == GameStatus.rooftop,
+        );
+        if (landed) {
+          await advanceUntil(
+            tester,
+            game,
+            () => events.whereType<RoofReached>().isNotEmpty,
+          );
+        }
+        game
+          ..lifecycleStateChange(AppLifecycleState.inactive)
+          ..lifecycleStateChange(AppLifecycleState.paused);
+        await tester.pump();
+
+        expect(gameOvers, 1);
+        expect(game.lastResult!.cleared, isTrue);
+        expect(game.lastResult!.roofCoins, kRoofCoinsPerBuilding);
+        expect(events.whereType<RoofReached>(), hasLength(1));
+        expect(progress.value.buildingIndex, 1);
+        expect(progress.value.stats.climbs, climbs + 1);
+        game.lifecycleStateChange(AppLifecycleState.resumed);
+        await advance(tester, game, 3);
+        expect(gameOvers, 1);
+      });
+    }
+
+    testWidgets('a world score that loads late never replaces the markers '
+        'of the climb started since', (tester) async {
+      final online = _SlowLeaderboard();
+      final game = await pumpGame(
+        tester,
+        scores: FakeScoreRepository(),
+        progress: fakeProgress(
+          Progress(
+            tutorialDone: true,
+            trophies: allTrophies,
+            trophiesBackfilled: true,
+            buildingBest: const [30],
+          ),
+        ),
+        online: online,
+      );
+      game.startRun(on: endless);
+      await tester.pump();
+      // The endless climb's load waits for the world; a building climb
+      // starts meanwhile, with its own best.
+      game.goToMenu();
+      game.startRun();
+      await tester.pump();
+      for (final c in online.pending) {
+        c.complete(const [OnlineScore(rank: 1, name: 'Zed', meters: 900)]);
+      }
+      await tester.pump();
+      expect([for (final m in game.markers.current) m.label], ['YOUR BEST']);
+      expect(game.markers.current.single.h, 30 * kUnitsPerMeter);
     });
 
     testWidgets('the milestones pay 10 coins per building number', (

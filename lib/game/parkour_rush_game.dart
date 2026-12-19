@@ -190,7 +190,7 @@ class SecondWindOffer {
     required this.meters,
     required this.best,
     required this.balance,
-    this.roofMeters,
+    this.building,
     this.video = false,
     this.free = false,
   });
@@ -198,8 +198,8 @@ class SecondWindOffer {
   final int meters;
   final int best;
 
-  /// The roof's height in a building climb.
-  final int? roofMeters;
+  /// The building climbed, or null in a weekly climb.
+  final BuildingDef? building;
 
   /// Banked coins plus this climb's.
   final int balance;
@@ -217,7 +217,7 @@ class SecondWindOffer {
   int? get toBest => best > meters ? best - meters : null;
 
   /// Meters to the roof in a building climb, else null.
-  int? get toRoof => roofMeters == null ? null : roofMeters! - meters;
+  int? get toRoof => building?.metersToRoof(meters);
 }
 
 class ParkourRushGame extends FlameGame with KeyboardEvents {
@@ -288,6 +288,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// Bumps on a wrong move or a hit during the tutorial: shake the card.
   final tutorialMistakes = ValueNotifier(0);
+
+  /// The rooftop is ending: the HUD fades out before the building-cleared
+  /// screen.
+  final hudLeaving = ValueNotifier(false);
 
   /// Zones, new best, rocket, close calls, missions, tutorial end.
   final _events = StreamController<GameEvent>.broadcast();
@@ -406,6 +410,12 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   bool _roofLanded = false;
   double _roofFrom = 0;
   double _roofLift = 0;
+
+  /// The speed when the roof was reached, braked to 0 on the rooftop.
+  double _roofSpeed = 0;
+
+  /// When the rooftop ends (after the HUD's fade), once it is leaving.
+  double? _roofLeaveAt;
 
   /// 0 in a climb, 1 on the rooftop: the camera's last move.
   double _roofFraming = 0;
@@ -587,7 +597,12 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     await _loadMarkers();
   }
 
+  /// Bumped by each [_loadMarkers]: an older load that finishes late
+  /// leaves the markers alone.
+  int _markersLoad = 0;
+
   Future<void> _loadMarkers() async {
+    final load = ++_markersLoad;
     final c = buildingCourse;
     if (c != null) {
       // On a building only its own best: the records may be above its
@@ -600,7 +615,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     }
     final best = _recordBest;
     final top = await scores.topScores(limit: 5);
-    final world = await online.topScores(limit: 5);
+    final world = await online.topScores(limit: 5) ?? const [];
+    if (load != _markersLoad) return;
     markers.setMarkers([
       if (best > 0) HeightMarker(best * kUnitsPerMeter, 'YOUR BEST', true),
       for (final e in top)
@@ -689,6 +705,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _milestoneCoins = _roofCoins = 0;
     _roofTime = _roofFraming = 0;
     _roofLanded = false;
+    hudLeaving.value = false;
     _weeklyCoins = 0;
     _coinCredit = 0;
     _weeklyGoals
@@ -1450,12 +1467,13 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _reachRoof(double roof) {
     if (inTutorial) _endTutorial();
     distance = roof;
-    speed = 0;
+    _roofSpeed = speed;
     if (climbedMeters != stats.meters) _onMeters(climbedMeters);
     _publishHud(force: true);
     status.value = GameStatus.rooftop;
     _roofTime = 0;
     _roofLanded = false;
+    _roofLeaveAt = null;
     _roofFrom = distance;
     _roofLift = look!.standHeight(player.lane) + kPlayerHeight / 2;
     _activeGust = null;
@@ -1469,13 +1487,25 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _updateRooftop(double realDt) {
     _roofTime += realDt;
     final t = _roofTime;
+    // The climb brakes to a stop; the climber stays at the roof.
+    final brake = (t / kRoofBrakeTime).clamp(0.0, 1.0);
+    speed = _roofSpeed * (1 - Curves.easeOut.transform(brake));
     final pull = ((t - kRoofPullUpStart) / (kRoofLandTime - kRoofPullUpStart))
         .clamp(0.0, 1.0);
     distance = _roofFrom + _roofLift * Curves.easeOutCubic.transform(pull);
     _roofFraming = (t / kRoofCameraTime).clamp(0.0, 1.0);
     _applyFraming();
     if (!_roofLanded && t >= kRoofLandTime) _land();
-    if (t >= kRoofClearedTime) _finishRun();
+    if (_roofLeaveAt == null && t >= kRoofClearedTime - kHudFadeTime) {
+      _leaveRooftop();
+    }
+    if (_roofLeaveAt case final at? when t >= at) _finishRun();
+  }
+
+  /// The HUD fades out, then the building-cleared screen shows.
+  void _leaveRooftop() {
+    _roofLeaveAt = _roofTime + kHudFadeTime;
+    hudLeaving.value = true;
   }
 
   /// On the rooftop: the cheer, ROOFTOP! and the roof bonus.
@@ -1496,7 +1526,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   /// building-cleared screen.
   void skipRooftop() {
     if (status.value != GameStatus.rooftop || !_roofLanded) return;
-    _finishRun();
+    if (_roofLeaveAt == null) _leaveRooftop();
   }
 
   /// Each weekly goal is paid once a week: coins to the climb, or the
@@ -1649,7 +1679,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     secondWindOffer = SecondWindOffer(
       meters: climbedMeters,
       best: best,
-      roofMeters: building?.roofMeters,
+      building: building,
       balance: _balance,
       video: !free && ads.ready.value,
       free: free,

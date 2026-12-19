@@ -67,6 +67,9 @@ class Sky extends Component with HasGameReference<ParkourRushGame> {
   Rect _leftMargin = Rect.zero;
   Rect _rightMargin = Rect.zero;
 
+  /// The whole view, for the sky above a roof.
+  Rect _full = Rect.zero;
+
   @override
   void render(Canvas canvas) {
     final look = game.look;
@@ -76,12 +79,8 @@ class Sky extends Component with HasGameReference<ParkourRushGame> {
     canvas.drawRect(_rightMargin, _paint);
     final roof = game.course.roofHeight;
     final roofY = roof == null ? -_overscan : game.screenY(roof);
-    if (roofY > -_overscan) {
-      canvas.drawRect(
-        Rect.fromLTRB(-_overscan, -_overscan, kDesignWidth + _overscan, roofY),
-        _paint,
-      );
-    }
+    // Above a roof the whole width is sky; the building covers the rest.
+    if (roofY > -_overscan) canvas.drawRect(_full, _paint);
 
     final night = look == null
         ? nightness(meters)
@@ -125,6 +124,7 @@ class Sky extends Component with HasGameReference<ParkourRushGame> {
       kDesignWidth + _overscan,
       b,
     );
+    _full = Rect.fromLTRB(-_overscan, t, kDesignWidth + _overscan, b);
     _paint.shader = Gradient.linear(
       const Offset(kDesignWidth / 2, t),
       Offset(kDesignWidth / 2, b),

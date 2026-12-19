@@ -96,7 +96,7 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
     if (night > 0) {
       // Dusk: dim the wall, then re-light the lit windows on top.
       _paint.color = _dim.at(0.45 * night);
-      canvas.drawRect(_wallRect(roof), _paint);
+      _drawWallTint(canvas, roof);
       _glowPaint.color = _glow.at(0.18 * night);
       for (var f = math.max(1, firstFloor); f <= lastFloor; f++) {
         _relightFloor(canvas, art, f, night, firstFloor);
@@ -207,15 +207,20 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
   int _bitsAt(Int32List lanes, int f, int firstFloor) =>
       f - firstFloor < _maxFloors ? lanes[f - firstFloor] : 0;
 
-  /// The wall on screen: from 40 above the screen (or the [roof] line) to
-  /// 40 below it.
-  Rect _wallRect(double? roof) {
-    final top = roof == null ? -40.0 : math.max(-40.0, game.screenY(roof));
-    if (_wallViewHeight != game.viewHeight || _wall.top != top) {
+  /// Fills the wall on screen with [_paint], from 40 above the screen (or
+  /// the [roof] line) to below it: one rectangle a view and 80 tall, kept
+  /// while the view's height stays, moved down to the roof.
+  void _drawWallTint(Canvas canvas, double? roof) {
+    if (_wallViewHeight != game.viewHeight) {
       _wallViewHeight = game.viewHeight;
-      _wall = Rect.fromLTRB(left, top, right, game.viewHeight + 40);
+      _wall = Rect.fromLTRB(left, 0, right, game.viewHeight + 80);
     }
-    return _wall;
+    final top = roof == null ? -40.0 : math.max(-40.0, game.screenY(roof));
+    canvas
+      ..save()
+      ..translate(0, top)
+      ..drawRect(_wall, _paint)
+      ..restore();
   }
 
   // Deterministic per-window randomness, so a floor looks the same every

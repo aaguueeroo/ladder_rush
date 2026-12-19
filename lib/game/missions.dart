@@ -202,10 +202,7 @@ class MissionGenerator {
       // Doable on any building: at most a nice share of its height.
       MissionType.height => Mission(
         type: type,
-        goal: math.min(
-          goalFor(type, rank),
-          niceRound(roofMeters * kHeightMissionRoofShare),
-        ),
+        goal: math.min(goalFor(type, rank), heightGoalCap(roofMeters)),
       ),
       _ => Mission(type: type, goal: goalFor(type, rank)),
     };
@@ -221,6 +218,11 @@ class MissionGenerator {
     );
     return niceRound(type.base * scale);
   }
+
+  /// The most a "Climb {n}m in one climb" goal asks on a building
+  /// [roofMeters] tall.
+  static int heightGoalCap(int roofMeters) =>
+      niceRound(roofMeters * kHeightMissionRoofShare);
 
   /// Rounds to a whole number under 10, to 5 under 100, to 10 under 1,000
   /// and to 50 above.

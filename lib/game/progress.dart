@@ -270,6 +270,24 @@ class Progress {
   /// A clear the city map hasn't animated yet.
   bool get mapClearPending => mapClearsSeen < buildingsCleared;
 
+  /// The missions, with a height goal above the current building's cap
+  /// (a save from before buildings) brought down to it, progress kept;
+  /// null when they already fit.
+  Progress? fitMissions() {
+    final cap = MissionGenerator.heightGoalCap(building.roofMeters);
+    if (!missions.any((m) => m.type == MissionType.height && m.goal > cap)) {
+      return null;
+    }
+    return copyWith(
+      missions: [
+        for (final m in missions)
+          m.type == MissionType.height && m.goal > cap
+              ? Mission(type: m.type, goal: cap).withProgress(m.progress)
+              : m,
+      ],
+    );
+  }
+
   /// The city map showed the latest clear.
   Progress? seeMapClear() =>
       mapClearPending ? copyWith(mapClearsSeen: buildingsCleared) : null;

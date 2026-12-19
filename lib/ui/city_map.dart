@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/buildings.dart';
+import '../game/components/building_looks.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
@@ -77,27 +78,44 @@ class _Map {
 abstract final class _Scene {
   static const margin = 16.0;
   static const slot = 104.0;
-  static const width = margin * 2 + slot * 5;
+
+  /// The scene's width for a stage of [count] buildings.
+  static double width(int count) => margin * 2 + slot * count;
   static const labelStrip = 64.0;
   static const street = 24.0;
   static const sidewalk = 6.0;
 
   /// Room above the tallest building for the marker.
   static const top = 48.0;
-  static const heights = [0.28, 0.45, 0.62, 0.80, 1.0];
-  static const widths = [80.0, 70.0, 60.0, 74.0, 66.0];
+
+  /// A building's height (a share of the tallest's) and its width.
+  static double heightOf(BuildingStyle s) => switch (s) {
+    BuildingStyle.cornerHouse => 0.28,
+    BuildingStyle.apartmentBlock => 0.45,
+    BuildingStyle.officeTower => 0.62,
+    BuildingStyle.grandHotel => 0.80,
+    BuildingStyle.skyPalace => 1.0,
+  };
+  static double widthOf(BuildingStyle s) => switch (s) {
+    BuildingStyle.cornerHouse => 80,
+    BuildingStyle.apartmentBlock => 70,
+    BuildingStyle.officeTower => 60,
+    BuildingStyle.grandHotel => 74,
+    BuildingStyle.skyPalace => 66,
+  };
 
   static double centre(int i) => margin + slot * i + slot / 2;
 
-  /// The building's body, standing on the sidewalk, in a scene [h] tall
-  /// (without the label strip).
-  static Rect body(int i, double h) {
+  /// The body of building [i] (of [style]), standing on the sidewalk, in
+  /// a scene [h] tall (without the label strip).
+  static Rect body(int i, BuildingStyle style, double h) {
     final ground = h - street;
-    final height = heights[i] * (ground - top);
+    final height = heightOf(style) * (ground - top);
+    final w = widthOf(style);
     return Rect.fromLTRB(
-      centre(i) - widths[i] / 2,
+      centre(i) - w / 2,
       ground - height,
-      centre(i) + widths[i] / 2,
+      centre(i) + w / 2,
       ground,
     );
   }
@@ -441,7 +459,10 @@ class _CityMapScreenState extends State<_CityMapScreen>
                 return SingleChildScrollView(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
-                  child: SizedBox(width: _Scene.width, child: _scene()),
+                  child: SizedBox(
+                    width: _Scene.width(_map.length),
+                    child: _scene(),
+                  ),
                 );
               },
             ),
@@ -519,7 +540,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
     }
     return MapBuildingLook(
       style: _map.at(i).style,
-      body: (h) => _Scene.body(i, h),
+      body: (h) => _Scene.body(i, _map.at(i).style, h),
       colour: colour,
       windows: windows,
       flag: flag,
@@ -532,7 +553,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
   /// The padlock badge at 60% of a locked building's height: it shakes
   /// when tapped, and pops off as the building opens.
   Widget _padlock(int i, double h, double shown) {
-    final body = _Scene.body(i, h);
+    final body = _Scene.body(i, _map.at(i).style, h);
     final opening = i == _opened && _ms >= _Clear.unlock;
     final shaking =
         (i == _shaking && _shake.isAnimating) ||
@@ -574,10 +595,11 @@ class _CityMapScreenState extends State<_CityMapScreen>
   /// to the next building in the clear animation.
   Widget _marker(double h) {
     final on = _markerOn();
+    final style = _map.at(on).style;
     final x = _markerX();
     final roof =
-        _Scene.body(on, h).top -
-        CityMapPainter.roofReach(_map.at(on).style, _Scene.widths[on]);
+        _Scene.body(on, style, h).top -
+        CityMapPainter.roofReach(style, _Scene.widthOf(style));
     final landing = ((_ms - _Clear.land) / 150).clamp(0.0, 1.0);
     final bounce = _opened != null && _ms >= _Clear.land && landing < 1
         ? 1.15 - 0.15 * landing
@@ -958,8 +980,7 @@ class CityMapPainter extends CustomPainter {
   static final _silhouette = Palette.uiInk.withValues(alpha: 0.85);
 
   /// The miniature's proportions: height over width.
-  static double aspect(BuildingStyle style) =>
-      _Scene.heights[style.index] / _Scene.heights.last * 3.2;
+  static double aspect(BuildingStyle style) => _Scene.heightOf(style) * 3.2;
 
   /// How far above its body a building's props reach (the marker stands
   /// on them).
@@ -1019,7 +1040,8 @@ class CityMapPainter extends CustomPainter {
     _p.color = Palette.uiCream;
     final pathY =
         ground + _Scene.sidewalk + (_Scene.street - _Scene.sidewalk) / 2;
-    for (var x = _Scene.centre(0); x <= _Scene.centre(4); x += 10) {
+    final last = _Scene.centre(buildings.length - 1);
+    for (var x = _Scene.centre(0); x <= last; x += 10) {
       canvas.drawCircle(Offset(x, pathY), 2, _p);
     }
     for (final b in buildings) {
@@ -1033,7 +1055,7 @@ class CityMapPainter extends CustomPainter {
     final w = r.width;
     final shape = _shape(b.style, r);
     _props(c, b.style, r);
-    _p.color = _wall(b.style);
+    _p.color = BuildingLook.of(b.style).facade.colors.facade;
     c.drawPath(shape, _p);
     _details(c, b, r);
     if (b.colour < 1) {
@@ -1068,14 +1090,6 @@ class CityMapPainter extends CustomPainter {
       }
     }
   }
-
-  static Color _wall(BuildingStyle s) => switch (s) {
-    BuildingStyle.cornerHouse => Palette.facadePlaster,
-    BuildingStyle.apartmentBlock => Palette.facade,
-    BuildingStyle.officeTower => Palette.facadeGlass,
-    BuildingStyle.grandHotel => Palette.facadeSandstone,
-    BuildingStyle.skyPalace => Palette.facadePalace,
-  };
 
   /// The outline: a box, the house's gable, the palace's setbacks.
   static Path _shape(BuildingStyle s, Rect r) {

@@ -44,11 +44,14 @@ class _LeaderboardState extends State<_Leaderboard> {
   // Each list is loaded once per opening, not on every rebuild (switching
   // tabs, sign-in status changes); TRY AGAIN loads the world again.
   late final Future<List<ScoreEntry>> _local = widget.game.scores.topScores();
-  Future<(List<OnlineScore>, OnlineScore?)>? _worldScores;
-  Future<(List<OnlineScore>, OnlineScore?)> get _worldFuture =>
+
+  /// The world's top scores (null: they couldn't be loaded) and the
+  /// player's own.
+  Future<(List<OnlineScore>?, OnlineScore?)>? _worldScores;
+  Future<(List<OnlineScore>?, OnlineScore?)> get _worldFuture =>
       _worldScores ??= () async {
         final r = await Future.wait([_online.topScores(), _online.myScore()]);
-        return (r[0] as List<OnlineScore>, r[1] as OnlineScore?);
+        return (r[0] as List<OnlineScore>?, r[1] as OnlineScore?);
       }();
 
   @override
@@ -139,8 +142,8 @@ class _LeaderboardState extends State<_Leaderboard> {
         if (snap.connectionState != ConnectionState.done) {
           return const _Skeleton();
         }
-        final (top, me) = snap.data ?? (const <OnlineScore>[], null);
-        if (top.isEmpty) {
+        final (top, me) = snap.data ?? (null, null);
+        if (top == null) {
           return _Message(
             icon: Icons.cloud_off_rounded,
             text:
@@ -152,6 +155,12 @@ class _LeaderboardState extends State<_Leaderboard> {
               textColor: Palette.uiInk,
               onPressed: () => setState(() => _worldScores = null),
             ),
+          );
+        }
+        if (top.isEmpty) {
+          return const _Message(
+            icon: Icons.public_rounded,
+            text: 'No world scores yet. Do a Weekly Climb and be the first.',
           );
         }
         final meInTop = me != null && top.any((s) => s.rank == me.rank);

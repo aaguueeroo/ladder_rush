@@ -14,10 +14,13 @@ import 'facade_art.dart';
 /// The holds never change with the look; decoration is never cream inside
 /// a column, outlined, or shaped like a hazard.
 ///
-/// The street and rooftop are drawn each frame while on screen, with
-/// shapes built once: [paintStreet] with street level at y 0 (down is
-/// positive), [paintRooftop], [paintSkyline] and [paintFrieze] with the
-/// roof line at y 0 (up is negative), x across the screen in design units.
+/// The street and rooftop are drawn while on screen: [paintStreet] with
+/// street level at y 0 (down is positive), [paintRooftop], [paintSkyline]
+/// and [paintFrieze] with the roof line at y 0 (up is negative), x across
+/// the screen in design units. What stays still is drawn once into a
+/// picture (`draw...`, kept for the app's life, a few per look) and
+/// replayed; only what moves (`move...`) is drawn each frame, with nothing
+/// allocated.
 abstract class BuildingLook {
   const BuildingLook();
 
@@ -51,18 +54,70 @@ abstract class BuildingLook {
 
   /// The sidewalk, the road and what stands on them. [t] is game time in
   /// seconds; with [still] (reduce motion) nothing moves.
-  void paintStreet(Canvas c, double t, {required bool still});
+  void paintStreet(Canvas c, double t, {required bool still}) {
+    c.drawPicture(_pictures.street ??= _record(drawStreet));
+    moveStreet(c, t, still: still);
+  }
 
   /// The band from the top of the last whole floor (y 0) up to the roof
   /// line (y -[height]); only on a roof that isn't a whole number of
   /// floors.
-  void paintFrieze(Canvas c, double height) {}
+  void paintFrieze(Canvas c, double height) {
+    final p = _pictures;
+    if (p.frieze == null || p.friezeHeight != height) {
+      p.frieze?.dispose();
+      p
+        ..frieze = _record((c) => drawFrieze(c, height))
+        ..friezeHeight = height;
+    }
+    c.drawPicture(p.frieze!);
+  }
 
   /// The far skyline behind the rooftop, from the roof line up.
-  void paintSkyline(Canvas c);
+  void paintSkyline(Canvas c) =>
+      c.drawPicture(_pictures.skyline ??= _record(drawSkyline));
 
   /// The rooftop, from the roof line up.
-  void paintRooftop(Canvas c, double t, {required bool still});
+  void paintRooftop(Canvas c, double t, {required bool still}) {
+    final p = _pictures;
+    c.drawPicture(p.rooftopBehind ??= _record(drawRooftopBehind));
+    moveRooftopBehind(c, t, still: still);
+    c.drawPicture(p.rooftop ??= _record(drawRooftop));
+    moveRooftop(c, t, still: still);
+  }
+
+  // What each look draws: the still parts once, what moves each frame
+  // on top of them.
+
+  void drawStreet(Canvas c);
+  void moveStreet(Canvas c, double t, {required bool still}) {}
+  void drawFrieze(Canvas c, double height) {}
+  void drawSkyline(Canvas c);
+
+  /// The rooftop's back: what moves behind the rooftop is drawn over it.
+  void drawRooftopBehind(Canvas c) {}
+  void moveRooftopBehind(Canvas c, double t, {required bool still}) {}
+  void drawRooftop(Canvas c);
+  void moveRooftop(Canvas c, double t, {required bool still}) {}
+
+  _LookPictures get _pictures => _cache[this] ??= _LookPictures();
+  static final _cache = Expando<_LookPictures>();
+
+  static Picture _record(void Function(Canvas) draw) {
+    final recorder = PictureRecorder();
+    draw(Canvas(recorder));
+    return recorder.endRecording();
+  }
+}
+
+/// A look's still parts, recorded once.
+class _LookPictures {
+  Picture? street;
+  Picture? skyline;
+  Picture? rooftopBehind;
+  Picture? rooftop;
+  Picture? frieze;
+  double friezeHeight = 0;
 }
 
 // ------------------------------------------------------------ shared
@@ -394,7 +449,7 @@ class _CornerHouse extends BuildingLook {
     ..quadraticBezierTo(10, 2, 9, -8);
 
   @override
-  void paintStreet(Canvas c, double t, {required bool still}) {
+  void drawStreet(Canvas c) {
     _pavement(c, dashes: false);
     // The tree, mostly in the sky margin.
     _fill(c, const Rect.fromLTRB(2, -44, 12, 0), Palette.door);
@@ -406,6 +461,10 @@ class _CornerHouse extends BuildingLook {
     // The cat on the fence; every 4 s its tail flicks.
     _p.color = Palette.uiInk;
     c.drawPath(_catBody, _p);
+  }
+
+  @override
+  void moveStreet(Canvas c, double t, {required bool still}) {
     final k = t % 4;
     final flick = still || k > 0.3
         ? 0.0
@@ -461,30 +520,18 @@ class _CornerHouse extends BuildingLook {
     ..addOval(Rect.fromCircle(center: const Offset(296, -10), radius: 18));
 
   @override
-  void paintSkyline(Canvas c) {
+  void drawSkyline(Canvas c) {
     _p.color = skylineColor;
     c.drawPath(_farRoofs, _p);
   }
 
   @override
-  void paintRooftop(Canvas c, double t, {required bool still}) {
+  void drawRooftop(Canvas c) {
     // The chimney, behind the tiles.
     _fill(c, const Rect.fromLTRB(296, -140, 328, -30), Palette.facade);
     _p.color = Palette.brickLine;
     c.drawPath(_chimneyCourses, _p);
     _fill(c, const Rect.fromLTRB(292, -148, 332, -140), Palette.ledge);
-    if (!still) {
-      for (var i = 0; i < 3; i++) {
-        final k = (t / 2 + i / 3) % 1;
-        _circle(
-          c,
-          312 + i * 3.0,
-          -154 - 30 * k,
-          6 + 2.0 * i,
-          _smoke.at(0.4 * (1 - k)),
-        );
-      }
-    }
     _p.color = Palette.roofTile;
     c.drawPath(_tiles, _p);
     c
@@ -501,6 +548,22 @@ class _CornerHouse extends BuildingLook {
     _fill(c, const Rect.fromLTRB(118.5, -127, 121.5, -55), Palette.bracket);
     _fill(c, const Rect.fromLTRB(105, -127, 135, -125), Palette.bracket);
     _fill(c, const Rect.fromLTRB(109, -115, 131, -113), Palette.bracket);
+  }
+
+  /// The chimney's smoke, rising above the tiles.
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) {
+    if (still) return;
+    for (var i = 0; i < 3; i++) {
+      final k = (t / 2 + i / 3) % 1;
+      _circle(
+        c,
+        312 + i * 3.0,
+        -154 - 30 * k,
+        6 + 2.0 * i,
+        _smoke.at(0.4 * (1 - k)),
+      );
+    }
   }
 }
 
@@ -524,7 +587,7 @@ class _ApartmentBlock extends BuildingLook {
   List<double> get standHeights => const [26, 26, 26];
 
   @override
-  void paintStreet(Canvas c, double t, {required bool still}) {
+  void drawStreet(Canvas c) {
     _pavement(c);
     // The bus shelter.
     _fill(c, const Rect.fromLTRB(28, -36, 92, 8), Palette.glassReflect);
@@ -555,7 +618,7 @@ class _ApartmentBlock extends BuildingLook {
   static final _windowPaint = Paint()..color = Palette.glassLit.withAlpha(102);
 
   @override
-  void paintSkyline(Canvas c) {
+  void drawSkyline(Canvas c) {
     _p.color = skylineColor;
     c
       ..drawPath(_blocksPath, _p)
@@ -580,7 +643,7 @@ class _ApartmentBlock extends BuildingLook {
     ..quadraticBezierTo(105, -72, 171.5, -88);
 
   @override
-  void paintRooftop(Canvas c, double t, {required bool still}) {
+  void drawRooftop(Canvas c) {
     // The parapet: the brick wall, its coping.
     _fill(c, const Rect.fromLTRB(_l, -20, _r, 0), Palette.facade);
     _p.color = Palette.brickLine;
@@ -603,6 +666,11 @@ class _ApartmentBlock extends BuildingLook {
       ..color = Palette.uiInk.withAlpha(153)
       ..strokeWidth = 1.5;
     c.drawPath(_line, _stroke);
+  }
+
+  /// What hangs on the laundry line, swaying.
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) {
     for (var i = 0; i < _pieces.length; i++) {
       final x = 66.0 + i * 27;
       final sag = 8 * (1 - math.pow((x - 106.5) / 65, 2).toDouble());
@@ -683,7 +751,7 @@ class _OfficeTower extends BuildingLook {
   }();
 
   @override
-  void paintStreet(Canvas c, double t, {required bool still}) {
+  void drawStreet(Canvas c) {
     _pavement(c, joints: true);
     // The taxi.
     _car(c, 20, Palette.warning);
@@ -714,7 +782,7 @@ class _OfficeTower extends BuildingLook {
   static final _windowPaint = Paint()..color = Palette.glassCold.withAlpha(128);
 
   @override
-  void paintSkyline(Canvas c) {
+  void drawSkyline(Canvas c) {
     _p.color = skylineColor;
     c
       ..drawPath(_towersPath, _p)
@@ -753,17 +821,13 @@ class _OfficeTower extends BuildingLook {
   static final _lightGlow = Palette.danger.withAlpha(77);
 
   @override
-  void paintRooftop(Canvas c, double t, {required bool still}) {
+  void drawRooftop(Canvas c) {
     _fill(c, const Rect.fromLTRB(_l, -16, _r, 0), Palette.steel);
     _fill(c, const Rect.fromLTRB(_l, -20, _r, -16), Palette.steelLight);
     _stroke
       ..color = Palette.bracket
       ..strokeWidth = 3;
     c.drawPath(_mast, _stroke);
-    if (still || t % 1.2 < 0.6) {
-      _circle(c, 300, -224, 12, _lightGlow);
-      _circle(c, 300, -224, 5, Palette.danger);
-    }
     // The company sign, on its legs.
     _fill(c, const Rect.fromLTRB(88, -50, 92, -20), Palette.bracket);
     _fill(c, const Rect.fromLTRB(188, -50, 192, -20), Palette.bracket);
@@ -777,6 +841,15 @@ class _OfficeTower extends BuildingLook {
       ..drawPath(_chevron, _p)
       ..restore();
     _word.paint(c, Offset(x + 26, -73 - _word.height / 2));
+  }
+
+  /// The mast's light, blinking.
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) {
+    if (still || t % 1.2 < 0.6) {
+      _circle(c, 300, -224, 12, _lightGlow);
+      _circle(c, 300, -224, 5, Palette.danger);
+    }
   }
 }
 
@@ -853,13 +926,13 @@ class _GrandHotel extends BuildingLook {
   }
 
   @override
-  void paintFrieze(Canvas c, double height) {
+  void drawFrieze(Canvas c, double height) {
     _fill(c, Rect.fromLTRB(_l, -height, _r, 0), Palette.facadeSandstone);
     _rosettes(c, -height / 2);
   }
 
   @override
-  void paintStreet(Canvas c, double t, {required bool still}) {
+  void drawStreet(Canvas c) {
     _pavement(c);
     _fill(c, const Rect.fromLTRB(172, 0, 228, 36), Palette.hotelRed);
     _fill(c, const Rect.fromLTRB(172, 0, 174, 36), Palette.trimGold);
@@ -878,7 +951,7 @@ class _GrandHotel extends BuildingLook {
   }();
 
   @override
-  void paintSkyline(Canvas c) {
+  void drawSkyline(Canvas c) {
     _p.color = skylineColor;
     c.drawPath(_towersPath, _p);
   }
@@ -944,7 +1017,7 @@ class _GrandHotel extends BuildingLook {
   static final _flag = Path();
 
   @override
-  void paintRooftop(Canvas c, double t, {required bool still}) {
+  void drawRooftop(Canvas c) {
     // The balustrade.
     _fill(c, const Rect.fromLTRB(_l, -4, _r, 0), Palette.ledge);
     _fill(c, const Rect.fromLTRB(_l, -24, _r, -20), Palette.ledge);
@@ -956,19 +1029,24 @@ class _GrandHotel extends BuildingLook {
       ..strokeWidth = 2;
     c.drawPath(_lattice, _stroke);
     _rrect(c, _board, 6, Palette.uiInk);
-    final step = still ? -1 : (t / 0.15).floor() % 3;
-    for (var i = 0; i < _bulbs.length; i++) {
-      final b = _bulbs[i];
-      _circle(c, b.dx, b.dy, 2.5, i % 3 == step ? _dimBulb : Palette.glassLit);
-    }
     final at = Offset(
       _board.center.dx - _word.width / 2,
       _board.center.dy - _word.height / 2,
     );
     _wordGlow.paint(c, at);
     _word.paint(c, at);
-    // The flag, waving.
+    // The flag's pole.
     _fill(c, const Rect.fromLTRB(348.5, -144, 351.5, -24), Palette.bracket);
+  }
+
+  /// The sign's bulbs chasing round the board, and the flag waving.
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) {
+    final step = still ? -1 : (t / 0.15).floor() % 3;
+    for (var i = 0; i < _bulbs.length; i++) {
+      final b = _bulbs[i];
+      _circle(c, b.dx, b.dy, 2.5, i % 3 == step ? _dimBulb : Palette.glassLit);
+    }
     final wave = still ? 0.0 : t * 1.2 * 2 * math.pi;
     _flag
       ..reset()
@@ -1051,7 +1129,7 @@ class _SkyPalace extends BuildingLook {
   }
 
   @override
-  void paintFrieze(Canvas c, double height) {
+  void drawFrieze(Canvas c, double height) {
     _fill(c, Rect.fromLTRB(_l, -height, _r, 0), Palette.marble);
     _fill(
       c,
@@ -1064,7 +1142,7 @@ class _SkyPalace extends BuildingLook {
   static final _bollardGlow = Palette.glassLit.withAlpha(77);
 
   @override
-  void paintStreet(Canvas c, double t, {required bool still}) {
+  void drawStreet(Canvas c) {
     _pavement(c, joints: true);
     _lampPost(c, 40);
     _lampPost(c, 360);
@@ -1082,7 +1160,7 @@ class _SkyPalace extends BuildingLook {
   }, growable: false);
 
   @override
-  void paintSkyline(Canvas c) {
+  void drawSkyline(Canvas c) {
     _fill(
       c,
       const Rect.fromLTRB(-20, -50, kDesignWidth + 20, -30),
@@ -1104,20 +1182,29 @@ class _SkyPalace extends BuildingLook {
   static final _surface = Path();
   static final _poolGlass = Palette.pool.withAlpha(179);
 
+  /// The moon, top right.
   @override
-  void paintRooftop(Canvas c, double t, {required bool still}) {
-    // The moon, top right, and the city lights twinkling far below.
+  void drawRooftopBehind(Canvas c) {
     _p.color = Palette.uiCream;
     c
       ..save()
       ..translate(330, -420)
       ..drawPath(_moon, _p)
       ..restore();
+  }
+
+  /// The city lights far below, twinkling behind the deck.
+  @override
+  void moveRooftopBehind(Canvas c, double t, {required bool still}) {
     for (var i = 0; i < _lights.length; i++) {
       final twinkle = still ? 1.0 : 0.6 + 0.4 * math.sin(t * 2 + i);
       final o = _lights[i];
       _circle(c, o.dx, o.dy, 1.2, _twinkle.at(twinkle));
     }
+  }
+
+  @override
+  void drawRooftop(Canvas c) {
     // The deck.
     _fill(c, const Rect.fromLTRB(_l, -18, _r, 0), Palette.marble);
     _fill(c, const Rect.fromLTRB(_l, -18, _r, -16), Palette.trimGold);
@@ -1126,17 +1213,23 @@ class _SkyPalace extends BuildingLook {
       _fill(c, Rect.fromLTRB(x, -78, x + 4, -18), Palette.bracket);
     }
     _fill(c, const Rect.fromLTRB(40, -88, 200, -78), Palette.facadeConcrete);
-    final swap = still ? -1 : (t / 0.5).floor() % 2;
-    var i = 0;
-    for (var x = 48.0; x <= 192; x += 16, i++) {
-      if (still || i % 2 == swap) _circle(c, x, -78, 2.5, Palette.warning);
-    }
     _rrect(c, const Rect.fromLTRB(100, -76, 140, -46), 4, Palette.uiInk);
     _p.color = Palette.uiCream;
     c.drawPath(_h, _p);
     // The infinity pool.
     _fill(c, const Rect.fromLTRB(230, -54, _r, -18), Palette.glassTinted);
     _fill(c, const Rect.fromLTRB(230, -54, _r, -18), _poolGlass);
+    _fill(c, const Rect.fromLTRB(_r - 3, -18, _r, 2), Palette.pool);
+  }
+
+  /// The helipad's lights swapping, and the pool's surface rippling.
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) {
+    final swap = still ? -1 : (t / 0.5).floor() % 2;
+    var i = 0;
+    for (var x = 48.0; x <= 192; x += 16, i++) {
+      if (still || i % 2 == swap) _circle(c, x, -78, 2.5, Palette.warning);
+    }
     final scroll = still ? 0.0 : t * 20;
     _surface
       ..reset()
@@ -1148,6 +1241,5 @@ class _SkyPalace extends BuildingLook {
       ..color = Palette.uiCream
       ..strokeWidth = 2;
     c.drawPath(_surface, _stroke);
-    _fill(c, const Rect.fromLTRB(_r - 3, -18, _r, 2), Palette.pool);
   }
 }

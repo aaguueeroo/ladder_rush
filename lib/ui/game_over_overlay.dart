@@ -682,7 +682,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        GoalPips(done: done),
+        // A mission finished on a clear pops its pip, with its sound.
+        GoalPips(done: done, pop: r.cleared),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
