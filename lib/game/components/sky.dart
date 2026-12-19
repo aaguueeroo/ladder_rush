@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../config.dart';
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 import 'building.dart';
 
@@ -13,7 +13,7 @@ import 'building.dart';
 ///
 /// The building covers everything but two thin margins, so only those are
 /// painted. The gradient is rebuilt only when its colours actually change.
-class Sky extends Component with HasGameReference<LadderRushGame> {
+class Sky extends Component with HasGameReference<ParkourRushGame> {
   Sky() : super(priority: 0);
 
   static const _bands = <(double, List<Color>)>[

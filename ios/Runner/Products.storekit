@@ -25,7 +25,7 @@
           "locale" : "en_US"
         }
       ],
-      "productID" : "ladder_rush.supporter_pack",
+      "productID" : "parkour_rush.supporter_pack",
       "referenceName" : "Supporter Pack",
       "type" : "NonConsumable"
     }

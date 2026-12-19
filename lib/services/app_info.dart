@@ -17,7 +17,7 @@ Future<String?> appVersionLabel() async {
 /// The privacy policy, also the URL given to the stores (the GitHub file
 /// until there is a website).
 const kPrivacyPolicyUrl =
-    'https://github.com/aaguueeroo/ladder_rush/blob/main/docs/store/privacy-policy.md';
+    'https://github.com/aaguueeroo/parkour_rush/blob/main/docs/store/privacy-policy.md';
 
 /// Opens [url] in the system browser, outside the game. False when it
 /// can't.

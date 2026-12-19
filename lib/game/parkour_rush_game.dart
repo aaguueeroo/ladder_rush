@@ -167,8 +167,8 @@ class SecondWindOffer {
   int? get toBest => best > meters ? best - meters : null;
 }
 
-class LadderRushGame extends FlameGame with KeyboardEvents {
-  LadderRushGame({
+class ParkourRushGame extends FlameGame with KeyboardEvents {
+  ParkourRushGame({
     required this.scores,
     required this.progress,
     required this.feedback,

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/services/ad_service.dart';
-import 'package:ladder_rush/ui/reward_button.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/services/ad_service.dart';
+import 'package:parkour_rush/ui/reward_button.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
@@ -16,7 +16,7 @@ import 'helpers/ui_steps.dart';
 /// Wind dialog is up (or the climb is over).
 Future<void> _fallIntoSecondWind(
   WidgetTester tester,
-  LadderRushGame game, {
+  ParkourRushGame game, {
   int meters = 100,
 }) async {
   await tapLabel(tester, 'Climb, start climbing');

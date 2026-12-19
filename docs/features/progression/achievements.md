@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---

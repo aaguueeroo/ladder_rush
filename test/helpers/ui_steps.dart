@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/daily_reward.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
+import 'package:parkour_rush/game/daily_reward.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
 
 import 'game_harness.dart';
 
@@ -45,7 +45,7 @@ Future<void> wait(WidgetTester tester, [int ms = 1000]) async {
 /// up and its tap guard has passed.
 Future<void> climbAndFall(
   WidgetTester tester,
-  LadderRushGame game,
+  ParkourRushGame game,
   int meters,
 ) async {
   await tapLabel(tester, 'Climb, start climbing');

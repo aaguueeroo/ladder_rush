@@ -2,7 +2,7 @@
 
 The answers for App Store Connect (App Privacy) and the Google Play Console (Data safety), from what the app does (see `privacy-policy.md`). Data stored only on the phone is not "collected" in either store's sense and is left out. Re-check these whenever an SDK is added or updated.
 
-Privacy policy URL (both stores): https://github.com/aaguueeroo/ladder_rush/blob/main/docs/store/privacy-policy.md
+Privacy policy URL (both stores): https://github.com/aaguueeroo/parkour_rush/blob/main/docs/store/privacy-policy.md
 
 ## While ads are off (AdsConfig.enabled = false)
 

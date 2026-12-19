@@ -13,9 +13,9 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/climber_art.dart';
-import 'package:ladder_rush/game/palette.dart';
-import 'package:ladder_rush/game/shop.dart';
+import 'package:parkour_rush/game/components/climber_art.dart';
+import 'package:parkour_rush/game/palette.dart';
+import 'package:parkour_rush/game/shop.dart';
 
 const _size = 1024;
 const _centre = Offset(512, 512);

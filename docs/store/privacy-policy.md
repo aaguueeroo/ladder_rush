@@ -1,10 +1,10 @@
-# Ladder Rush privacy policy
+# Parkour Rush privacy policy
 
 Last updated: 19 December 2026
 
-This policy explains what information the Ladder Rush game (for iPhone and Android) uses, why, who else receives it, and the choices you have. It is written from what the app actually does.
+This policy explains what information the Parkour Rush game (for iPhone and Android) uses, why, who else receives it, and the choices you have. It is written from what the app actually does.
 
-**In short:** Ladder Rush has no account and no server of its own. Your progress stays on your phone. If you play the world leaderboard, Apple Game Center or Google Play Games handle it. This version shows no videos and does not start Google's ads SDK; if optional videos come in an update, they will come from Google AdMob, which asks for your consent where the law requires it. The optional Supporter Pack is bought through the App Store or Google Play, who handle the payment.
+**In short:** Parkour Rush has no account and no server of its own. Your progress stays on your phone. If you play the world leaderboard, Apple Game Center or Google Play Games handle it. This version shows no videos and does not start Google's ads SDK; if optional videos come in an update, they will come from Google AdMob, which asks for your consent where the law requires it. The optional Supporter Pack is bought through the App Store or Google Play, who handle the payment.
 
 ## Who is responsible
 
@@ -36,13 +36,13 @@ You can play without signing in; the leaderboard then shows your scores on this 
 
 *This section applies only once optional videos are turned on in an update. The current version shows no videos, does not start Google's ads SDK or its consent form, and sends nothing to AdMob.*
 
-Ladder Rush shows a video only when you choose a bonus (continue a climb, double coins, double a daily reward). The videos come from Google AdMob. To show and measure them, and to prevent fraud, Google collects from your device:
+Parkour Rush shows a video only when you choose a bonus (continue a climb, double coins, double a daily reward). The videos come from Google AdMob. To show and measure them, and to prevent fraud, Google collects from your device:
 
 - device and app information (model, operating system, language, app version), an app-scoped device identifier, and your IP address, from which an approximate location (country or city) is derived;
 - how you interact with the videos (shown, watched, closed, tapped);
 - on Android, the advertising ID, which you can reset or delete in your phone's settings.
 
-On iPhone, Ladder Rush does not ask to track you (no App Tracking Transparency prompt), so the advertising identifier (IDFA) is not available to the app or to Google.
+On iPhone, Parkour Rush does not ask to track you (no App Tracking Transparency prompt), so the advertising identifier (IDFA) is not available to the app or to Google.
 
 **Consent.** In the European Economic Area, the UK and Switzerland, and wherever else the law requires it, the game shows Google's consent form (a certified consent management platform under the IAB Transparency and Consent Framework) at first launch, before any video is requested. Until you agree, videos are requested as non-personalised: they are not chosen from a profile of you. You can change your choice at any time in **Settings › Privacy choices**. Your choice is stored on your phone.
 
@@ -77,7 +77,7 @@ Apple and Google may process data in the United States and other countries. They
 
 ## Children
 
-Ladder Rush is a game for a general audience and is not directed at children under 13 (under 14 in Spain). We do not knowingly collect personal data from children.
+Parkour Rush is a game for a general audience and is not directed at children under 13 (under 14 in Spain). We do not knowingly collect personal data from children.
 
 ## Your rights
 

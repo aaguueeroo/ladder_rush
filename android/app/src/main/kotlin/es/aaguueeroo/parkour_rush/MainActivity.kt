@@ -1,4 +1,4 @@
-package es.aaguueeroo.ladder_rush
+package es.aaguueeroo.parkour_rush
 
 import io.flutter.embedding.android.FlutterActivity
 

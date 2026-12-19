@@ -1,4 +1,4 @@
-# Ladder Rush
+# Parkour Rush
 
 An endless vertical runner for iOS and Android, built with Flutter and Flame.
 Climb an infinite building up three ladders, dodge whatever the neighbours
@@ -57,7 +57,7 @@ works because it builds only the active architecture.
 lib/
   main.dart                    app, overlays
   game/
-    ladder_rush_game.dart      game loop, state, collisions, scoring
+    parkour_rush_game.dart      game loop, state, collisions, scoring
     config.dart                every tuning number
     spawner.dart               obstacle and pickup generation (pure Dart)
     palette.dart               every colour
@@ -79,7 +79,7 @@ Neither the file nor the keystore is ever committed (both are gitignored).
    outside the repo (losing it means you can't publish updates):
 
    ```bash
-   keytool -genkey -v -keystore ~/keys/ladder_rush_upload.jks \
+   keytool -genkey -v -keystore ~/keys/parkour_rush_upload.jks \
      -keyalg RSA -keysize 2048 -validity 10000 -alias upload
    ```
 
@@ -89,7 +89,7 @@ Neither the file nor the keystore is ever committed (both are gitignored).
    storePassword=<keystore password>
    keyPassword=<key password>
    keyAlias=upload
-   storeFile=/Users/<you>/keys/ladder_rush_upload.jks
+   storeFile=/Users/<you>/keys/parkour_rush_upload.jks
    ```
 
 3. `flutter build appbundle --release` now signs with it.

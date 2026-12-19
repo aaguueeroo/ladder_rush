@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 
 class _Bit {
@@ -22,7 +22,7 @@ class _Bit {
 
 /// Chunks that fly off when something gets smashed (shield, rocket): the
 /// thing's colour and ink, squares and triangles.
-class Debris extends Component with HasGameReference<LadderRushGame> {
+class Debris extends Component with HasGameReference<ParkourRushGame> {
   Debris._(this._bits, Color color)
     : _fade = AlphaRamp.of(color),
       super(priority: 7);

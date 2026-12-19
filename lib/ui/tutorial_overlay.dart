@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../game/config.dart';
 import '../game/game_events.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/tutorial.dart';
 import 'design.dart';
@@ -16,7 +16,7 @@ import 'widgets.dart';
 class TutorialOverlay extends StatefulWidget {
   const TutorialOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<TutorialOverlay> createState() => _TutorialOverlayState();
@@ -28,7 +28,7 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
   /// Every dot turns green before the overlay fades at the end.
   bool _finished = false;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {
@@ -175,7 +175,7 @@ class _PromptCard extends StatefulWidget {
     required this.finished,
   });
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final TutorialPrompt? prompt;
   final bool finished;
 
@@ -401,7 +401,7 @@ class _Dots extends StatelessWidget {
 class _GhostHand extends StatefulWidget {
   const _GhostHand({required this.game, required this.prompt});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final TutorialPrompt? prompt;
 
   @override

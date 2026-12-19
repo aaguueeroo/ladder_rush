@@ -2,17 +2,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/entity.dart';
-import 'package:ladder_rush/game/components/obstacles.dart';
-import 'package:ladder_rush/game/components/pickups.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/fall_cause.dart';
-import 'package:ladder_rush/game/game_events.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/spawner.dart';
-import 'package:ladder_rush/game/zone_hazards.dart';
+import 'package:parkour_rush/game/components/entity.dart';
+import 'package:parkour_rush/game/components/obstacles.dart';
+import 'package:parkour_rush/game/components/pickups.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/fall_cause.dart';
+import 'package:parkour_rush/game/game_events.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/spawner.dart';
+import 'package:parkour_rush/game/zone_hazards.dart';
 
 import 'helpers/game_harness.dart';
 
@@ -24,7 +24,7 @@ void useSmallPhone(WidgetTester tester) {
 }
 
 /// A climb at top speed (760 u/s) with nothing in it.
-Future<LadderRushGame> topSpeedClimb(WidgetTester tester) async {
+Future<ParkourRushGame> topSpeedClimb(WidgetTester tester) async {
   final game = await pumpGame(tester);
   useSmallPhone(tester);
   await tester.pump();
@@ -198,7 +198,7 @@ void main() {
       expect(checked, isNotEmpty);
     });
 
-    Future<(LadderRushGame, Gust)> gustAhead(
+    Future<(ParkourRushGame, Gust)> gustAhead(
       WidgetTester tester, {
       bool fromLeft = true,
     }) async {

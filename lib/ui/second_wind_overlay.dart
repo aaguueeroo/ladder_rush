@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/ad_service.dart';
 import '../services/feedback.dart';
@@ -20,7 +20,7 @@ import 'widgets.dart';
 class SecondWindOverlay extends StatefulWidget {
   const SecondWindOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<SecondWindOverlay> createState() => _SecondWindOverlayState();
@@ -57,7 +57,7 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
   /// is frozen and every other tap is ignored.
   bool _videoOpen = false;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {

@@ -3,17 +3,17 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/achievements.dart';
-import 'package:ladder_rush/game/components/entity.dart';
-import 'package:ladder_rush/game/components/obstacles.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/services/feedback.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/score_repository.dart';
-import 'package:ladder_rush/game/spawner.dart';
-import 'package:ladder_rush/services/ad_service.dart';
+import 'package:parkour_rush/game/achievements.dart';
+import 'package:parkour_rush/game/components/entity.dart';
+import 'package:parkour_rush/game/components/obstacles.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/services/feedback.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
+import 'package:parkour_rush/services/score_repository.dart';
+import 'package:parkour_rush/game/spawner.dart';
+import 'package:parkour_rush/services/ad_service.dart';
 
 import 'fakes.dart';
 
@@ -35,9 +35,9 @@ ProgressStore fakeProgress([Progress? saved]) => ProgressStore(
   random: math.Random(1),
 );
 
-/// Mounts a [LadderRushGame] in a [GameWidget] with empty overlays, loaded
-/// and ready to be driven with its own methods and [LadderRushGame.update].
-Future<LadderRushGame> pumpGame(
+/// Mounts a [ParkourRushGame] in a [GameWidget] with empty overlays, loaded
+/// and ready to be driven with its own methods and [ParkourRushGame.update].
+Future<ParkourRushGame> pumpGame(
   WidgetTester tester, {
   ScoreRepository? scores,
   ProgressStore? progress,
@@ -50,7 +50,7 @@ Future<LadderRushGame> pumpGame(
     ..physicalSize = const Size(1179, 2556)
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final game = LadderRushGame(
+  final game = ParkourRushGame(
     scores: scores ?? FakeScoreRepository(),
     progress: progress ?? fakeProgress(),
     feedback: feedback ?? FakeFeedback(),
@@ -59,16 +59,16 @@ Future<LadderRushGame> pumpGame(
   );
   await tester.pumpWidget(
     MaterialApp(
-      home: GameWidget<LadderRushGame>(
+      home: GameWidget<ParkourRushGame>(
         game: game,
         overlayBuilderMap: {
           for (final name in [
-            LadderRushGame.overlayMenu,
-            LadderRushGame.overlayHud,
-            LadderRushGame.overlayPause,
-            LadderRushGame.overlayGameOver,
-            LadderRushGame.overlaySecondWind,
-            LadderRushGame.overlayTutorial,
+            ParkourRushGame.overlayMenu,
+            ParkourRushGame.overlayHud,
+            ParkourRushGame.overlayPause,
+            ParkourRushGame.overlayGameOver,
+            ParkourRushGame.overlaySecondWind,
+            ParkourRushGame.overlayTutorial,
           ])
             name: (_, _) => const SizedBox.shrink(),
         },
@@ -83,7 +83,7 @@ Future<LadderRushGame> pumpGame(
 /// added or removed meanwhile settle.
 Future<void> advance(
   WidgetTester tester,
-  LadderRushGame game,
+  ParkourRushGame game,
   double seconds, {
   double dt = 1 / 60,
 }) async {
@@ -94,7 +94,7 @@ Future<void> advance(
 }
 
 /// Puts a blocker on the climber's ladder at their height.
-Future<void> blockClimber(WidgetTester tester, LadderRushGame game) async {
+Future<void> blockClimber(WidgetTester tester, ParkourRushGame game) async {
   game.world.add(Blocker(SpawnKind.balcony, game.player.lane, game.distance));
   await tester.pump();
 }
@@ -103,7 +103,7 @@ Future<void> blockClimber(WidgetTester tester, LadderRushGame game) async {
 /// screen.
 Future<void> crashAt(
   WidgetTester tester,
-  LadderRushGame game,
+  ParkourRushGame game,
   int meters,
 ) async {
   game.distance = meters * kUnitsPerMeter;
@@ -116,7 +116,7 @@ Future<void> crashAt(
 
 /// Clears the climb of everything spawned and stops new rows, so a test
 /// places only what it needs.
-Future<void> emptyWorld(WidgetTester tester, LadderRushGame game) async {
+Future<void> emptyWorld(WidgetTester tester, ParkourRushGame game) async {
   game.spawner.nextRowHeight = double.infinity;
   for (final e in game.world.children.query<Entity>()) {
     e.removeFromParent();
@@ -128,7 +128,7 @@ Future<void> emptyWorld(WidgetTester tester, LadderRushGame game) async {
 /// the game seconds it took.
 Future<double> advanceUntil(
   WidgetTester tester,
-  LadderRushGame game,
+  ParkourRushGame game,
   bool Function() done, {
   double seconds = 10,
   double dt = 1 / 60,

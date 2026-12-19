@@ -2,7 +2,7 @@
 
 The texts for App Store Connect and the Google Play Console, word for word from the store-presence spec's Copy. `dart run tool/check_listing.dart` checks every limit; run it after any change.
 
-**App name** (both stores): Ladder Rush
+**App name** (both stores): Parkour Rush
 
 **Subtitle** (iOS, 30 at most): Climb high, dodge flower pots
 
@@ -20,7 +20,7 @@ Swipe between ladders, dodge falling pots and climb an endless building.
 ```
 Climb an endless building, one swipe at a time.
 
-Ladder Rush is a quick, one-thumb arcade climber. Three ladders, one brave climber and a whole city in the way. Swipe left or right to switch ladders, swipe up to jump over gaps, swipe down to duck under pigeons. How high can you go?
+Parkour Rush is a quick, one-thumb arcade climber. Three ladders, one brave climber and a whole city in the way. Swipe left or right to switch ladders, swipe up to jump over gaps, swipe down to duck under pigeons. How high can you go?
 
 DODGE THE CITY
 • Shutters swing open, air conditioners stick out and balconies block your ladder

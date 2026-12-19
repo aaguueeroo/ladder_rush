@@ -8,8 +8,8 @@ Order: 1 → 2 → 3 can be done in any order; 4 last, just before submitting.
 
 1. Create an AdMob account at https://admob.google.com with the Google account that owns the Play Console, and accept the AdMob terms. Fill in Payments (address, tax info) so earnings can be paid.
 2. **Apps › Add app**, twice:
-   - iOS: "Ladder Rush", link it to the App Store listing once it exists (it can be added unlinked first). Note the **App ID** (`ca-app-pub-…~…`).
-   - Android: "Ladder Rush", package `es.aaguueeroo.ladder_rush`. Note its **App ID**.
+   - iOS: "Parkour Rush", link it to the App Store listing once it exists (it can be added unlinked first). Note the **App ID** (`ca-app-pub-…~…`).
+   - Android: "Parkour Rush", package `es.aaguueeroo.parkour_rush`. Note its **App ID**.
 3. In each app: **Ad units › Add ad unit › Rewarded**, name "Rewarded video". Reward: amount 1, item "reward" (the game ignores the value; it grants its own reward). Leave "server-side verification" off. Note each **ad unit ID** (`ca-app-pub-…/…`).
 4. Paste the IDs (only these four places; never commit them anywhere else):
 
@@ -31,15 +31,15 @@ Order: 1 → 2 → 3 can be done in any order; 4 last, just before submitting.
 6. **Blocking controls** (recommended for a family-friendly casual game): Blocking controls › Sensitive categories: block gambling, dating, alcohol, politics. Content rating: max ad content rating "G" or "PG".
 7. **app-ads.txt**: AdMob › Apps › View all apps › app-ads.txt shows a line like `google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0`. It must be served at the root of the developer website given in both store listings (`https://<your domain>/app-ads.txt`). GitHub repository pages can't serve it at a domain root; options: a GitHub Pages site on a custom domain, or any small static host. Without it ads still serve, but with lower fill. Then AdMob › app-ads.txt › Check for updates.
 
-Privacy policy URL for both stores and the consent message: https://github.com/aaguueeroo/ladder_rush/blob/main/docs/store/privacy-policy.md. Before publishing, replace "[Developer name and contact email]" in `docs/store/privacy-policy.md` with the real name and a contact email.
+Privacy policy URL for both stores and the consent message: https://github.com/aaguueeroo/parkour_rush/blob/main/docs/store/privacy-policy.md. Before publishing, replace "[Developer name and contact email]" in `docs/store/privacy-policy.md` with the real name and a contact email.
 
 ## 2. App Store Connect (Supporter Pack, iOS)
 
 1. **Agreements, Tax, and Banking**: accept the Paid Apps agreement and fill in banking and tax forms. In-app purchases can't be sold, or even fetched in TestFlight, until it is "Active".
-2. **My Apps › Ladder Rush › Monetization › In-App Purchases › +**:
+2. **My Apps › Parkour Rush › Monetization › In-App Purchases › +**:
    - Type: **Non-Consumable**
    - Reference name: Supporter Pack
-   - Product ID: `ladder_rush.supporter_pack` (exactly; it is `kSupporterPackId` in `lib/services/purchase_config.dart`; it can never be reused once created)
+   - Product ID: `parkour_rush.supporter_pack` (exactly; it is `kSupporterPackId` in `lib/services/purchase_config.dart`; it can never be reused once created)
    - Price: the tier for **$3.99** (Apple fills the other countries)
    - Localization (English): display name "Supporter Pack", description "Free bonuses, 2,000 coins and the Gold Climber." (once videos are on: "No videos, 2,000 coins and the Gold Climber.")
    - Review screenshot: a screenshot of the Supporter Pack dialog (open it from the shop's Climbers tab), and the review note "Opens from Shop › Climbers › Supporter Pack card, or Settings › Supporter Pack."
@@ -56,7 +56,7 @@ Privacy policy URL for both stores and the consent message: https://github.com/a
 1. **Setup › Payments profile**: create or link a merchant account (needed to sell anything).
 2. Upload a build that contains the billing library (any internal-testing build of this version) first: Play only allows creating products after an APK/AAB with the BILLING permission has been uploaded.
 3. **Monetize › Products › In-app products › Create product**:
-   - Product ID: `ladder_rush.supporter_pack` (exactly, permanent)
+   - Product ID: `parkour_rush.supporter_pack` (exactly, permanent)
    - Name "Supporter Pack", description "Free bonuses, 2,000 coins and the Gold Climber." (once videos are on: "No videos, 2,000 coins and the Gold Climber.")
    - Default price **US$3.99**, then "Update exchange rates" for other countries. Activate.
    - Play has no separate "non-consumable" type: the game never consumes the purchase, so it stays owned.

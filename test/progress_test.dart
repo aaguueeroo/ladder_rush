@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/fall_cause.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/shop.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/score_repository.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/fall_cause.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/shop.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
+import 'package:parkour_rush/services/score_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fakes.dart';

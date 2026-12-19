@@ -6,7 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../config.dart';
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 import 'entity.dart';
 import 'facade_art.dart';
@@ -20,7 +20,7 @@ import 'sky.dart';
 /// The parts that repeat are pre-rendered in [FacadeArt]; a frame draws one
 /// image per floor, the lit windows and flower boxes, and three tiled fills
 /// per stretch of ladder.
-class Building extends Component with HasGameReference<LadderRushGame> {
+class Building extends Component with HasGameReference<ParkourRushGame> {
   Building() : super(priority: 1);
 
   static const left = FacadeArt.left;

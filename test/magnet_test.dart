@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/pickups.dart';
+import 'package:parkour_rush/game/components/pickups.dart';
 
 import 'helpers/game_harness.dart';
 

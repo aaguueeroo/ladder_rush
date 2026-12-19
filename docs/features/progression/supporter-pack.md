@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -18,7 +18,7 @@ One optional purchase, the "remove ads" item the money model planned, made more 
   - the **Gold Climber**, an exclusive climber (gold suit, white helmet), only in the pack;
   - a small gold "Supporter" badge next to the rank on the menu.
 - **Where it's sold:** a card at the top of the shop's Climbers tab, a row in Settings, and the Gold Climber's card in the grid (tapping it shows the climber in the preview, like any card, and its bottom button opens the pack). Never as a popup.
-- **Buying:** the store's own sheet; on success, a celebration popup (confetti, "Thanks for supporting Ladder Rush!"), coins fly to the coin chip, the Gold Climber is selected. Cancelled: nothing happens. Pending (Android "pay later"): a toast "Purchase pending"; it's granted when it completes.
+- **Buying:** the store's own sheet; on success, a celebration popup (confetti, "Thanks for supporting Parkour Rush!"), coins fly to the coin chip, the Gold Climber is selected. Cancelled: nothing happens. Pending (Android "pay later"): a toast "Purchase pending"; it's granted when it completes.
 - **Restore purchases** in Settings (required on iOS): restores the pack on a new phone; the coins are not given twice on the same install.
 - If the store is unavailable (no account, offline), the pack card shows "Store not available right now" and no price.
 - The store price is shown in the player's currency from the store, never hard-coded.
@@ -141,7 +141,7 @@ AppDialog, celebration
 confetti over the top of the panel (24 rectangles, the game-over confetti), 1.2 s
 [OutlinedText 32 uiGold, stroke 5: "YOU'RE A SUPPORTER!" (scaled down to fit, 2 lines at most)]
 4
-[15 w800 ink 70%, centred: "Thanks for supporting Ladder Rush!"]
+[15 w800 ink 70%, centred: "Thanks for supporting Parkour Rush!"]
 16
 [Preview well 112: the Gold Climber jumps once (the run's squash and stretch), sparkles]
 12
@@ -262,10 +262,10 @@ English only, final. `{price}` is the store's own localized price string, shown 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | Title | purchase completed | YOU'RE A SUPPORTER! | 20 |
-| Body | | Thanks for supporting Ladder Rush! | 40 |
+| Body | | Thanks for supporting Parkour Rush! | 40 |
 | Line under the coin chip | | Gold Climber is on, and every reward is instant. | 2 lines |
 | Main button | | LET'S CLIMB! | 14 |
-| Screen reader announcement | opens | You're a supporter! Thanks for supporting Ladder Rush! 2,000 coins added. Gold Climber is on, and every reward is instant. | |
+| Screen reader announcement | opens | You're a supporter! Thanks for supporting Parkour Rush! 2,000 coins added. Gold Climber is on, and every reward is instant. | |
 | Screen reader: main button | | Let's climb, close | |
 
 ### Menu badge
@@ -302,7 +302,7 @@ English only, final. `{price}` is the store's own localized price string, shown 
 ## How to test
 
 - Unit tests with a fake store: buy grants everything once; restore grants ad-free and the climber but not the coins twice; pending then completed; cancelled; store unavailable hides the price.
-- iOS Simulator with a StoreKit configuration file (`ios/Runner/Products.storekit`, product `ladder_rush.supporter_pack`): buy, restore, refund in Xcode's transaction manager removes ad-free.
+- iOS Simulator with a StoreKit configuration file (`ios/Runner/Products.storekit`, product `parkour_rush.supporter_pack`): buy, restore, refund in Xcode's transaction manager removes ad-free.
 - Android: Play billing test needs an uploaded build and license testers (founder action); the fake covers the logic.
 - Design: the shop card in each state (price loading, ready, pending, unavailable) and gone once owned; the Gold Climber card is the sixth, never a silhouette, and its bottom button opens the dialog.
 - Design: the dialog in each state (loading, ready, buying dots, cancelled, pending toast, store error toast, unavailable); on an iPhone SE it fits without scrolling at the default text size.
@@ -320,7 +320,7 @@ English only, final. `{price}` is the store's own localized price string, shown 
 - The purchase stream is listened to from launch (`main.dart`). On Android, Google Play doesn't resend past purchases by itself, so `StorePurchases` also queries them at launch and on every return to the app: a purchase paid later (or never acknowledged because the app was closed) is granted and acknowledged then. Google refunds a purchase not acknowledged within 3 days. A Play purchase is granted and completed only in the `purchased` state (`isPaidPurchase`): an unpaid one can arrive as "restored" and stays pending. The 2,000 coins are given once per install (`supporterCoinsGiven`); a restore on a new phone gives them again, as the spec says.
 - A refund can't be seen without a server (in_app_purchase reports no revocations): the "refund removes ad-free" check is a known gap.
 - Simulator purchases need the app run from Xcode (the Runner scheme uses `ios/Runner/Products.storekit`); `flutter run` shows "Not available". See `docs/MONETIZATION_SETUP.md`.
-- Product IDs: `ladder_rush.supporter_pack` on both stores (`lib/services/purchase_config.dart`).
+- Product IDs: `parkour_rush.supporter_pack` on both stores (`lib/services/purchase_config.dart`).
 - **One dialog for every way in** (shop card, Gold Climber, Settings), so the price and the perks are explained in one place, and the store's sheet only opens from an explicit BUY.
 - **Gold plus the star means Supporter** everywhere; don't reuse the star for anything else.
 - The celebration popup has its own CoinChip because the pack can be bought from Settings, where no coin chip is visible.

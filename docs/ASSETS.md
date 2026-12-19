@@ -1,4 +1,4 @@
-# Ladder Rush: art asset spec
+# Parkour Rush: art asset spec
 
 Everything in the game is currently drawn in code, so it runs without image
 files. This file lists every image that can replace that code art, with a
@@ -360,13 +360,13 @@ make it look more finished:
 
 | File | Size (px) | What |
 |---|---|---|
-| `logo.png` | 1050 × 600 | "LADDER RUSH" title logo |
+| `logo.png` | 1050 × 600 | "PARKOUR RUSH" title logo |
 | `app_icon.png` | 1024 × 1024 | app icon, **opaque**, no rounded corners (the stores add them) |
 | `icon_coin.png`, `icon_shield.png`, `icon_magnet.png`, `icon_rocket.png` | 96 × 96 | small HUD icons |
 
 **Prompt: logo**
 ```
-[MASTER STYLE] The game title "LADDER RUSH" in two stacked lines, chunky
+[MASTER STYLE] The game title "PARKOUR RUSH" in two stacked lines, chunky
 rounded heavy sans-serif letters, white fill with a thick navy (#1E2140)
 outline and a darker navy drop shadow straight down. A small yellow ladder
 leans across the letter "A" of LADDER, and a red-orange (#FF5A36) speed

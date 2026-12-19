@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/daily_reward.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
+import 'package:parkour_rush/game/daily_reward.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
 
 import 'helpers/fakes.dart';
 

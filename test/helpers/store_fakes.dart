@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
-import 'package:ladder_rush/services/purchase_config.dart';
-import 'package:ladder_rush/services/purchase_service.dart';
+import 'package:parkour_rush/services/purchase_config.dart';
+import 'package:parkour_rush/services/purchase_service.dart';
 
 /// A store behind [StorePurchases]: tests push purchase updates and see
 /// what was completed.
@@ -85,7 +85,7 @@ PurchaseDetails playPack(
   status: status,
   billingClientPurchase: PurchaseWrapper(
     orderId: 'order',
-    packageName: 'es.aaguueeroo.ladder_rush',
+    packageName: 'es.aaguueeroo.parkour_rush',
     purchaseTime: 0,
     purchaseToken: 'token',
     signature: '',

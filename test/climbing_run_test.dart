@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/obstacles.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/game_events.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/spawner.dart';
-import 'package:ladder_rush/game/tutorial.dart';
-import 'package:ladder_rush/services/feedback.dart';
+import 'package:parkour_rush/game/components/obstacles.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/game_events.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/spawner.dart';
+import 'package:parkour_rush/game/tutorial.dart';
+import 'package:parkour_rush/services/feedback.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
@@ -34,7 +34,7 @@ void main() {
     /// switches ladders [dodgeBefore] seconds before it arrives.
     Future<void> dodge(
       WidgetTester tester,
-      LadderRushGame game,
+      ParkourRushGame game,
       double dodgeBefore, {
       required int dir,
     }) async {
@@ -276,7 +276,7 @@ void main() {
 
     /// A pigeon about to show at the top of the screen; plays until
     /// [duckWhen] says to duck, then until it reaches the climber.
-    Future<LadderRushGame> meetPigeon(
+    Future<ParkourRushGame> meetPigeon(
       WidgetTester tester, {
       required bool fromLeft,
       required bool Function(Pigeon) duckWhen,
@@ -330,7 +330,7 @@ void main() {
     /// that appeared.
     Future<Set<Pigeon>> duckAtEachSign(
       WidgetTester tester,
-      LadderRushGame game,
+      ParkourRushGame game,
       Pigeon first,
       Pigeon second, {
       required double secondAfter,

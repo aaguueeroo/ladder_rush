@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/close_call.dart';
-import 'package:ladder_rush/game/config.dart';
+import 'package:parkour_rush/game/close_call.dart';
+import 'package:parkour_rush/game/config.dart';
 
 void main() {
   test('a close call needs a late dodge, per hazard type', () {

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/components/obstacles.dart' show paintHazardGlyph;
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/weekly.dart';
 import '../services/feedback.dart';
@@ -258,7 +258,7 @@ class WeeklyTile extends StatelessWidget {
     this.sizedLike,
   });
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final VoidCallback onTap;
 
   /// [SquareIconButton.sizedLike].
@@ -296,7 +296,7 @@ class WeeklyTile extends StatelessWidget {
 
 /// The twist intro: what's different, what can be won, how long is left.
 /// True when CLIMB WEEKLY was tapped.
-Future<bool> showWeeklyDialog(BuildContext context, LadderRushGame game) async {
+Future<bool> showWeeklyDialog(BuildContext context, ParkourRushGame game) async {
   game.progress.seeWeekly();
   final start = await showAppDialog<bool>(
     context,
@@ -308,7 +308,7 @@ Future<bool> showWeeklyDialog(BuildContext context, LadderRushGame game) async {
 class _WeeklyDialog extends StatefulWidget {
   const _WeeklyDialog({required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<_WeeklyDialog> createState() => _WeeklyDialogState();

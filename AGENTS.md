@@ -1,4 +1,4 @@
-# Ladder Rush
+# Parkour Rush
 
 Instructions for any AI agent working in this repository. Keep it current: when a fact here changes, update it.
 
@@ -10,7 +10,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 
 ## The product
 
-- **What:** Ladder Rush, a free-to-play endless vertical runner for iOS and Android. A climber goes up an infinite building on three ladders, dodging obstacles; the score is the height in meters.
+- **What:** Parkour Rush, a free-to-play endless vertical runner for iOS and Android. A climber goes up an infinite building on three ladders, dodging obstacles; the score is the height in meters.
 - **Who:** casual mobile players, short sessions, one-handed portrait play.
 - **Money:** optional rewarded ads (continue a run, double coins) and a cosmetic coin shop; a "remove ads" purchase later. No forced ads during a run.
 - **Voice:** playful, short, upbeat, plain English. Exclamation marks only for celebrations. Never shame the player for failing.
@@ -31,7 +31,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 
 - **Build side effects:** `ios/Runner.xcodeproj/project.pbxproj` and `ios/Podfile.lock` can change on iOS builds; restore them unless a feature changed them on purpose.
 - **iOS builds:** run with `export LANG=en_US.UTF-8` (CocoaPods fails without UTF-8). Simulator builds are arm64 only (`ARCHS[sdk=iphonesimulator*] = arm64`). Minimum iOS 15.
-- **Bundle / application id:** iOS `es.aaguueeroo.ladderRush`, Android `es.aaguueeroo.ladder_rush`.
+- **Bundle / application id:** iOS `es.aaguueeroo.parkourRush`, Android `es.aaguueeroo.parkour_rush`.
 - **Installing on a real iPhone:** `flutter build ios --release`, then `xcrun devicectl device install app --device <udid> build/ios/iphoneos/Runner.app`. Not `flutter install`: it uninstalls first, which deletes the player's progress.
 - **Android:** `adb` and `emulator` are in `~/Library/Android/sdk/`.
 - **Rewarded videos are off** (`AdsConfig.enabled` in `lib/services/ads_config.dart`) until the real AdMob IDs exist. `--dart-define=ADS=true` turns them on with Google's test videos, to test the video flows.
@@ -44,7 +44,7 @@ Devices are in each computer's `~/.mos/machine.md`. There are no accounts or tes
 
 ## Git
 
-- **Main branch:** `main` (remote: github.com/aaguueeroo/ladder_rush, public)
+- **Main branch:** `main` (remote: github.com/aaguueeroo/parkour_rush, public)
 - **Never push to:** release branches (none exist yet).
 - **Releases:** always by hand, by Julia.
 

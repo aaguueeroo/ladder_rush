@@ -2,20 +2,20 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/main.dart';
-import 'package:ladder_rush/services/ad_service.dart';
-import 'package:ladder_rush/services/online_leaderboard.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/score_repository.dart';
-import 'package:ladder_rush/services/supporter_pack.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/main.dart';
+import 'package:parkour_rush/services/ad_service.dart';
+import 'package:parkour_rush/services/online_leaderboard.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
+import 'package:parkour_rush/services/score_repository.dart';
+import 'package:parkour_rush/services/supporter_pack.dart';
 
 import 'fakes.dart';
 import 'game_harness.dart';
 
 /// Pumps the whole app with fakes behind it, on a portrait phone, and
 /// returns its game. The menu has settled.
-Future<LadderRushGame> pumpApp(
+Future<ParkourRushGame> pumpApp(
   WidgetTester tester, {
   ProgressStore? progress,
   ScoreRepository? scores,
@@ -33,7 +33,7 @@ Future<LadderRushGame> pumpApp(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
-    LadderRushApp(
+    ParkourRushApp(
       scores: scores ?? FakeScoreRepository(),
       progress: progress ?? fakeProgress(),
       feedback: feedback ?? FakeFeedback(),
@@ -46,8 +46,8 @@ Future<LadderRushGame> pumpApp(
     await tester.pump(const Duration(milliseconds: 50));
   }
   return tester
-      .widget<GameWidget<LadderRushGame>>(
-        find.byType(GameWidget<LadderRushGame>),
+      .widget<GameWidget<ParkourRushGame>>(
+        find.byType(GameWidget<ParkourRushGame>),
       )
       .game!;
 }

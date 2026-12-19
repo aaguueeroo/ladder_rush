@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/online_leaderboard.dart';
 import '../services/score_repository.dart';
@@ -13,7 +13,7 @@ import 'widgets.dart';
 /// finished).
 Future<void> showLeaderboard(
   BuildContext context,
-  LadderRushGame game, {
+  ParkourRushGame game, {
   int? highlightRank,
 }) => showAppDialog<void>(
   context,
@@ -25,7 +25,7 @@ enum _Tab { world, myBest }
 class _Leaderboard extends StatefulWidget {
   const _Leaderboard({required this.game, this.highlightLocalRank});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final int? highlightLocalRank;
 
   @override

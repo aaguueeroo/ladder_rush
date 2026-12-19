@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/shop.dart';
 import '../services/ads_config.dart';
@@ -40,7 +40,7 @@ final ClimberLook goldLook = climberById(kGoldClimberId).look;
 /// celebration popup has already shown and closed by then.
 Future<bool> showSupporterPack(
   BuildContext context,
-  LadderRushGame game,
+  ParkourRushGame game,
 ) async {
   final pack = game.pack;
   if (pack == null) return false;
@@ -371,7 +371,7 @@ class _Perk extends StatelessWidget {
 /// Settings, where no other chip is visible).
 Future<void> showSupporterCelebration(
   BuildContext context,
-  LadderRushGame game,
+  ParkourRushGame game,
 ) => showAppDialog<void>(
   context,
   builder: (_) =>
@@ -381,7 +381,7 @@ Future<void> showSupporterCelebration(
 class _Celebration extends StatefulWidget {
   const _Celebration({required this.game, required this.coinsAdded});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final int coinsAdded;
 
   @override
@@ -419,7 +419,7 @@ class _CelebrationState extends State<_Celebration> {
       _jumps.value++;
       SemanticsService.sendAnnouncement(
         View.of(context),
-        "You're a supporter! Thanks for supporting Ladder Rush! "
+        "You're a supporter! Thanks for supporting Parkour Rush! "
         '${formatCount(widget.coinsAdded)} coins added. Gold Climber is on, '
         'and every reward is instant.',
         Directionality.of(context),
@@ -473,7 +473,7 @@ class _CelebrationState extends State<_Celebration> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Thanks for supporting Ladder Rush!',
+          'Thanks for supporting Parkour Rush!',
           textAlign: TextAlign.center,
           style: bodyTextStyle.copyWith(
             color: Palette.uiInk.withValues(alpha: 0.7),
@@ -524,7 +524,7 @@ class _CelebrationState extends State<_Celebration> {
 /// Shows the thank-you popup a purchase completed later still owes, when
 /// [context]'s screen is on top and no climb is on. Menu and shop call it
 /// when they open and whenever [SupporterPack.celebrationDue] changes.
-void showDueCelebration(BuildContext context, LadderRushGame game) {
+void showDueCelebration(BuildContext context, ParkourRushGame game) {
   final pack = game.pack;
   if (pack == null || !pack.celebrationDue.value) return;
   if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;

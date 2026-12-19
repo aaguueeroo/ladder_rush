@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
-import 'package:ladder_rush/services/purchase_service.dart';
+import 'package:parkour_rush/services/purchase_service.dart';
 
 import 'helpers/store_fakes.dart';
 

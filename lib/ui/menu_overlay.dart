@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../game/config.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
@@ -26,7 +26,7 @@ import 'widgets.dart';
 class MenuOverlay extends StatefulWidget {
   const MenuOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<MenuOverlay> createState() => _MenuOverlayState();
@@ -46,7 +46,7 @@ class _MenuOverlayState extends State<MenuOverlay>
   /// Free unlocks already announced in this session.
   static final _toasted = <String>{};
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   /// 1 when shown; the start and return transitions run it.
   late final _shown = AnimationController(vsync: this, duration: _transition);
@@ -129,7 +129,7 @@ class _MenuOverlayState extends State<MenuOverlay>
     _dailyTimer?.cancel();
     _shown.reverse().whenComplete(() {
       if (game.status.value != GameStatus.menu) {
-        game.overlays.remove(LadderRushGame.overlayMenu);
+        game.overlays.remove(ParkourRushGame.overlayMenu);
       }
     });
   }
@@ -304,11 +304,11 @@ class _MenuOverlayState extends State<MenuOverlay>
       children: [
         Semantics(
           header: true,
-          label: 'Ladder Rush',
+          label: 'Parkour Rush',
           excludeSemantics: true,
           child: const FittedBox(
             fit: BoxFit.scaleDown,
-            child: OutlinedText('LADDER\nRUSH', size: 64, stroke: 10),
+            child: OutlinedText('PARKOUR\nRUSH', size: 64, stroke: 10),
           ),
         ),
         const SizedBox(height: 12),

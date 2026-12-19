@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/missions.dart';
 import '../game/palette.dart';
 import '../services/ad_service.dart';
@@ -22,7 +22,7 @@ import 'widgets.dart';
 class GameOverOverlay extends StatefulWidget {
   const GameOverOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<GameOverOverlay> createState() => _GameOverOverlayState();
@@ -117,7 +117,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   bool _rankUpShown = false;
   bool _leaving = false;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {

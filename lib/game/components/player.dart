@@ -4,14 +4,14 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../config.dart';
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 import '../shop.dart';
 import 'climber_art.dart';
 
 /// The climber. Game logic lives in [tick] (only called while playing);
 /// [update] only drives animation so the climber idles on the menu too.
-class Player extends PositionComponent with HasGameReference<LadderRushGame> {
+class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   Player() : super(priority: 5);
 
   int lane = 1;
@@ -26,7 +26,7 @@ class Player extends PositionComponent with HasGameReference<LadderRushGame> {
   /// The selected climber's colours.
   ClimberLook look = kClimbers.first.look;
 
-  /// When the last moves happened ([LadderRushGame.elapsed]), and the
+  /// When the last moves happened ([ParkourRushGame.elapsed]), and the
   /// ladder left by the last lane change: close calls are judged on them.
   int previousLane = 1;
   double lastLaneChangeAt = double.negativeInfinity;

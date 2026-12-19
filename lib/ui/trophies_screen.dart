@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/achievements.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../services/feedback.dart';
@@ -176,7 +176,7 @@ void showTrophyToasts(BuildContext context, List<Trophy> trophies) {
 class TrophiesRow extends StatelessWidget {
   const TrophiesRow({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   static const height = 56.0;
 
@@ -272,7 +272,7 @@ class TrophiesRow extends StatelessWidget {
 /// of the dialog it was opened from, so nothing shows through its scrim.
 Future<void> showTrophies(
   BuildContext context,
-  LadderRushGame game, {
+  ParkourRushGame game, {
   bool replace = false,
 }) {
   final fresh = game.progress.value.newTrophies;
@@ -295,7 +295,7 @@ class _TrophiesRoute extends PageRoute<void> {
     required this.reduce,
   });
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final Set<Trophy> fresh;
   final bool reduce;
 
@@ -365,7 +365,7 @@ List<Trophy> trophiesInOrder(TrophyGroup g, Progress p, TrophyFacts facts) {
 class _TrophiesScreen extends StatefulWidget {
   const _TrophiesScreen({required this.game, required this.fresh});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final Set<Trophy> fresh;
 
   @override
@@ -939,7 +939,7 @@ Widget _coinLine(String text, TextStyle style) => Row(
 /// trophies" collects too, then opens TROPHIES.
 Future<void> showBackfillPopup(
   BuildContext context, {
-  required LadderRushGame game,
+  required ParkourRushGame game,
   required List<Trophy> trophies,
   required GlobalKey<CoinChipState> chip,
   required CoinsInAir? coins,

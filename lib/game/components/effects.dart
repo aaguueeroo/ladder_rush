@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 
 enum _Kind { puff, sparkle, ring }
@@ -26,7 +26,7 @@ class _Fx {
 /// The small game-feel effects: dust puffs on a lane change, coin
 /// sparkles, the ring when a helmet breaks, and the rocket's speed lines.
 /// Everything lives in fixed pools: nothing is allocated while playing.
-class Effects extends Component with HasGameReference<LadderRushGame> {
+class Effects extends Component with HasGameReference<ParkourRushGame> {
   Effects() : super(priority: 7);
 
   final _pool = List.generate(48, (_) => _Fx(), growable: false);
@@ -177,7 +177,7 @@ class Effects extends Component with HasGameReference<LadderRushGame> {
 }
 
 /// A full-screen white flash, over everything in the world.
-class ScreenFlash extends Component with HasGameReference<LadderRushGame> {
+class ScreenFlash extends Component with HasGameReference<ParkourRushGame> {
   ScreenFlash() : super(priority: 100);
 
   double _left = 0;
