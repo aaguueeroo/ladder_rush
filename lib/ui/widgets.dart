@@ -474,7 +474,15 @@ class OutlinedText extends StatelessWidget {
       height: 1,
       letterSpacing: 1,
     );
+    // Given more room than it needs (a stretched column), the text sits
+    // where [align] says, not at the top left.
+    final alignment = switch (align) {
+      TextAlign.left || TextAlign.start => AlignmentDirectional.centerStart,
+      TextAlign.right || TextAlign.end => AlignmentDirectional.centerEnd,
+      _ => AlignmentDirectional.center,
+    };
     return Stack(
+      alignment: alignment,
       children: [
         // The same text twice, outline under fill: read once.
         ExcludeSemantics(

@@ -91,34 +91,38 @@ class MissionRow extends StatelessWidget {
           children: [
             _IconTile(type: m.type, done: done, size: compact ? 24 : 44),
             SizedBox(width: compact ? 8 : 12),
+            // Compact rows put the bar and count under the description, so
+            // the description keeps the row's width even in a narrow well.
             Expanded(
-              child: compact
-                  ? description
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [description, const SizedBox(height: 6), bar],
-                    ),
-            ),
-            if (compact) ...[
-              const SizedBox(width: 8),
-              bar,
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 52,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    count,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: Palette.uiInk,
-                    ),
-                  ),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  description,
+                  SizedBox(height: compact ? 4 : 6),
+                  if (compact)
+                    Row(
+                      children: [
+                        bar,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            count,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              height: 1,
+                              fontWeight: FontWeight.w900,
+                              color: Palette.uiInk,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    bar,
+                ],
               ),
-            ],
+            ),
           ],
         ),
       ),

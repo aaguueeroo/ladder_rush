@@ -47,9 +47,8 @@ There are two sizes, built from the same data.
 - **Compact** (pause and game over):
   - 36 tall, no well of its own (it sits inside the screen's well);
   - an icon tile 24;
-  - the description, 13 w800 ink, 1 line, ellipsized (2 lines at large text);
-  - a compact `ProgressBar` 64 wide;
-  - the count, 13 w900.
+  - the description, 13 w800 ink, 1 line, ellipsized (2 lines at large text), across the row's width;
+  - under it (4 gap), a compact `ProgressBar` 64 wide, then 8 gap and the count, 13 w900 (beside the description there is no room in the pause well).
 - **Done state, both sizes:**
   - the row's background is `successSoft`;
   - the icon tile is `success` with a check;
