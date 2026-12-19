@@ -147,9 +147,9 @@ Phone only, portrait. Sizes are in design units (the world is 400 units wide; la
 - **Fall:** it drops down the target ladder at the time-to-impact speed (like the pot), tumbling (rotating 180°/s), with a short `flame` trail above it (two flame triangles, flicker as the rocket's).
 
 **Telegraph, 1.0 s before impact (time-to-impact, like the pot):**
-- **Landing ring** on the target ladder at the climber's height: an ellipse 34 × 12 with a 3-wide `warning` stroke at 80% and a fill of `uiInk` at 25% (a shadow). It grows from 0.4 to 1.0 of its size over the second, as a shadow would while the junk gets closer.
+- **Landing ring** on the target ladder at the climber's height: an ellipse 34 × 12 with a 3-wide `warning` stroke at 80% and a fill of `uiInk` at 25% (a shadow). It grows from 0.6 to 1.0 of its size over the second, as a shadow would while the junk gets closer.
 - **Top-edge marker:** the warning triangle above the target ladder at the top edge of the screen, pulsing at 2.5 Hz, until the junk is on screen.
-- **Column:** the pot's column, but in `warning` at 12% instead of red, down the target ladder to the bottom of the screen. Yellow here because the Stratosphere sky is dark and red at 15% disappears on it.
+- **Column:** the pot's column, but in `warning` instead of red, from 20% to 35% over the second, down the target ladder to the bottom of the screen. Yellow here because the Stratosphere sky is dark and red at 15% disappears on it.
 
 **Impact:** if it misses the climber it bursts into debris (2 colours: `junkBody` and ink) on the ladder below.
 

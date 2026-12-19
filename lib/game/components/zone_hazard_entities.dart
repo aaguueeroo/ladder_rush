@@ -669,7 +669,9 @@ final _junkSilhouette = Path()
 final _junkRing = Rect.fromCenter(center: Offset.zero, width: 34, height: 12);
 final _junkRingPaint = _stroke(Palette.warning.withAlpha(204), 3);
 final _junkRingFill = Paint()..color = Palette.uiInk.withAlpha(64);
-final _junkColumn = Paint()..color = Palette.warning.withAlpha(31);
+
+/// Its alpha ramps over the warning (set before each draw).
+final _junkColumn = Paint()..color = Palette.warning;
 
 /// A satellite part falling down one ladder: a ring on the ladder at the
 /// climber's height warns [kJunkWarnTime] s before it lands there.
@@ -747,13 +749,16 @@ class SpaceJunk extends Entity with Hazard, Telegraphed {
     final toPlayer = game.playerScreenY - screenY;
     if (t < kJunkWarnTime) {
       // The column down the ladder, and the ring growing like a shadow.
+      // Both start clearly visible and strengthen as it gets closer.
+      final k = t / kJunkWarnTime;
       final toBottom = game.viewHeight - screenY;
+      _junkColumn.color = Palette.warning.withValues(alpha: 0.2 + 0.15 * k);
       canvas
         ..save()
         ..scale(1, toBottom)
         ..drawRect(PotThrower._column, _junkColumn)
         ..restore();
-      final grow = 0.4 + 0.6 * t / kJunkWarnTime;
+      final grow = 0.6 + 0.4 * k;
       canvas
         ..save()
         ..translate(0, toPlayer)
