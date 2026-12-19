@@ -13,7 +13,9 @@ The current builds ship without rewarded videos. The Google Mobile Ads SDK is li
 - **Play Console › App content › Ads:** "No, my app does not contain ads".
 - **Play Console › App content › Advertising ID:** "No". The SDK would merge `com.google.android.gms.permission.AD_ID` into the Android manifest; `AndroidManifest.xml` removes it (`tools:node="remove"`) while videos are off, so the release has no AD_ID permission and Play accepts the "No". The SDK's Privacy Sandbox permissions (`ACCESS_ADSERVICES_*`) stay merged; Play doesn't ask about them.
 
-**When videos are turned on** (`docs/MONETIZATION_SETUP.md`): delete the AD_ID removal lines in `AndroidManifest.xml`, and answer everything as in the sections below (Ads: Yes; Advertising ID: Yes).
+- **If Play Console warns that an ads SDK is in a build declared "Ads: No":** the Google Mobile Ads SDK is linked but never started while `AdsConfig.enabled` is false, so the app shows no ads; say so in the declaration's notes. If Play still refuses, remove `google_mobile_ads` from `pubspec.yaml` until videos go on.
+
+**When videos are turned on:** follow "Turning videos on" in `docs/MONETIZATION_SETUP.md`.
 
 ## App Store Connect: App Privacy
 

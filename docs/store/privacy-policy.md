@@ -81,7 +81,7 @@ Ladder Rush is a game for a general audience and is not directed at children und
 
 ## Your rights
 
-Under the GDPR you have the right to access, correct and delete your personal data, to restrict or object to its processing, to data portability, and to withdraw consent at any time (Settings › Privacy choices) without affecting what was done before. Because we hold no data about you on any server, most requests are about data held by Apple or Google, who can answer them directly; we will help you with any request at the email above.
+Under the GDPR you have the right to access, correct and delete your personal data, to restrict or object to its processing, and to data portability. This version asks for no consent, because it shows no videos; if videos come in an update, you will be able to withdraw your consent at any time in the game's settings, without affecting what was done before. Because we hold no data about you on any server, most requests are about data held by Apple or Google, who can answer them directly; we will help you with any request at the email above.
 
 You can complain to your data protection authority. In Spain that is the Agencia Española de Protección de Datos (https://www.aepd.es).
 

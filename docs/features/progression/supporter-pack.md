@@ -214,7 +214,7 @@ English only, final. `{price}` is the store's own localized price string, shown 
 |:--|:--|:--|:--|
 | Title | not owned | SUPPORTER PACK | 16 |
 | Perks line | not owned | No videos · 2,000 coins · Gold Climber | 40 |
-| Perks line | not owned, videos off | Free bonuses · 2,000 coins · Gold Climber | 40 |
+| Perks line | not owned, videos off | Free bonuses · 2,000 coins · Gold Climber | 41 |
 | Price chip | price known | {price} | 10 |
 | Price chip | pending | (clock) Pending | 10 |
 | Unavailable line | store unavailable | Store not available right now | 32 |
