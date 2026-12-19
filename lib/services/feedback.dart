@@ -164,6 +164,43 @@ class Throttle {
   }
 }
 
+/// Runs an attempt until it succeeds: calls while it runs share that run,
+/// and after a failure (false or an error) the next call tries again.
+class RetryUntilDone {
+  RetryUntilDone(this._attempt);
+
+  final Future<bool> Function() _attempt;
+  Future<bool>? _running;
+  bool _done = false;
+
+  /// The last run succeeded.
+  bool get done => _done;
+
+  Future<bool> run() {
+    if (_done) return Future.value(true);
+    if (_running case final running?) return running;
+    final running = _running = _runOnce();
+    // Always after this call returns, so a quick failure isn't kept.
+    unawaited(
+      running.whenComplete(() {
+        if (identical(_running, running)) _running = null;
+      }),
+    );
+    return running;
+  }
+
+  Future<bool> _runOnce() async {
+    try {
+      return _done = await _attempt();
+    } catch (_) {
+      return _done = false;
+    }
+  }
+
+  /// The next [run] runs again, even after a success.
+  void reset() => _done = false;
+}
+
 class FeedbackService implements GameFeedback {
   /// [settingsChanged] fires when the player's settings change, so the
   /// music fades the moment Music is toggled.
@@ -267,12 +304,16 @@ class FeedbackService implements GameFeedback {
 /// ambient audio session: the iOS silent switch mutes the game and other
 /// apps' music keeps playing. On Android no audio focus is ever requested.
 /// Every failure is logged and swallowed: no sound is better than a broken
-/// game.
+/// game. A start that failed (a call, the app sent to the background) is
+/// tried again on the next load, wake or play.
 class SoLoudSounds implements SoundPlayer {
   static const _dir = 'assets/audio';
 
   /// The master limiter keeps peaks under this, with no drive.
   static const _ceilingDb = -1.0;
+
+  /// How often a play may retry a start that failed.
+  static const _playRetryGap = 1.0;
 
   static const _session = AudioSessionConfiguration(
     avAudioSessionCategory: AVAudioSessionCategory.ambient,
@@ -285,38 +326,62 @@ class SoLoudSounds implements SoundPlayer {
   );
 
   SoLoud get _soloud => SoLoud.instance;
+  late final _startup = RetryUntilDone(_init);
   final _sources = <String, AudioSource>{};
+  final _music = <String, AudioSource>{};
   final _buses = <AudioBus, Bus>{};
+  bool _limiterOn = false;
+
+  /// Whether the buses were unpaused; sounds routed through a paused bus
+  /// are silent.
+  bool _busesRunning = false;
 
   /// What each bus should be at; applied when the buses are created.
   final _volumes = {for (final b in AudioBus.values) b: 1.0};
   List<String> _files = const [];
-  Future<bool>? _starting;
-  ({AudioSource source, SoundHandle handle})? _loop;
+  Future<void>? _loading;
+  ({String file, SoundHandle handle})? _loop;
   int _loopRequest = 0;
+  final _clock = Stopwatch()..start();
+  final _playRetry = Throttle(_playRetryGap);
 
   void _log(String what, Object e) {
     if (kDebugMode) debugPrint('Sound: $what failed: $e');
   }
 
-  /// Starts the engine once; true when it runs.
-  Future<bool> _start() => _starting ??= _init();
-
+  /// The engine runs with its buses created; each step is skipped once
+  /// done, so a retry picks up where the last attempt stopped.
   Future<bool> _init() async {
+    // A session that can't be activated now (a call) must not stop the
+    // engine: SoLoud activates it again when it starts the device.
     try {
       await _activateSession();
-      await _soloud.init();
-      final limiter = _soloud.filters.limiterFilter..activate();
-      limiter.threshold.value = 0;
-      limiter.outputCeiling.value = _ceilingDb;
-      for (final b in AudioBus.values) {
-        _playBus(_buses[b] = _soloud.createMixingBus(name: b.name), b);
+    } catch (e) {
+      _log('activating the session', e);
+    }
+    try {
+      if (!_soloud.isInitialized) await _soloud.init();
+      if (!_limiterOn) {
+        final limiter = _soloud.filters.limiterFilter..activate();
+        limiter.threshold.value = 0;
+        limiter.outputCeiling.value = _ceilingDb;
+        _limiterOn = true;
       }
-      return true;
+      for (final b in AudioBus.values) {
+        final bus = _buses[b] ??= _soloud.createMixingBus(name: b.name);
+        final handle = bus.soundHandle;
+        if (handle == null || !_soloud.getIsValidVoiceHandle(handle)) {
+          _playBus(bus, b);
+        }
+      }
     } catch (e) {
       _log('starting', e);
       return false;
     }
+    // A device that can't start yet doesn't fail the start: plays and
+    // wakes unpause the buses again.
+    _resumeBuses();
+    return true;
   }
 
   /// The session is set on iOS only: on Android, activating it would
@@ -327,19 +392,46 @@ class SoLoudSounds implements SoundPlayer {
     if (Platform.isIOS) await session.setActive(true);
   }
 
-  /// Puts [bus] on the engine, protected from voice stealing and kept
-  /// ticking while silent.
+  /// Puts [bus] on the engine paused (no device needed yet), protected from
+  /// voice stealing and kept ticking while silent.
   void _playBus(Bus bus, AudioBus which) {
-    final handle = bus.playOnEngine(volume: _volumes[which]!);
+    final handle = bus.playOnEngine(volume: _volumes[which]!, paused: true);
     _soloud
       ..setProtectVoice(handle, true)
       ..setInaudibleBehavior(handle, true, false);
+    _busesRunning = false;
+  }
+
+  /// Unpauses the buses, which starts the output device if it stopped.
+  /// False when the device can't start yet.
+  bool _resumeBuses() {
+    try {
+      for (final bus in _buses.values) {
+        _soloud.setPause(bus.soundHandle!, false);
+      }
+      return _busesRunning = true;
+    } catch (e) {
+      _log('starting the device', e);
+      return _busesRunning = false;
+    }
   }
 
   @override
-  Future<void> load(List<String> files) async {
+  Future<void> load(List<String> files) {
     _files = files;
-    if (!await _start()) return;
+    if (_loading case final loading?) return loading;
+    final loading = _loading = _load();
+    unawaited(
+      loading.whenComplete(() {
+        if (identical(_loading, loading)) _loading = null;
+      }),
+    );
+    return loading;
+  }
+
+  Future<void> _load() async {
+    final files = _files;
+    if (!await _startup.run()) return;
     for (final f in files) {
       try {
         _sources[f] ??= await _soloud.loadAsset('$_dir/$f.wav');
@@ -359,7 +451,10 @@ class SoLoudSounds implements SoundPlayer {
   }) {
     final source = _sources[file];
     final busId = _buses[bus]?.busId;
-    if (source == null || busId == null) return;
+    if (source == null || busId == null || !_busesRunning) {
+      _retryFromPlay();
+      if (source == null || busId == null || !_busesRunning) return;
+    }
     SoundHandle? handle;
     try {
       // A pitched voice starts paused, so not one sample plays at the
@@ -384,23 +479,35 @@ class SoLoudSounds implements SoundPlayer {
     }
   }
 
+  /// Something is missing: try again, at most every [_playRetryGap] s.
+  void _retryFromPlay() {
+    if (_files.isEmpty ||
+        !_playRetry.tryPass(_clock.elapsedMilliseconds / 1000)) {
+      return;
+    }
+    if (_startup.done && !_busesRunning) {
+      _resumeBuses();
+    } else {
+      unawaited(load(_files));
+    }
+  }
+
   /// [file] includes its extension; it streams from disk.
   @override
   Future<void> playLoop(String file, {Duration fade = Duration.zero}) async {
     final request = ++_loopRequest;
     _endLoop(fade);
-    if (!await _start()) return;
+    if (!await _startup.run()) return;
     try {
-      final source = await _soloud.loadAsset(
+      // Loading a file twice gives the same sound, and disposing it would
+      // stop every voice of it: music sources are kept, never disposed.
+      final source = _music[file] ??= await _soloud.loadAsset(
         '$_dir/$file',
         mode: LoadMode.disk,
       );
       final busId = _buses[AudioBus.music]?.busId;
       // A newer request (or a stop) came while this one loaded.
-      if (request != _loopRequest || busId == null) {
-        await _soloud.disposeSource(source);
-        return;
-      }
+      if (request != _loopRequest || busId == null) return;
       final handle = _soloud.play(
         source,
         busId: busId,
@@ -408,7 +515,7 @@ class SoLoudSounds implements SoundPlayer {
         volume: fade == Duration.zero ? 1 : 0,
       );
       if (fade != Duration.zero) _soloud.fadeVolume(handle, 1, fade);
-      _loop = (source: source, handle: handle);
+      _loop = (file: file, handle: handle);
     } catch (e) {
       _log('playing $file', e);
     }
@@ -420,22 +527,22 @@ class SoLoudSounds implements SoundPlayer {
     _endLoop(fade);
   }
 
+  /// Stops this loop's voice only: the source may be playing again.
   void _endLoop(Duration fade) {
     final loop = _loop;
     _loop = null;
     if (loop == null) return;
     try {
-      if (fade != Duration.zero) _soloud.fadeVolume(loop.handle, 0, fade);
-    } catch (e) {
-      _log('fading the music', e);
-    }
-    Timer(fade, () async {
-      try {
-        await _soloud.disposeSource(loop.source);
-      } catch (e) {
-        _log('stopping the music', e);
+      if (fade == Duration.zero) {
+        unawaited(_soloud.stop(loop.handle).catchError((_) {}));
+      } else {
+        _soloud
+          ..fadeVolume(loop.handle, 0, fade)
+          ..scheduleStop(loop.handle, fade);
       }
-    });
+    } catch (e) {
+      _log('stopping the music', e);
+    }
   }
 
   @override
@@ -460,36 +567,33 @@ class SoLoudSounds implements SoundPlayer {
 
   @override
   Future<void> wake() async {
-    final starting = _starting;
-    if (starting == null || !await starting) return;
+    // Nothing to wake before the first load starts the engine.
+    if (_files.isEmpty) return;
+    if (_startup.done && !_soloud.isInitialized) return _restart();
+    // Starting again activates the session, puts back buses whose voices
+    // died, unpauses them, and loads any sound that didn't load.
+    _startup.reset();
+    await load(_files);
+    if (!_startup.done || _busesRunning) return;
     try {
-      await _activateSession();
-      if (!_soloud.isInitialized) return await _restart();
-      for (final e in _buses.entries) {
-        final handle = e.value.soundHandle;
-        if (handle == null || !_soloud.getIsValidVoiceHandle(handle)) {
-          _playBus(e.value, e.key);
-        } else {
-          // Unpausing starts the output device if the system stopped it.
-          _soloud.setPause(handle, false);
-        }
-      }
+      _soloud.changeDevice();
+      _resumeBuses();
     } catch (e) {
-      _log('waking', e);
-      try {
-        _soloud.changeDevice();
-      } catch (e) {
-        _log('restarting the device', e);
-      }
+      _log('restarting the device', e);
     }
   }
 
-  /// The engine was shut down under us: start again from nothing.
+  /// The engine was shut down under us: start again from nothing, with the
+  /// music that was playing.
   Future<void> _restart() async {
-    _starting = null;
-    _sources.clear();
-    _buses.clear();
+    final music = _loop?.file;
     _loop = null;
+    _sources.clear();
+    _music.clear();
+    _buses.clear();
+    _limiterOn = false;
+    _startup.reset();
     await load(_files);
+    if (music != null) await playLoop(music);
   }
 }

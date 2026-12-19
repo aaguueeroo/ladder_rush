@@ -86,6 +86,30 @@ void main() {
     expect(sounds.busVolumes[AudioBus.music], 1);
   });
 
+  test('a failed engine start is tried again on the next call, and calls '
+      'during a start share it', () async {
+    var attempts = 0;
+    final start = RetryUntilDone(() async {
+      attempts++;
+      // The first start fails (a call holds the audio), with an error.
+      if (attempts == 1) throw StateError('device busy');
+      return true;
+    });
+
+    expect(await start.run(), isFalse);
+    expect(start.done, isFalse);
+
+    final both = await Future.wait([start.run(), start.run()]);
+    expect(both, [true, true]);
+    expect(attempts, 2);
+    expect(await start.run(), isTrue);
+    expect(attempts, 2, reason: 'a start that succeeded is kept');
+
+    start.reset();
+    expect(await start.run(), isTrue);
+    expect(attempts, 3);
+  });
+
   test('every sound file exists', () {
     for (final f in FeedbackService.allFiles) {
       expect(File('assets/audio/$f.wav').existsSync(), isTrue, reason: f);
