@@ -268,9 +268,11 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 
 ## Context for agents
 
-- `lib/services/ad_service.dart`: interface `RewardedAds` (`isReady(placement)`, `show(placement) → Future<bool earned>`, `ValueListenable<bool> ready`), implementation on `google_mobile_ads`, fake for tests. The game and UI never import google_mobile_ads directly.
-- Ad unit IDs per platform in `lib/services/ads_config.dart`; Google's test IDs by default.
-- Pause the Flame engine and the audio while a video is up.
-- **Button visibility is sampled when a screen opens** (`isReady(placement)` read once), so an ad that loads mid-screen never pops a button under the thumb. After a failed or closed video the button is removed because that ad is consumed.
+- `lib/services/ad_service.dart`: interface `RewardedAds` (`ready`, `loading`, `start()`, `consentSettled`, `show() → VideoResult`, `privacyOptionsRequired`, `showPrivacyOptions()`), `GoogleRewardedAds` on google_mobile_ads + UMP, `NoRewardedAds`; the fake is in `test/helpers/fakes.dart`. The game and UI never import google_mobile_ads. One rewarded unit per platform serves every placement; the placement rules (limits, the 10-coin minimum, once per climb/day) live in the game and the screens.
+- `VideoResult` has three outcomes because "closed early" (no reward, no message) and "failed" ("No video right now") look different to the player.
+- Ad unit IDs in `lib/services/ads_config.dart`, app IDs in `Info.plist` and `AndroidManifest.xml`; Google's test IDs until `docs/MONETIZATION_SETUP.md` is done. `--dart-define=CONSENT_EEA=true` shows the EEA consent form anywhere (and resets it each launch): testing only.
+- Consent: nothing is requested before the form is settled (`canRequestAds`). After that, `nonPersonalizedAds` is set only when the status is not obtained / not required; with the form answered, Google reads the player's choice from the TCF string, so "Do not consent" still gives non-personalised videos. The SDK can answer the info update twice: the form is asked once (`formAsked`).
+- `LadderRushGame.watchVideo()` is the one place that pauses the engine, mutes the feedback and restores the idle loop around a video; every placement goes through it.
+- **Button visibility is sampled when a screen opens**, so an ad that loads mid-screen never pops a button under the thumb. The daily popup is the exception in timing only: the menu waits up to 3 s (`settledWithin`) for a video that is still loading before opening it. After a failed or closed video the button is removed because that ad is consumed.
 - **"Free replaces what it beats"** for supporters: the coin button in Second Wind and the plain CLAIM are hidden, and game-over doubling is automatic, because offering a worse option next to a free better one is a trap, and a mandatory tap is a chore.
 - The word "ad" never appears on screen: "video" is what the player actually sees and chooses.

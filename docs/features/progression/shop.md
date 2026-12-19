@@ -39,6 +39,8 @@ Tap a locked climber to see it and its price; buy, then it's selected. Tap an ow
 
 ## Design
 
+> Part 2 changes the Climbers tab: the Supporter Pack card and the Gold Climber card are designed in [[supporter-pack]].
+
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
 
 **Purpose:** "I have 1,240 coins. What can I get, and how close am I to the next thing?"

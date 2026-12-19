@@ -309,7 +309,10 @@ English only, final. `{price}` is the store's own localized price string, shown 
 
 ## Context for agents
 
-- `lib/services/purchase_service.dart`: interface `Purchases` (`products`, `buy(id)`, `restore()`, stream of entitlements), implementation on `in_app_purchase`, fake for tests. Entitlement `supporter` stored in the progress store; purchases verified locally only (no backend).
+- `lib/services/purchase_service.dart`: interface `Purchases` (`listing`, `start(onGrant)`, `refresh()`, `buy()`, `restore()`), `StorePurchases` on in_app_purchase; the fake is in `test/helpers/fakes.dart`. `lib/services/supporter_pack.dart` (`SupporterPack`) is the one place that turns a store grant into progress (`ProgressStore.grantSupporter`) and decides when the celebration is owed (`celebrationDue`, for purchases that complete later). Entitlement `supporter` and `supporterCoinsGiven` are additive fields of the progress blob; purchases are verified locally only (no backend).
+- The purchase stream is listened to from launch (`main.dart`), so a purchase approved while the app was closed is granted on the next start. The 2,000 coins are given once per install (`supporterCoinsGiven`); a restore on a new phone gives them again, as the spec says.
+- A refund can't be seen without a server (in_app_purchase reports no revocations): the "refund removes ad-free" check is a known gap.
+- Simulator purchases need the app run from Xcode (the Runner scheme uses `ios/Runner/Products.storekit`); `flutter run` shows "Not available". See `docs/MONETIZATION_SETUP.md`.
 - Product IDs: `ladder_rush.supporter_pack` on both stores (`lib/services/purchase_config.dart`).
 - **One dialog for every way in** (shop card, Gold Climber, Settings), so the price and the perks are explained in one place, and the store's sheet only opens from an explicit BUY.
 - **Gold plus the star means Supporter** everywhere; don't reuse the star for anything else.

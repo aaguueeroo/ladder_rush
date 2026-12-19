@@ -19,11 +19,13 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 
 ## Tech
 
-- **Stack:** Flutter 3.44, Dart 3.12, Flame 1.38. iOS and Android, portrait only. No backend; world leaderboard via Game Center / Google Play Games (`games_services`).
+- **Stack:** Flutter 3.44, Dart 3.12, Flame 1.38. iOS and Android, portrait only. No backend; world leaderboard via Game Center / Google Play Games (`games_services`); rewarded videos via AdMob + UMP consent (`google_mobile_ads`); the Supporter Pack via `in_app_purchase`.
 - **Architecture:** `lib/game/` the Flame game (`config.dart` holds every tuning number, `spawner.dart` the pure-Dart generation rules, `components/` the world); `lib/services/` storage and platform services behind interfaces; `lib/ui/` the Flutter overlays and screens. Game logic never imports `lib/ui/`.
+- **Monetization IDs:** Google's test ad IDs and a local StoreKit file until Julia does `docs/MONETIZATION_SETUP.md`. Never put real ad IDs anywhere else than the four places it lists.
 - **Setup:** `flutter pub get`
 - **Run:** `flutter run`
-- **Checks before pushing:** `flutter analyze` and `flutter test`
+- **Checks before pushing:** `flutter analyze` and `flutter test` (and `dart run tool/check_listing.dart` after a listing change)
+- **Store assets:** icon `flutter test tool/gen_icon.dart` then `dart run flutter_launcher_icons` (restore `project.pbxproj` after it); screenshots `tool/capture_screenshots.sh ios <iPhone 17 Pro Max udid>` / `android <serial>` (screenshot mode: `--dart-define=SCREENSHOTS=true`).
 
 ## Testing
 
@@ -31,6 +33,8 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 - **iOS builds:** run with `export LANG=en_US.UTF-8` (CocoaPods fails without UTF-8). Simulator builds are arm64 only (`ARCHS[sdk=iphonesimulator*] = arm64`). Minimum iOS 15.
 - **Bundle / application id:** iOS `es.aaguueeroo.ladderRush`, Android `es.aaguueeroo.ladder_rush`.
 - **Android:** `adb` and `emulator` are in `~/Library/Android/sdk/`.
+- **Consent testing:** `--dart-define=CONSENT_EEA=true` shows the EEA consent form and "Privacy choices" anywhere (resets consent each launch).
+- **Purchases on the simulator:** only when run from Xcode (the Runner scheme uses `ios/Runner/Products.storekit`); `flutter run` shows the pack as "Not available".
 - **Simulator play:** tool round-trips are too slow to dodge obstacles by hand; use the keyboard (arrows, space, P) or widget/game tests for deep-run checks.
 - **Web URL:** none.
 

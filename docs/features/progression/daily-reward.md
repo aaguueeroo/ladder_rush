@@ -17,6 +17,8 @@ updated: 2026-12-19
 
 ## Design
 
+> Part 2 changes this popup: the CLAIM ×2 video row under CLAIM, and supporters' single gold CLAIM ×2, are designed in [[rewarded-ads]].
+
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
 
 **Purpose:** a free gift for coming back, claimed in one tap, with a visible reason to come back tomorrow.
