@@ -276,14 +276,9 @@ Future<void> showTrophies(
   );
   final nav = Navigator.of(context);
   if (replace) nav.pop();
-  trophiesOpen.value = true;
-  return nav.push(route).whenComplete(() => trophiesOpen.value = false);
+  game.trophiesOpen.value = true;
+  return nav.push(route).whenComplete(() => game.trophiesOpen.value = false);
 }
-
-/// True while TROPHIES is open: the menu and the game-over panel step
-/// aside under it, as the menu does for the shop, so only the world shows
-/// through its scrim.
-final trophiesOpen = ValueNotifier(false);
 
 class _TrophiesRoute extends PageRoute<void> {
   _TrophiesRoute({

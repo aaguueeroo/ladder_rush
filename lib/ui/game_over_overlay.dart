@@ -14,7 +14,6 @@ import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'name_dialog.dart';
 import 'reward_button.dart';
-import 'trophies_screen.dart';
 import 'weekly_ui.dart';
 import 'widgets.dart';
 
@@ -310,7 +309,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   Widget build(BuildContext context) {
     // The panel steps aside while TROPHIES is open over it.
     return ValueListenableBuilder(
-      valueListenable: trophiesOpen,
+      valueListenable: widget.game.trophiesOpen,
       builder: (_, covered, child) => AnimatedOpacity(
         opacity: covered ? 0 : 1,
         duration: Motion.small,

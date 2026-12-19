@@ -60,13 +60,13 @@ class _MenuOverlayState extends State<MenuOverlay>
     super.initState();
     game.status.addListener(_onStatus);
     game.pack?.celebrationDue.addListener(_celebrate);
-    trophiesOpen.addListener(_onTrophies);
+    game.trophiesOpen.addListener(_onTrophies);
     _shown.forward().whenComplete(_settled);
   }
 
   /// TROPHIES covers the whole screen, like the shop.
   void _onTrophies() {
-    if (trophiesOpen.value) {
+    if (game.trophiesOpen.value) {
       _shown.reverse();
     } else if (game.status.value == GameStatus.menu) {
       _shown.forward();
@@ -102,7 +102,7 @@ class _MenuOverlayState extends State<MenuOverlay>
   void dispose() {
     game.status.removeListener(_onStatus);
     game.pack?.celebrationDue.removeListener(_celebrate);
-    trophiesOpen.removeListener(_onTrophies);
+    game.trophiesOpen.removeListener(_onTrophies);
     _dailyTimer?.cancel();
     _shown.dispose();
     super.dispose();

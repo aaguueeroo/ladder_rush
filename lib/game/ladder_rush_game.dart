@@ -222,6 +222,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// The 3-2-1 before the climb goes on: 3, 2, 1, or 0 when none.
   final countdown = ValueNotifier(0);
 
+  /// True while TROPHIES is open: the menu and the game-over panel step
+  /// aside under it, so only the world shows through its scrim.
+  final trophiesOpen = ValueNotifier(false);
+
   /// False while the app is in the background: timers the UI runs (the
   /// Second Wind ring) stop with the world.
   final inForeground = ValueNotifier(true);
