@@ -12,15 +12,12 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 ## gameplay
 
 - [[zone-hazards]]: one new hazard per altitude zone · `in-progress`
+- [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `shipped`
 
 ## progression
 
 - [[achievements]]: 24 trophies with coin rewards, platform achievements · `in-progress`
 - [[weekly-climb]]: a seeded weekly building with a twist and weekly goals · `in-progress`
-- [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `shipped`
-
-## progression
-
 - [[shop]]: upgrades and climbers bought with coins · `shipped`
 - [[missions-and-rank]]: 3 missions, rank ups · `shipped`
 - [[daily-reward]]: 7-day streak · `shipped`
