@@ -81,8 +81,13 @@ class FakeRewardedAds implements RewardedAds {
 
   set isReady(bool v) => _ready.value = v;
 
+  /// A video on its way: set it, then [isReady], to load one late.
+  final isLoading = ValueNotifier(false);
+
   @override
   ValueListenable<bool> get ready => _ready;
+  @override
+  ValueListenable<bool> get loading => isLoading;
   @override
   ValueListenable<bool> get privacyOptionsRequired => privacy;
   @override

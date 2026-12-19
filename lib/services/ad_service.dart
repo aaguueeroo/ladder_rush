@@ -26,6 +26,10 @@ abstract class RewardedAds {
   /// True while a video is loaded and can be shown at once.
   ValueListenable<bool> get ready;
 
+  /// True while a video is on its way (from [start] until the first load
+  /// answers, and during each load after it).
+  ValueListenable<bool> get loading;
+
   /// Gathers consent (Google's form, where the law asks for it) and then
   /// loads a video in the background. Completes when consent is settled;
   /// call once, after the first frame.
@@ -50,6 +54,8 @@ class NoRewardedAds implements RewardedAds {
   @override
   final ValueListenable<bool> ready = ValueNotifier(false);
   @override
+  final ValueListenable<bool> loading = ValueNotifier(false);
+  @override
   final ValueListenable<bool> privacyOptionsRequired = ValueNotifier(false);
   @override
   Future<void> start() async {}
@@ -72,13 +78,16 @@ class GoogleRewardedAds implements RewardedAds {
   final _consent = Completer<void>();
   RewardedAd? _ad;
   bool _started = false;
-  bool _loading = false;
+  final _loading = ValueNotifier(false);
   bool _personalized = false;
   int _failures = 0;
   Timer? _retry;
 
   @override
   ValueListenable<bool> get ready => _ready;
+
+  @override
+  ValueListenable<bool> get loading => _loading;
 
   @override
   ValueListenable<bool> get privacyOptionsRequired => _privacy;
@@ -90,6 +99,7 @@ class GoogleRewardedAds implements RewardedAds {
   Future<void> start() async {
     if (_started) return _consent.future;
     _started = true;
+    _loading.value = true;
     try {
       await _gatherConsent();
     } catch (e) {
@@ -97,12 +107,15 @@ class GoogleRewardedAds implements RewardedAds {
     }
     if (!_consent.isCompleted) _consent.complete();
     try {
-      if (!await ConsentInformation.instance.canRequestAds()) return;
-      await MobileAds.instance.initialize();
-      _load();
+      if (await ConsentInformation.instance.canRequestAds()) {
+        await MobileAds.instance.initialize();
+        _load(starting: true);
+        return;
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('Starting ads failed: $e');
     }
+    _loading.value = false;
   }
 
   Future<void> _gatherConsent() async {
@@ -148,22 +161,22 @@ class GoogleRewardedAds implements RewardedAds {
         status == ConsentStatus.obtained || status == ConsentStatus.notRequired;
   }
 
-  void _load() {
-    if (_loading || _ad != null) return;
-    _loading = true;
+  void _load({bool starting = false}) {
+    if ((_loading.value && !starting) || _ad != null) return;
+    _loading.value = true;
     _retry?.cancel();
     RewardedAd.load(
       adUnitId: AdsConfig.rewardedUnitId,
       request: AdRequest(nonPersonalizedAds: !_personalized),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
-          _loading = false;
           _failures = 0;
           _ad = ad;
           _ready.value = true;
+          _loading.value = false;
         },
         onAdFailedToLoad: (error) {
-          _loading = false;
+          _loading.value = false;
           if (kDebugMode) debugPrint('Video failed to load: ${error.message}');
           // Offline or no fill: try again later, waiting longer each time.
           final wait = math.min(120, 5 << math.min(_failures, 5));
@@ -216,5 +229,31 @@ class GoogleRewardedAds implements RewardedAds {
       if (kDebugMode) debugPrint('Privacy options failed: $e');
       return false;
     }
+  }
+}
+
+extension WaitForVideo on RewardedAds {
+  /// Completes once no video is on its way (one is ready, or none is
+  /// coming), or after [max].
+  Future<void> settledWithin(Duration max) {
+    bool settled() => ready.value || !loading.value;
+    if (settled()) return Future.value();
+    final done = Completer<void>();
+    late final Timer timer;
+    late final VoidCallback check;
+    void finish() {
+      timer.cancel();
+      ready.removeListener(check);
+      loading.removeListener(check);
+      if (!done.isCompleted) done.complete();
+    }
+
+    check = () {
+      if (settled()) finish();
+    };
+    timer = Timer(max, finish);
+    ready.addListener(check);
+    loading.addListener(check);
+    return done.future;
   }
 }

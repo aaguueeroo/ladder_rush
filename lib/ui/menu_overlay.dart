@@ -7,6 +7,7 @@ import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../services/ad_service.dart';
 import 'daily_reward_popup.dart';
 import 'design.dart';
 import 'format.dart';
@@ -32,6 +33,12 @@ class _MenuOverlayState extends State<MenuOverlay>
     with SingleTickerProviderStateMixin {
   static const _transition = Duration(milliseconds: 250);
   static const _dailyDelay = Duration(milliseconds: 400);
+
+  /// How long today's popup waits at most for a video that is still
+  /// loading, so
+  /// its ×2 row is there from the start: buttons never appear under the
+  /// thumb once a screen is open.
+  static const _videoWait = Duration(seconds: 3);
 
   /// Free unlocks already announced in this session.
   static final _toasted = <String>{};
@@ -107,6 +114,10 @@ class _MenuOverlayState extends State<MenuOverlay>
       if (_toasted.add(id)) {
         Toast.show(context, '${climberById(id).name} unlocked!');
       }
+    }
+    if (game.progress.dailyOffer != null && !p.supporter) {
+      await game.ads.settledWithin(_videoWait);
+      if (!mounted) return;
     }
     _dailyTimer = Timer(_dailyDelay, () {
       final route = ModalRoute.of(context);

@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/progress.dart';
