@@ -258,6 +258,24 @@ void main() {
       );
       expect(game.status.value, GameStatus.rooftop);
       expect(game.climbedMeters, 60);
+      // The view coasts on past the roof while the climb brakes.
+      final roof = game.course.roofHeight!;
+      var last = game.distance;
+      for (var i = 0; i < 5; i++) {
+        game.update(1 / 60);
+        expect(game.distance, greaterThan(last));
+        last = game.distance;
+      }
+      expect(game.climbedMeters, 60);
+      // Then the climber lands on the rooftop, standing on its column.
+      await advanceUntil(
+        tester,
+        game,
+        () => events.whereType<RoofReached>().isNotEmpty,
+      );
+      final stand =
+          roof + game.look!.standHeight(game.player.lane) + kPlayerHeight / 2;
+      expect(game.distance, closeTo(stand, 0.001));
       await advance(tester, game, 3);
 
       expect(game.status.value, GameStatus.gameOver);

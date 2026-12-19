@@ -408,8 +408,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   /// Seconds since the roof was reached, and the rooftop's moments.
   double _roofTime = 0;
   bool _roofLanded = false;
+
+  /// Where the view coasts to while braking, and where the climber stands
+  /// on the rooftop (world heights).
   double _roofFrom = 0;
-  double _roofLift = 0;
+  double _roofStand = 0;
 
   /// The speed when the roof was reached, braked to 0 on the rooftop.
   double _roofSpeed = 0;
@@ -1475,7 +1478,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _roofLanded = false;
     _roofLeaveAt = null;
     _roofFrom = distance;
-    _roofLift = look!.standHeight(player.lane) + kPlayerHeight / 2;
+    _roofStand = roof + look!.standHeight(player.lane) + kPlayerHeight / 2;
     _activeGust = null;
     _gustRiddenAt = null;
     combo.value = 0;
@@ -1487,12 +1490,16 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void _updateRooftop(double realDt) {
     _roofTime += realDt;
     final t = _roofTime;
-    // The climb brakes to a stop; the climber stays at the roof.
+    // The climb brakes to a stop, the view coasting a little past the
+    // roof; the pull-up then eases from there onto the rooftop.
     final brake = (t / kRoofBrakeTime).clamp(0.0, 1.0);
     speed = _roofSpeed * (1 - Curves.easeOut.transform(brake));
+    _roofFrom += speed * realDt;
     final pull = ((t - kRoofPullUpStart) / (kRoofLandTime - kRoofPullUpStart))
         .clamp(0.0, 1.0);
-    distance = _roofFrom + _roofLift * Curves.easeOutCubic.transform(pull);
+    distance =
+        _roofFrom +
+        (_roofStand - _roofFrom) * Curves.easeOutCubic.transform(pull);
     _roofFraming = (t / kRoofCameraTime).clamp(0.0, 1.0);
     _applyFraming();
     if (!_roofLanded && t >= kRoofLandTime) _land();
