@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
 import 'package:ladder_rush/main.dart';
+import 'package:ladder_rush/services/ad_service.dart';
 import 'package:ladder_rush/services/online_leaderboard.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
 import 'package:ladder_rush/services/score_repository.dart';
+import 'package:ladder_rush/services/supporter_pack.dart';
 
 import 'fakes.dart';
 import 'game_harness.dart';
@@ -18,6 +20,9 @@ Future<LadderRushGame> pumpApp(
   ProgressStore? progress,
   ScoreRepository? scores,
   OnlineLeaderboard? online,
+  RewardedAds? ads,
+  SupporterPack? pack,
+  FakeFeedback? feedback,
   Size size = const Size(393, 852),
   double textScale = 1,
 }) async {
@@ -31,8 +36,10 @@ Future<LadderRushGame> pumpApp(
     LadderRushApp(
       scores: scores ?? FakeScoreRepository(),
       progress: progress ?? fakeProgress(),
-      feedback: FakeFeedback(),
+      feedback: feedback ?? FakeFeedback(),
       online: online ?? OfflineLeaderboard(),
+      ads: ads,
+      pack: pack,
     ),
   );
   for (var i = 0; i < 8; i++) {

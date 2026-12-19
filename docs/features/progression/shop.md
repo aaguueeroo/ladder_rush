@@ -39,6 +39,8 @@ Tap a locked climber to see it and its price; buy, then it's selected. Tap an ow
 
 ## Design
 
+> Part 2 changes the Climbers tab: the Supporter Pack card and the Gold Climber card are designed in [[supporter-pack]].
+
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
 
 **Purpose:** "I have 1,240 coins. What can I get, and how close am I to the next thing?"
@@ -75,7 +77,7 @@ Four cards, 12 apart: Magnet time, Rocket time, Rocket fuel, Lucky finds. Each c
 ```
 
 **States**
-- **Can't afford:** the disabled buy button, with a 13 w800 ink 60% caption under the card's text: "Need 120 more". The caption's line is kept on every card, and the buy button (or MAX) is 120 wide on every card, its price scaled down to fit, so all cards are the same size.
+- **Can't afford:** the disabled buy button, with a 13 w800 ink 60% caption under the card's text: "Need 120 more". The caption's line is kept on every card while any card shows it (and on none when all are affordable or maxed), and the buy button (or MAX) is 120 wide on every card, its price scaled down to fit, so all cards are the same size.
 - **Level 5:** the button becomes a "MAX" chip (a `success` pill, 2 px ink border, ink 15 w900, no depth), and the next-level line shows only the current value.
 - **Buying** (no confirm, because coins are earned in play and the price is on the button):
   - the coin chip counts down (300 ms);

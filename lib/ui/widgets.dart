@@ -88,6 +88,34 @@ class _ChunkyState extends State<_Chunky> {
   }
 }
 
+/// A whole card that presses like a [ChunkyButton] (the Supporter Pack
+/// card): radius 18, 3 px ink border, sinks by [depth].
+class ChunkySurface extends StatelessWidget {
+  const ChunkySurface({
+    super.key,
+    required this.color,
+    required this.onTap,
+    required this.child,
+    this.depth = 5,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final Color color;
+  final VoidCallback onTap;
+  final Widget child;
+  final double depth;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => _Chunky(
+    color: color,
+    depth: depth,
+    onTap: onTap,
+    padding: padding,
+    child: child,
+  );
+}
+
 /// A button label: white labels get a 3 px ink stroke, because plain white
 /// on the accent is too faint.
 class ButtonLabel extends StatelessWidget {
@@ -121,18 +149,26 @@ class ButtonLabel extends StatelessWidget {
 ///
 /// Disabled ([enabled] false): `creamDeep`, an ink label at 45%, no depth
 /// and no press; the screen reader still reads it, marked as dimmed.
-class ChunkyButton extends StatelessWidget {
+///
+/// With [onPressedAsync] it owns its busy state: while the future runs it
+/// shows three pulsing dots instead of its content, says [busyLabel] and
+/// ignores taps; it recovers when the future ends, even with an error.
+class ChunkyButton extends StatefulWidget {
   const ChunkyButton({
     super.key,
     required this.label,
-    required this.onPressed,
+    this.onPressed,
+    this.onPressedAsync,
     this.icon,
     this.coins,
+    this.trailing,
     this.color = Palette.uiAccent,
     this.textColor = Colors.white,
     this.big = false,
+    this.compact = false,
     this.enabled = true,
     this.semanticLabel,
+    this.busyLabel,
   });
 
   final String label;
@@ -140,68 +176,185 @@ class ChunkyButton extends StatelessWidget {
 
   /// A price after the label, with the coin icon: "BUY (coin) 1,000".
   final int? coins;
+
+  /// Something after the label, such as a price skeleton.
+  final Widget? trailing;
   final VoidCallback? onPressed;
+  final Future<void> Function()? onPressedAsync;
   final Color color;
   final Color textColor;
   final bool big;
+
+  /// 44 tall, for a row (the game-over ×2).
+  final bool compact;
   final bool enabled;
 
   /// What the screen reader says, when it differs from [label].
   final String? semanticLabel;
 
+  /// What the screen reader says while [onPressedAsync] runs.
+  final String? busyLabel;
+
+  @override
+  State<ChunkyButton> createState() => _ChunkyButtonState();
+}
+
+class _ChunkyButtonState extends State<ChunkyButton> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onPressedAsync!();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final size = big ? 26.0 : 20.0;
-    final ink = enabled ? textColor : Palette.uiInk.withValues(alpha: 0.45);
+    final w = widget;
+    final size = w.big ? 26.0 : 20.0;
+    final ink = w.enabled ? w.textColor : Palette.uiInk.withValues(alpha: 0.45);
+    final tap = _busy
+        ? () {}
+        : w.onPressedAsync != null
+        ? _run
+        : w.onPressed;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (w.icon != null) ...[
+          Icon(w.icon, color: ink, size: w.big ? 30 : 22),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (w.label.isNotEmpty)
+                  ButtonLabel(w.label, size: size, color: ink),
+                if (w.coins != null) ...[
+                  if (w.label.isNotEmpty) const SizedBox(width: 8),
+                  Opacity(
+                    opacity: w.enabled ? 1 : 0.45,
+                    child: CoinIcon(size: w.big ? 24 : 18),
+                  ),
+                  const SizedBox(width: 6),
+                  ButtonLabel(formatCount(w.coins!), size: size, color: ink),
+                ],
+                if (w.trailing != null) ...[
+                  const SizedBox(width: 8),
+                  w.trailing!,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
     return Semantics(
       container: true,
       button: true,
-      enabled: enabled,
-      label: semanticLabel ?? label,
+      enabled: w.enabled,
+      label: _busy
+          ? (w.busyLabel ?? w.semanticLabel ?? w.label)
+          : (w.semanticLabel ?? w.label),
       excludeSemantics: true,
       child: _Chunky(
-        color: color,
-        depth: big ? 7 : 5,
-        enabled: enabled,
-        onTap: onPressed,
+        color: w.color,
+        depth: w.big ? 7 : (w.compact ? 4 : 5),
+        enabled: w.enabled,
+        onTap: tap,
         padding: EdgeInsets.symmetric(
-          horizontal: big ? 32 : 20,
-          vertical: big ? 16 : 11,
+          horizontal: w.big ? 32 : (w.compact ? 14 : 20),
+          vertical: w.big ? 16 : (w.compact ? 8 : 11),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
+        // The content keeps its size under the dots, so nothing moves.
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            if (icon != null) ...[
-              Icon(icon, color: ink, size: big ? 30 : 22),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (label.isNotEmpty)
-                      ButtonLabel(label, size: size, color: ink),
-                    if (coins != null) ...[
-                      if (label.isNotEmpty) const SizedBox(width: 8),
-                      Opacity(
-                        opacity: enabled ? 1 : 0.45,
-                        child: CoinIcon(size: big ? 24 : 18),
-                      ),
-                      const SizedBox(width: 6),
-                      ButtonLabel(formatCount(coins!), size: size, color: ink),
-                    ],
-                  ],
-                ),
-              ),
+            AnimatedOpacity(
+              opacity: _busy ? 0 : 1,
+              duration: Motion.small,
+              child: content,
             ),
+            if (_busy) BusyDots(color: ink),
           ],
         ),
       ),
     );
   }
+}
+
+/// Three dots pulsing in turn (8 pt, 4 apart, a 600 ms loop): something is
+/// on its way. Still with reduce motion.
+class BusyDots extends StatefulWidget {
+  const BusyDots({super.key, this.color = Palette.uiInk});
+
+  final Color color;
+
+  @override
+  State<BusyDots> createState() => _BusyDotsState();
+}
+
+class _BusyDotsState extends State<BusyDots>
+    with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotionOf(context)) {
+      _t.stop();
+    } else if (!_t.isAnimating) {
+      _t.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _t,
+    builder: (_, _) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Opacity(
+            opacity: _t.isAnimating
+                ? 0.35 +
+                      0.65 *
+                          math.max(
+                            0,
+                            math.sin((_t.value - i / 3) * 2 * math.pi),
+                          )
+                : 1,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 /// A quiet text button, 44 tall and full width: "No thanks", "Not now".
@@ -1371,12 +1524,16 @@ class AppDialog extends StatelessWidget {
     this.title,
     required this.children,
     this.maxWidth = 360,
+    this.foreground,
   });
 
   /// Ink w900 26; celebrations put their own title in [children].
   final String? title;
   final List<Widget> children;
   final double maxWidth;
+
+  /// Drawn over the panel, such as [Confetti].
+  final Widget? foreground;
 
   @override
   Widget build(BuildContext context) {
@@ -1397,22 +1554,28 @@ class AppDialog extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: maxWidth),
                 child: Material(
                   type: MaterialType.transparency,
-                  child: Panel(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (title != null) ...[
-                          Text(
-                            title!,
-                            textAlign: TextAlign.center,
-                            style: dialogTitleStyle,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        ...children,
-                      ],
-                    ),
+                  child: Stack(
+                    children: [
+                      Panel(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (title != null) ...[
+                              Text(
+                                title!,
+                                textAlign: TextAlign.center,
+                                style: dialogTitleStyle,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            ...children,
+                          ],
+                        ),
+                      ),
+                      if (foreground != null)
+                        Positioned.fill(child: foreground!),
+                    ],
                   ),
                 ),
               ),

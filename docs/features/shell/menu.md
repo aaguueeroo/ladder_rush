@@ -22,6 +22,8 @@ The home screen, over the idle building.
 
 ## Design
 
+> Part 2 changes this screen: the supporter star on the rank chip is designed in [[supporter-pack]]; the consent form comes before any popup ([[rewarded-ads]]).
+
 Phone only, portrait (iOS and Android). Smallest supported screen: iPhone SE (375 × 667 pt); largest: Pro Max class (440 × 956 pt). All texts below are placeholders for the writer.
 
 ### Shared design system

@@ -57,6 +57,9 @@ abstract class GameFeedback {
 
   /// Loads every sound. Called after the first frame; nothing waits on it.
   Future<void> preload();
+
+  /// True while a rewarded video plays: the game's sounds stay silent.
+  abstract bool muted;
 }
 
 /// Plays sound files. The flame_audio implementation is [PooledSounds];
@@ -118,6 +121,11 @@ class FeedbackService implements GameFeedback {
   final _coinChain = CoinPitchChain();
   final _coinHaptic = Throttle(kCoinHapticGap);
 
+  @override
+  bool muted = false;
+
+  bool get _soundOn => settings().sound && !muted;
+
   static final _stopwatch = Stopwatch()..start();
   static double _monotonicSeconds() =>
       _stopwatch.elapsedMicroseconds / Duration.microsecondsPerSecond;
@@ -132,7 +140,7 @@ class FeedbackService implements GameFeedback {
 
   @override
   void play(Sfx sound) {
-    if (settings().sound) _sounds.play(sound.file);
+    if (_soundOn) _sounds.play(sound.file);
   }
 
   @override
@@ -149,7 +157,7 @@ class FeedbackService implements GameFeedback {
   void coin() {
     final now = _clock();
     final step = _coinChain.next(now);
-    if (settings().sound) _sounds.play(coinSoundFile(step));
+    if (_soundOn) _sounds.play(coinSoundFile(step));
     if (_coinHaptic.tryPass(now)) haptic(HapticLevel.light);
   }
 }

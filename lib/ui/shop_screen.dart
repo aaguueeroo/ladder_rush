@@ -1,31 +1,39 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
-import '../game/components/climber_art.dart';
 import '../game/config.dart';
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
 import '../services/feedback.dart';
+import '../services/purchase_service.dart';
+import 'climber_preview.dart';
 import 'design.dart';
 import 'format.dart';
+import 'supporter_pack_dialog.dart';
 import 'widgets.dart';
 
 /// The shop: upgrades and climbers bought with coins. Opening it clears
 /// the menu's SHOP dot.
-Future<void> showShop(BuildContext context, LadderRushGame game) {
+/// [showcase] opens it on the Climbers tab without the pinned button, so
+/// every card shows whole (store screenshots).
+Future<void> showShop(
+  BuildContext context,
+  LadderRushGame game, {
+  bool showcase = false,
+}) {
   game.progress.markUnlocksSeen();
-  return Navigator.of(context).push(_ShopRoute(game));
+  return Navigator.of(context).push(_ShopRoute(game, showcase: showcase));
 }
 
 class _ShopRoute extends PageRoute<void> {
-  _ShopRoute(this.game);
+  _ShopRoute(this.game, {required this.showcase});
 
   final LadderRushGame game;
+  final bool showcase;
 
   @override
   bool get opaque => false;
@@ -47,7 +55,7 @@ class _ShopRoute extends PageRoute<void> {
 
   @override
   Widget buildPage(context, animation, secondaryAnimation) =>
-      _ShopScreen(game: game);
+      _ShopScreen(game: game, showcase: showcase);
 
   @override
   Widget buildTransitions(context, animation, secondaryAnimation, child) {
@@ -74,9 +82,10 @@ class _ShopRoute extends PageRoute<void> {
 enum _Tab { upgrades, climbers }
 
 class _ShopScreen extends StatefulWidget {
-  const _ShopScreen({required this.game});
+  const _ShopScreen({required this.game, required this.showcase});
 
   final LadderRushGame game;
+  final bool showcase;
 
   @override
   State<_ShopScreen> createState() => _ShopScreenState();
@@ -84,9 +93,26 @@ class _ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<_ShopScreen> {
   final _chip = GlobalKey<CoinChipState>();
-  var _tab = _Tab.upgrades;
+  late var _tab = widget.showcase ? _Tab.climbers : _Tab.upgrades;
 
   LadderRushGame get game => widget.game;
+
+  @override
+  void initState() {
+    super.initState();
+    game.pack?.celebrationDue.addListener(_celebrate);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _celebrate());
+  }
+
+  @override
+  void dispose() {
+    game.pack?.celebrationDue.removeListener(_celebrate);
+    super.dispose();
+  }
+
+  void _celebrate() {
+    if (mounted) showDueCelebration(context, game);
+  }
 
   @override
   Widget build(BuildContext context) => Material(
@@ -157,6 +183,7 @@ class _ShopScreenState extends State<_ShopScreen> {
                         game: game,
                         progress: p,
                         chip: _chip,
+                        showcase: widget.showcase,
                       ),
               ),
             ),
@@ -247,20 +274,33 @@ class _UpgradesTab extends StatelessWidget {
   final Progress progress;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.fromLTRB(
-      24,
-      0,
-      24,
-      MediaQuery.paddingOf(context).bottom + 24,
-    ),
-    children: [
-      for (final (i, t) in UpgradeTrack.values.indexed) ...[
-        if (i > 0) const SizedBox(height: 12),
-        _UpgradeCard(game: game, track: t, progress: progress),
+  Widget build(BuildContext context) {
+    // The "Need N more" line is kept on every card only while one of them
+    // shows it, so the cards stay equal without an empty line on each.
+    final anyShort = UpgradeTrack.values.any((t) {
+      final price = upgradeCost(progress.upgradeLevel(t));
+      return price != null && price > progress.coins;
+    });
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      children: [
+        for (final (i, t) in UpgradeTrack.values.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _UpgradeCard(
+            game: game,
+            track: t,
+            progress: progress,
+            reserveCaption: anyShort,
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 class _UpgradeCard extends StatefulWidget {
@@ -268,11 +308,15 @@ class _UpgradeCard extends StatefulWidget {
     required this.game,
     required this.track,
     required this.progress,
+    required this.reserveCaption,
   });
 
   final LadderRushGame game;
   final UpgradeTrack track;
   final Progress progress;
+
+  /// Keeps the "Need N more" line's room even when this card hides it.
+  final bool reserveCaption;
 
   @override
   State<_UpgradeCard> createState() => _UpgradeCardState();
@@ -354,18 +398,18 @@ class _UpgradeCardState extends State<_UpgradeCard> {
               color: Palette.uiInk.withValues(alpha: 0.7),
             ),
           ),
-          // Its line is kept when hidden, so every card is as tall.
-          Visibility.maintain(
-            visible: price != null && !affordable,
-            child: Text(
-              'Need ${formatCount(short)} more',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: Palette.uiInk.withValues(alpha: 0.6),
+          if (widget.reserveCaption)
+            Visibility.maintain(
+              visible: price != null && !affordable,
+              child: Text(
+                'Need ${formatCount(short)} more',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Palette.uiInk.withValues(alpha: 0.6),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -494,11 +538,15 @@ class _ClimbersTab extends StatefulWidget {
     required this.game,
     required this.progress,
     required this.chip,
+    this.showcase = false,
   });
 
   final LadderRushGame game;
   final Progress progress;
   final GlobalKey<CoinChipState> chip;
+
+  /// Store screenshots: no pinned button, so every card shows whole.
+  final bool showcase;
 
   @override
   State<_ClimbersTab> createState() => _ClimbersTabState();
@@ -509,12 +557,35 @@ class _ClimbersTabState extends State<_ClimbersTab> {
   late String _focused = widget.progress.selectedClimber;
   final _cards = {for (final c in kClimbers) c.id: GlobalKey()};
 
+  /// Showcase only: the height of everything else on screen (header, tabs,
+  /// name, both rows of cards), so the preview takes what is left and the
+  /// climber scales down to stay whole.
+  static const _showcaseRest = 780.0;
+
+  /// Showcase only: scrolled to the end, so the last row shows on short
+  /// screens too.
+  late final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.showcase) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
+  /// The pinned button's area above the bottom inset, kept free at the end
+  /// of the list.
+  static const _pinnedArea = 16.0 + 80;
+
   /// Bumped to make the preview climber jump.
   final _jumps = ValueNotifier(0);
   String? _burst;
 
   @override
   void dispose() {
+    _scroll.dispose();
     _jumps.dispose();
     super.dispose();
   }
@@ -541,6 +612,14 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     _announceInUse(c);
   }
 
+  /// The pack's dialog; once bought, the Gold Climber is focused and in
+  /// use.
+  Future<void> _getPack() async {
+    if (!await showSupporterPack(context, widget.game) || !mounted) return;
+    setState(() => _focused = kGoldClimberId);
+    _jumps.value++;
+  }
+
   void _select() {
     final c = focused;
     if (!widget.game.progress.selectClimber(c.id)) return;
@@ -553,22 +632,47 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     final size = MediaQuery.sizeOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final c = focused;
-    final previewHeight = (size.height * 0.26).clamp(150.0, 260.0);
+    // The showcase keeps the preview small, so the cards fit below it.
+    final previewHeight = widget.showcase
+        ? (size.height - _showcaseRest).clamp(80.0, 260.0)
+        : (size.height * 0.26).clamp(150.0, 260.0);
     final freeAtZone = c.freeAtZone;
+    final pack = widget.game.pack;
+    final showPack = pack != null && !p.supporter;
+    final note = !p.owns(c.id) && c.supporterOnly
+        ? 'Only in the Supporter Pack'
+        : freeAtZone != null && !p.owns(c.id)
+        ? 'Or reach ${kZones[freeAtZone].name} to get it free'
+        : null;
     return Stack(
       children: [
         ListView(
-          // Room for the pinned button (and Part 2's "Get coins" under it).
-          padding: EdgeInsets.fromLTRB(24, 0, 24, bottom + 16 + 140),
+          controller: _scroll,
+          // Room for the pinned button.
+          padding: EdgeInsets.fromLTRB(
+            24,
+            0,
+            24,
+            bottom + (widget.showcase ? 16 : _pinnedArea),
+          ),
           children: [
+            if (showPack) ...[
+              ValueListenableBuilder(
+                valueListenable: pack.listing,
+                builder: (_, l, _) =>
+                    _SupporterCard(listing: l, onTap: _getPack),
+              ),
+              const SizedBox(height: 16),
+            ],
             SizedBox(
               height: previewHeight,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
-                child: _Preview(
+                child: ClimberPreview(
                   key: ValueKey(c.id),
                   look: c.look,
                   jumps: _jumps,
+                  sparkles: c.supporterOnly && !p.owns(c.id),
                 ),
               ),
             ),
@@ -588,7 +692,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
                 shadows: [Shadow(color: Palette.uiInk, blurRadius: 3)],
               ),
             ),
-            if (freeAtZone != null && !p.owns(c.id)) ...[
+            if (note != null) ...[
               const SizedBox(height: 4),
               Center(
                 child: Container(
@@ -601,7 +705,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    'Or reach ${kZones[freeAtZone].name} to get it free',
+                    note,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 13,
@@ -635,12 +739,28 @@ class _ClimbersTabState extends State<_ClimbersTab> {
             ),
           ],
         ),
-        Positioned(left: 24, right: 24, bottom: bottom + 16, child: _action(c)),
+        if (!widget.showcase)
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: bottom + 16,
+            child: _action(c),
+          ),
       ],
     );
   }
 
   Widget _action(Climber c) {
+    if (c.supporterOnly && !p.owns(c.id)) {
+      return ChunkyButton(
+        label: 'GET THE PACK',
+        semanticLabel: 'Get the Supporter Pack',
+        icon: Icons.star_rounded,
+        color: Palette.uiGold,
+        textColor: Palette.uiInk,
+        onPressed: _getPack,
+      );
+    }
     if (p.owns(c.id)) {
       final inUse = p.selectedClimber == c.id;
       return ChunkyButton(
@@ -722,6 +842,8 @@ class _ClimberCard extends StatelessWidget {
       spoken = '${c.name}, in use';
     } else if (owned) {
       spoken = '${c.name}, owned';
+    } else if (c.supporterOnly) {
+      spoken = '${c.name}, in the Supporter Pack';
     } else if (c.freeAtZone != null) {
       spoken =
           '${c.name}, ${formatCount(c.price)} coins or reach '
@@ -729,7 +851,9 @@ class _ClimberCard extends StatelessWidget {
     } else {
       spoken = '${c.name}, ${formatCount(c.price)} coins, locked';
     }
-    final status = owned
+    final status = c.supporterOnly && !owned
+        ? const _SupporterPill()
+        : owned
         ? Text(
             inUse ? 'In use' : 'Owned',
             style: TextStyle(
@@ -739,9 +863,10 @@ class _ClimberCard extends StatelessWidget {
             ),
           )
         : _PriceChip(price: c.price, affordable: affordable);
-    final thumb = _ClimberThumb(
+    // The Gold Climber is a showcase, never a silhouette.
+    final thumb = ClimberThumb(
       look: c.look,
-      silhouette: !owned && !affordable,
+      silhouette: !owned && !affordable && !c.supporterOnly,
     );
     final card = AnimatedContainer(
       duration: Motion.small,
@@ -819,6 +944,122 @@ class _ClimberCard extends StatelessWidget {
   }
 }
 
+/// The Gold Climber's card status: "(star) Supporter" in gold.
+class _SupporterPill extends StatelessWidget {
+  const _SupporterPill();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: Palette.uiGold,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Palette.uiInk, width: 2),
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.star_rounded, size: 12, color: Palette.uiInk),
+        SizedBox(width: 2),
+        Text(
+          'Supporter',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w900,
+            color: Palette.uiInk,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The Supporter Pack in one line at the top of the Climbers tab: the
+/// whole card opens the pack's dialog.
+class _SupporterCard extends StatelessWidget {
+  const _SupporterCard({required this.listing, required this.onTap});
+
+  final PackListing listing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final unavailable = listing.status == PackStatus.unavailable;
+    final spoken = listing.pending
+        ? 'Supporter Pack, purchase pending.'
+        : unavailable
+        ? 'Supporter Pack, store not available right now.'
+        : 'Supporter Pack${listing.price == null ? '' : ', ${listing.price}'}. '
+              'No videos, 2,000 coins and the Gold Climber. Opens details.';
+    return Semantics(
+      button: true,
+      label: spoken,
+      excludeSemantics: true,
+      child: ChunkySurface(
+        color: Palette.uiGold,
+        onTap: onTap,
+        child: Row(
+          children: [
+            ClimberThumb(
+              look: goldLook,
+              size: 56,
+              background: Palette.uiCream,
+              border: true,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'SUPPORTER PACK',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: Palette.uiInk,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'No videos · 2,000 coins · Gold Climber',
+                    maxLines: 3,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Palette.uiInk.withValues(alpha: 0.75),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (unavailable && !listing.pending)
+                    Text(
+                      'Store not available right now',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Palette.uiInk.withValues(alpha: 0.75),
+                      ),
+                    )
+                  else
+                    PackPriceChip(listing: listing),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: Palette.uiInk,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PriceChip extends StatelessWidget {
   const _PriceChip({required this.price, required this.affordable});
 
@@ -853,186 +1094,6 @@ class _PriceChip extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// The climber's top half at 1.2× in a `creamDeep` circle of 72.
-class _ClimberThumb extends StatelessWidget {
-  const _ClimberThumb({required this.look, required this.silhouette});
-
-  final ClimberLook look;
-
-  /// Locked and out of reach: the climber shows as an ink shape only.
-  final bool silhouette;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget climber = CustomPaint(
-      painter: _ClimberPainter(look, scale: 1.2, dy: 0.25),
-    );
-    if (silhouette) {
-      climber = ColorFiltered(
-        colorFilter: ColorFilter.mode(
-          Palette.uiInk.withValues(alpha: 0.35),
-          BlendMode.srcIn,
-        ),
-        child: climber,
-      );
-    }
-    return Container(
-      width: 72,
-      height: 72,
-      decoration: const BoxDecoration(
-        color: Palette.creamDeep,
-        shape: BoxShape.circle,
-      ),
-      child: ClipOval(child: climber),
-    );
-  }
-}
-
-/// Paints one climber with the game's own art, centred, at [scale];
-/// [dy] moves it down by that fraction of the box height.
-class _ClimberPainter extends CustomPainter {
-  _ClimberPainter(this.look, {required this.scale, this.dy = 0, this.motion})
-    : super(repaint: motion);
-
-  final ClimberLook look;
-  final double scale;
-  final double dy;
-
-  /// Drives the idle sway and the jump: x is the climbing phase, y the
-  /// jump (0 to 1).
-  final ValueListenable<Offset>? motion;
-
-  static final _art = ClimberArt();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final m = motion?.value ?? Offset.zero;
-    final jumpK = math.sin(math.pi * m.dy.clamp(0, 1));
-    canvas
-      ..save()
-      ..translate(size.width / 2, size.height / 2 + size.height * dy)
-      ..scale(scale * kClimberDrawScale)
-      ..translate(0, -18 * jumpK)
-      ..scale(1 - 0.08 * jumpK, 1 + 0.1 * jumpK);
-    _art.draw(canvas, look, phase: m.dx);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_ClimberPainter old) =>
-      old.look != look || old.scale != scale;
-}
-
-/// The preview wall: brick, a short ladder and the focused climber idling.
-class _Preview extends StatefulWidget {
-  const _Preview({super.key, required this.look, required this.jumps});
-
-  final ClimberLook look;
-
-  /// Each change is one jump.
-  final ValueListenable<int> jumps;
-
-  @override
-  State<_Preview> createState() => _PreviewState();
-}
-
-class _PreviewState extends State<_Preview> with TickerProviderStateMixin {
-  late final _idle = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  );
-  late final _jump = AnimationController(
-    vsync: this,
-    duration: Duration(milliseconds: (kJumpTime * 1000).round()),
-  );
-  final _motion = ValueNotifier(Offset.zero);
-
-  @override
-  void initState() {
-    super.initState();
-    void sync() => _motion.value = Offset(
-      0.15 * math.sin(_idle.value * 2 * math.pi),
-      _jump.value,
-    );
-    _idle.addListener(sync);
-    _jump.addListener(sync);
-    widget.jumps.addListener(_onJump);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (reduceMotionOf(context)) {
-      _idle.stop();
-    } else if (!_idle.isAnimating) {
-      _idle.repeat();
-    }
-  }
-
-  /// The run's squash and stretch, once.
-  void _onJump() {
-    if (!reduceMotionOf(context)) _jump.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    widget.jumps.removeListener(_onJump);
-    _idle.dispose();
-    _jump.dispose();
-    _motion.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      decoration: BoxDecoration(
-        color: Palette.facade,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Palette.uiInk, width: 3),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
-        child: CustomPaint(
-          painter: _LadderPainter(),
-          foregroundPainter: _ClimberPainter(
-            widget.look,
-            scale: 2.2,
-            motion: _motion,
-          ),
-          child: const SizedBox.expand(),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Two rails and four rungs down the middle of the preview wall.
-class _LadderPainter extends CustomPainter {
-  static final _rail = Paint()
-    ..color = Palette.rail
-    ..strokeWidth = 6;
-  static final _rung = Paint()
-    ..color = Palette.rung
-    ..strokeWidth = 5;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final half = kLadderWidth * 2.2 / 2;
-    for (final x in [cx - half, cx + half]) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), _rail);
-    }
-    for (var i = 1; i <= 4; i++) {
-      final y = size.height * i / 5;
-      canvas.drawLine(Offset(cx - half, y), Offset(cx + half, y), _rung);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LadderPainter old) => false;
 }
 
 /// The unlock burst: 16 gold and cream pieces fly out while the card
