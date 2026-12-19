@@ -1343,6 +1343,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         ? FallCause.gust
         : cause;
     _gustRiddenAt = null;
+    // The HUD stops at the exact height the climb scores.
+    _publishHud(force: true);
     status.value = GameStatus.dying;
     _dyingTimer = 0;
     combo.value = 0;
