@@ -305,4 +305,75 @@ void main() {
       expect(progress.value.coins, kDailyRewards.first * 2);
     });
   });
+
+  // What the app runs while AdsConfig.enabled is false.
+  group('videos switched off', () {
+    testWidgets('no video is offered anywhere: daily, Second Wind, game '
+        'over', (tester) async {
+      final progress = fakeProgress(
+        const Progress(tutorialDone: true, coins: 300),
+      );
+      final game = await pumpApp(
+        tester,
+        progress: progress,
+        ads: NoRewardedAds(),
+      );
+      await wait(tester, 1000);
+      expect(find.bySemanticsLabel(RegExp('^Claim ')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('with a video')), findsNothing);
+      await tester.tapAt(const Offset(8, 8));
+      await wait(tester, 2000);
+
+      await _fallIntoSecondWind(tester, game);
+      expect(game.status.value, GameStatus.secondWind);
+      expect(find.bySemanticsLabel(RegExp('with a video')), findsNothing);
+      await tester.tap(find.text('No thanks'));
+      await wait(tester, 3000);
+      expect(game.status.value, GameStatus.gameOver);
+
+      game.startRun();
+      await wait(tester, 300);
+      game.coins.value = 46;
+      await crashAt(tester, game, 30);
+      await wait(tester, 3000);
+      expect(game.canDoubleCoins, isTrue);
+      expect(find.bySemanticsLabel(RegExp('with a video')), findsNothing);
+    });
+
+    testWidgets('a supporter still gets every free reward', (tester) async {
+      final progress = fakeProgress(
+        const Progress(tutorialDone: true, supporter: true),
+      );
+      final game = await pumpApp(
+        tester,
+        progress: progress,
+        ads: NoRewardedAds(),
+      );
+      await wait(tester, 1000);
+      await tapLabel(tester, 'Claim ${kDailyRewards.first * 2} coins');
+      await wait(tester, 2000);
+      expect(progress.value.coins, kDailyRewards.first * 2);
+
+      final before = progress.value.coins;
+      game.startRun();
+      await wait(tester, 300);
+      game.coins.value = 46;
+      await crashAt(tester, game, 30);
+      await wait(tester, 3000);
+      final earned = game.lastResult!.coins;
+      expect(progress.value.coins, before + earned * 2);
+      // The first climb makes the top 10: skip naming the climber.
+      await tester.tap(find.text('Not now'));
+      game.goToMenu();
+      await wait(tester, 500);
+      game.startRun(startMeters: 400);
+      await wait(tester, 1500);
+      await blockClimber(tester, game);
+      await wait(tester, 2000);
+      expect(game.status.value, GameStatus.secondWind);
+      await tapLabel(tester, 'Continue for free');
+      await wait(tester, 1000);
+      expect(game.status.value, isNot(GameStatus.gameOver));
+    });
+  });
 }

@@ -69,6 +69,8 @@
 	     (docs/MONETIZATION_SETUP.md). -->
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<key>GADDelayAppMeasurementInit</key>
+	<true/>
 	<!-- The ad networks AdMob works with (Google's list). -->
 	<key>SKAdNetworkItems</key>
 	<array>

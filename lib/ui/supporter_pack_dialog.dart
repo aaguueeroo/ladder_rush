@@ -7,6 +7,7 @@ import '../game/config.dart';
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import '../game/shop.dart';
+import '../services/ads_config.dart';
 import '../services/feedback.dart';
 import '../services/purchase_service.dart';
 import '../services/supporter_pack.dart';
@@ -22,6 +23,15 @@ import 'widgets.dart';
 const _unavailableText = 'Store not available right now';
 const _pendingToast = 'Purchase pending';
 const _errorToast = "That didn't go through. Try again?";
+
+/// The pack's first perk: with videos off there is nothing to skip, so it
+/// names the free rewards instead (and loses the video icon).
+const _rewardsPerk = AdsConfig.enabled
+    ? 'No videos, rewards are instant'
+    : 'Free revives and double rewards';
+const _rewardsIcon = AdsConfig.enabled
+    ? Icons.smart_display_rounded
+    : Icons.redeem_rounded;
 
 /// The Gold Climber's look, for previews.
 final ClimberLook goldLook = climberById(kGoldClimberId).look;
@@ -156,9 +166,8 @@ class _PackDialogState extends State<_PackDialog> {
       if (!mounted) return;
       SemanticsService.sendAnnouncement(
         View.of(context),
-        'Supporter Pack. One purchase, yours forever. No videos, rewards are '
-        'instant. 2,000 coins. The Gold Climber. A Supporter star by your '
-        'rank.',
+        'Supporter Pack. One purchase, yours forever. $_rewardsPerk. 2,000 '
+        'coins. The Gold Climber. A Supporter star by your rank.',
         Directionality.of(context),
       );
     });
@@ -227,12 +236,8 @@ class _PackDialogState extends State<_PackDialog> {
         const SizedBox(height: 16),
         _Perk(
           tint: Palette.success.withValues(alpha: 0.25),
-          icon: const Icon(
-            Icons.smart_display_rounded,
-            size: 20,
-            color: Palette.uiInk,
-          ),
-          text: 'No videos, rewards are instant',
+          icon: const Icon(_rewardsIcon, size: 20, color: Palette.uiInk),
+          text: _rewardsPerk,
         ),
         const SizedBox(height: 8),
         _Perk(

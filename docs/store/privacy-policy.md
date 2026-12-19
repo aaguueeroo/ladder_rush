@@ -4,7 +4,7 @@ Last updated: 19 December 2026
 
 This policy explains what information the Ladder Rush game (for iPhone and Android) uses, why, who else receives it, and the choices you have. It is written from what the app actually does.
 
-**In short:** Ladder Rush has no account and no server of its own. Your progress stays on your phone. If you play the world leaderboard, Apple Game Center or Google Play Games handle it. The optional videos come from Google AdMob, which asks for your consent where the law requires it. The optional Supporter Pack is bought through the App Store or Google Play, who handle the payment.
+**In short:** Ladder Rush has no account and no server of its own. Your progress stays on your phone. If you play the world leaderboard, Apple Game Center or Google Play Games handle it. This version shows no videos and does not start Google's ads SDK; if optional videos come in an update, they will come from Google AdMob, which asks for your consent where the law requires it. The optional Supporter Pack is bought through the App Store or Google Play, who handle the payment.
 
 ## Who is responsible
 
@@ -33,6 +33,8 @@ If you are signed in to Apple Game Center (iPhone) or Google Play Games (Android
 You can play without signing in; the leaderboard then shows your scores on this phone only. Legal basis: performing the service you asked for (GDPR article 6(1)(b)).
 
 ## Videos: Google AdMob
+
+*This section applies only once optional videos are turned on in an update. The current version shows no videos, does not start Google's ads SDK or its consent form, and sends nothing to AdMob.*
 
 Ladder Rush shows a video only when you choose a bonus (continue a climb, double coins, double a daily reward). The videos come from Google AdMob. To show and measure them, and to prevent fraud, Google collects from your device:
 
@@ -79,7 +81,7 @@ Ladder Rush is a game for a general audience and is not directed at children und
 
 ## Your rights
 
-Under the GDPR you have the right to access, correct and delete your personal data, to restrict or object to its processing, to data portability, and to withdraw consent at any time (Settings › Privacy choices) without affecting what was done before. Because we hold no data about you on any server, most requests are about data held by Apple or Google, who can answer them directly; we will help you with any request at the email above.
+Under the GDPR you have the right to access, correct and delete your personal data, to restrict or object to its processing, and to data portability. This version asks for no consent, because it shows no videos; if videos come in an update, you will be able to withdraw your consent at any time in the game's settings, without affecting what was done before. Because we hold no data about you on any server, most requests are about data held by Apple or Google, who can answer them directly; we will help you with any request at the email above.
 
 You can complain to your data protection authority. In Spain that is the Agencia Española de Protección de Datos (https://www.aepd.es).
 

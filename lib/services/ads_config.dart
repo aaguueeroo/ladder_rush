@@ -8,6 +8,15 @@ import 'dart:io' show Platform;
 /// `android/app/src/main/AndroidManifest.xml`
 /// (com.google.android.gms.ads.APPLICATION_ID). Steps: docs/MONETIZATION_SETUP.md.
 abstract final class AdsConfig {
+  /// The rewarded-videos switch. Off until the real AdMob IDs are in
+  /// (docs/MONETIZATION_SETUP.md); while off, the Google Mobile Ads SDK is
+  /// never started, the consent form never shows and no video is offered
+  /// anywhere (supporters still get their free rewards). To turn videos on
+  /// for good, set `defaultValue: true`.
+  ///
+  /// Testing only: `--dart-define=ADS=true` turns them on with the test IDs.
+  static const enabled = bool.fromEnvironment('ADS', defaultValue: false);
+
   /// AdMob > Apps > Ladder Rush (Android) > Ad units > the rewarded unit.
   static const androidRewardedUnitId = 'ca-app-pub-3940256099942544/5224354917';
 
