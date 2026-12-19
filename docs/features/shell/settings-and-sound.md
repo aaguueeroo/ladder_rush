@@ -205,11 +205,11 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 
 ![Settings sheet](screens/settings-and-sound-settings.png)
 
-Settings sheet. iPhone 18 Pro, iOS simulator.
+Settings sheet. iPhone 17 Pro Max, iOS simulator.
 
 ![Pause screen](screens/settings-and-sound-pause.png)
 
-Pause screen. iPhone 18 Pro, iOS simulator.
+Pause screen. iPhone 17 Pro Max, iOS simulator.
 
 
 ## How to test
