@@ -8,16 +8,20 @@ import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../game/skills.dart';
 import '../services/ads_config.dart';
 import '../services/feedback.dart';
 import '../services/purchase_service.dart';
 import 'climber_preview.dart';
 import 'design.dart';
 import 'format.dart';
+import 'skill_copy.dart';
+import 'skills_row.dart';
 import 'supporter_pack_dialog.dart';
 import 'widgets.dart';
 
-/// The shop: upgrades and climbers bought with coins. Opening it clears
+/// The shop: skills (this building), gear (for good) and climbers, bought
+/// with coins. Opening it clears
 /// the menu's SHOP dot.
 /// [showcase] opens it on the Climbers tab without the pinned button, so
 /// every card shows whole (store screenshots).
@@ -34,7 +38,7 @@ Future<void> showShop(
   );
 }
 
-enum _Tab { upgrades, climbers }
+enum _Tab { skills, gear, climbers }
 
 class _ShopScreen extends StatefulWidget {
   const _ShopScreen({required this.game, required this.showcase});
@@ -48,7 +52,7 @@ class _ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<_ShopScreen> {
   final _chip = GlobalKey<CoinChipState>();
-  late var _tab = widget.showcase ? _Tab.climbers : _Tab.upgrades;
+  late var _tab = widget.showcase ? _Tab.climbers : _Tab.skills;
 
   ParkourRushGame get game => widget.game;
 
@@ -109,10 +113,16 @@ class _ShopScreenState extends State<_ShopScreen> {
                 onChanged: (t) => setState(() => _tab = t),
                 tabs: const [
                   SegmentedTab(
-                    value: _Tab.upgrades,
+                    value: _Tab.skills,
+                    icon: Icons.fitness_center_rounded,
+                    label: 'SKILLS',
+                    spoken: 'Skills',
+                  ),
+                  SegmentedTab(
+                    value: _Tab.gear,
                     icon: Icons.bolt_rounded,
-                    label: 'UPGRADES',
-                    spoken: 'Upgrades',
+                    label: 'GEAR',
+                    spoken: 'Gear',
                   ),
                   SegmentedTab(
                     value: _Tab.climbers,
@@ -127,19 +137,25 @@ class _ShopScreenState extends State<_ShopScreen> {
             Expanded(
               child: AnimatedSwitcher(
                 duration: Motion.small,
-                child: _tab == _Tab.upgrades
-                    ? _UpgradesTab(
-                        key: const ValueKey(_Tab.upgrades),
-                        game: game,
-                        progress: p,
-                      )
-                    : _ClimbersTab(
-                        key: const ValueKey(_Tab.climbers),
-                        game: game,
-                        progress: p,
-                        chip: _chip,
-                        showcase: widget.showcase,
-                      ),
+                child: switch (_tab) {
+                  _Tab.skills => _SkillsTab(
+                    key: const ValueKey(_Tab.skills),
+                    game: game,
+                    progress: p,
+                  ),
+                  _Tab.gear => _UpgradesTab(
+                    key: const ValueKey(_Tab.gear),
+                    game: game,
+                    progress: p,
+                  ),
+                  _Tab.climbers => _ClimbersTab(
+                    key: const ValueKey(_Tab.climbers),
+                    game: game,
+                    progress: p,
+                    chip: _chip,
+                    showcase: widget.showcase,
+                  ),
+                },
               ),
             ),
           ],
@@ -147,6 +163,207 @@ class _ShopScreenState extends State<_ShopScreen> {
       ),
     ),
   );
+}
+
+EdgeInsets _listPadding(BuildContext context) =>
+    EdgeInsets.fromLTRB(24, 0, 24, MediaQuery.paddingOf(context).bottom + 24);
+
+/// The line on top of a tab that tells skills and gear apart.
+class _TabLine extends StatelessWidget {
+  const _TabLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+        color: Palette.uiCream.withValues(alpha: 0.8),
+      ),
+    ),
+  );
+}
+
+// -------------------------------------------------------------- skills
+
+class _SkillsTab extends StatelessWidget {
+  const _SkillsTab({super.key, required this.game, required this.progress});
+
+  final ParkourRushGame game;
+  final Progress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final anyShort = Skill.values.any((s) {
+      final price = progress.skillPriceOf(s);
+      return price != null && price > progress.coins;
+    });
+    return ListView(
+      padding: _listPadding(context),
+      children: [
+        _TabLine(
+          'For the ${progress.building.name}. They start again on the next '
+          'one.',
+        ),
+        for (final (i, s) in Skill.values.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _SkillCard(
+            game: game,
+            skill: s,
+            progress: progress,
+            reserveCaption: anyShort,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A skill as a shop card: what the next level gives, its level bar and
+/// the buy button.
+class _SkillCard extends StatefulWidget {
+  const _SkillCard({
+    required this.game,
+    required this.skill,
+    required this.progress,
+    required this.reserveCaption,
+  });
+
+  final ParkourRushGame game;
+  final Skill skill;
+  final Progress progress;
+  final bool reserveCaption;
+
+  @override
+  State<_SkillCard> createState() => _SkillCardState();
+}
+
+class _SkillCardState extends State<_SkillCard> {
+  bool _flashing = false;
+
+  void _buy() {
+    if (!buySkillLevel(context, widget.game, widget.skill)) return;
+    setState(() => _flashing = true);
+    Future.delayed(_UpgradeCardState._flash, () {
+      if (mounted) setState(() => _flashing = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.skill;
+    final p = widget.progress;
+    final info = SkillInfo.of(s);
+    final level = p.skills[s];
+    final price = p.skillPriceOf(s);
+    final short = price == null ? 0 : price - p.coins;
+    final affordable = price != null && short <= 0;
+    final icon = Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: info.tint,
+        shape: BoxShape.circle,
+        border: Border.all(color: Palette.uiInk, width: 2),
+      ),
+      child: Center(child: SkillIcon(s, size: 28)),
+    );
+    final details = Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            info.name,
+            style: rowTextStyle.copyWith(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            info.description,
+            maxLines: 2,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Palette.uiInk.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 6),
+          ProgressBar(
+            value: level / kMaxSkillLevel,
+            compact: true,
+            height: 8,
+            count: '$level/$kMaxSkillLevel',
+          ),
+          const SizedBox(height: 6),
+          Text(skillStepLine(s, level), maxLines: 2, style: bodyTextStyle),
+          if (widget.reserveCaption)
+            Visibility.maintain(
+              visible: price != null && !affordable,
+              child: Text(
+                needMore(short),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Palette.uiInk.withValues(alpha: 0.6),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    final Widget action = price == null
+        ? const _MaxChip()
+        : ChunkyButton(
+            label: '',
+            coins: price,
+            color: Palette.uiGold,
+            textColor: Palette.uiInk,
+            enabled: affordable,
+            onPressed: _buy,
+          );
+    return Semantics(
+      button: price != null,
+      enabled: affordable,
+      label: skillSemantics(s, level, price, p.coins),
+      excludeSemantics: true,
+      onTap: affordable ? _buy : null,
+      child: AnimatedContainer(
+        duration: Motion.small,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Palette.uiCream,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: _flashing ? Palette.uiGold : Palette.uiInk,
+            width: 3,
+          ),
+        ),
+        child: _large(context)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [icon, const SizedBox(width: 12), details]),
+                  const SizedBox(height: 12),
+                  Align(alignment: Alignment.centerRight, child: action),
+                ],
+              )
+            : Row(
+                children: [
+                  icon,
+                  const SizedBox(width: 12),
+                  details,
+                  const SizedBox(width: 12),
+                  SizedBox(width: _actionWidth, child: action),
+                ],
+              ),
+      ),
+    );
+  }
 }
 
 // ------------------------------------------------------------ upgrades
@@ -237,13 +454,9 @@ class _UpgradesTab extends StatelessWidget {
       return price != null && price > progress.coins;
     });
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        MediaQuery.paddingOf(context).bottom + 24,
-      ),
+      padding: _listPadding(context),
       children: [
+        const _TabLine('Yours for good, on every building.'),
         for (final (i, t) in UpgradeTrack.values.indexed) ...[
           if (i > 0) const SizedBox(height: 12),
           _UpgradeCard(

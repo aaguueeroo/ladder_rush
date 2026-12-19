@@ -868,6 +868,16 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     goToMenu();
   }
 
+  SkillLevels? _skillsReset;
+
+  /// The skill levels the building just cleared had, once (the menu rolls
+  /// them down to 0); null after, or when nothing was reset.
+  SkillLevels? takeSkillsReset() {
+    final r = _skillsReset;
+    _skillsReset = null;
+    return r;
+  }
+
   /// The menu opens the city map as soon as it shows (NEXT BUILDING on
   /// the building-cleared screen); the menu clears it.
   bool mapOnMenu = false;
@@ -1349,6 +1359,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         continue;
       }
       if (hazard is Pigeon && skills.rollsDodge(_rng)) {
+        hazard.dodged = true;
         _autoDodge();
         continue;
       }
@@ -2024,6 +2035,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       missions: missions ?? _missionsAtStart,
     );
     lastResult = result;
+    // The skills start again: the next menu shows them rolling down.
+    if (cleared && skills.levels != SkillLevels.zero) {
+      _skillsReset = skills.levels;
+    }
     final w = _weekly;
     if (w != null && !w.closed) {
       progress.recordWeeklyClimb(w.week, result.meters);

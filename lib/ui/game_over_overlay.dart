@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/parkour_rush_game.dart';
+import '../game/buildings.dart';
 import '../game/missions.dart';
 import '../game/palette.dart';
+import '../game/skills.dart';
 import '../services/ad_service.dart';
 import '../services/feedback.dart';
 import 'city_map.dart';
@@ -15,6 +17,8 @@ import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'name_dialog.dart';
 import 'reward_button.dart';
+import 'skill_copy.dart';
+import 'skills_row.dart';
 import 'weekly_ui.dart';
 import 'widgets.dart';
 
@@ -121,6 +125,29 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   bool _leaving = false;
 
   ParkourRushGame get game => widget.game;
+
+  final _skills = GlobalKey<SkillsRowState>();
+
+  /// A fall on a building: the skills row under PLAY AGAIN.
+  bool get _sellsSkills => _building != null && !r.cleared;
+
+  /// The skill the arrow points at, once the bank has landed; null before,
+  /// or when that skill is maxed.
+  Skill? get _pointed {
+    if (!_hintDue) return null;
+    final s = suggestedSkill(r.cause);
+    return game.progress.value.skills.isMax(s) ? null : s;
+  }
+
+  /// The bank has landed: the balance is final, so is the arrow.
+  bool _hintDue = false;
+
+  void _showHint() {
+    if (!mounted || _hintDue || !_sellsSkills) return;
+    setState(() => _hintDue = true);
+    final s = _pointed;
+    if (s != null) _skills.currentState?.tileOf(s).currentState?.pulse();
+  }
 
   @override
   void initState() {
@@ -230,6 +257,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     _extra?.landNow(countUp: CoinFly.countUp);
     _due.clear();
     _armed = true;
+    _showHint();
     _score.value = 1;
     setState(() {
       _celebrated = _newBest || r.cleared;
@@ -268,12 +296,22 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   /// Flies [coins] into the balance, or waits while the panel is covered.
   void _flyIn(CoinsInAir coins, Rect? from) {
-    if (coins.isDone || coins.isFlying) return;
+    if (coins.isDone || coins.isFlying) {
+      if (coins == _bank && coins.isDone) _showHint();
+      return;
+    }
     if (_covered) {
       if (!_due.contains(coins)) _due.add(coins);
       return;
     }
-    CoinFly.launch(context, coins, from: from, chip: _balance, tag: false);
+    final flight = CoinFly.launch(
+      context,
+      coins,
+      from: from,
+      chip: _balance,
+      tag: false,
+    );
+    if (coins == _bank) flight.whenComplete(_showHint);
   }
 
   bool get _covered => _dialogOpen || _scoresOpen || game.trophiesOpen.value;
@@ -417,7 +455,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       final upNext = next == null
           ? ''
           : ' Up next, the ${next.name}, roof at ${next.roofMeters} meters.';
-      return '${b.def.name} cleared!$stage$meters $coins $balance$upNext';
+      return '${b.def.name} cleared!$stage$meters $coins $balance$upNext '
+          '${_skillsLine(b)}';
     }
     final meters = b == null
         ? '${r.meters} meters.'
@@ -499,9 +538,15 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         _teaser(_building!),
         const SizedBox(height: 12),
         _missionsLine(),
-      ] else
+        const SizedBox(height: 16),
+      ] else if (_sellsSkills) ...[
+        // The compact line gives the well's room to the skills row.
+        _missionsLine(),
+        const SizedBox(height: 16),
+      ] else ...[
         MissionsWell(missions: _missionsShown),
-      const SizedBox(height: 24),
+        const SizedBox(height: 24),
+      ],
       SizedBox(
         width: double.infinity,
         child: r.cleared && _building != null
@@ -514,6 +559,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
                 onPressed: () => _leave(game.playAgain),
               ),
       ),
+      if (_sellsSkills) ...[const SizedBox(height: 12), _skillsRow()],
       const SizedBox(height: 16),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -613,8 +659,40 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     ]),
   ];
 
+  /// The skills start again: on the next building, or after the Sky
+  /// Palace on the next climb of it.
+  static String _skillsLine(BuildingClimb b) => b.next == null
+      ? 'Skills start again on your next climb.'
+      : 'Skills start again on the next building.';
+
+  /// The teaser's last row: the skills line, with its icon.
+  Widget _skillsLineRow(BuildingClimb b) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      children: [
+        Icon(
+          Icons.fitness_center_rounded,
+          size: 14,
+          color: Palette.uiInk.withValues(alpha: 0.6),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            _skillsLine(b),
+            maxLines: 2,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Palette.uiInk.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   /// UP NEXT: the next building's miniature, roof, name and flavour; after
-  /// the last building, the stage lines.
+  /// the last building, the stage lines. Under them, the skills line.
   Widget _teaser(BuildingClimb b) {
     final next = b.next;
     if (next == null) {
@@ -626,53 +704,130 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               'Climb the ${b.def.name} again for coins.',
             ])
               Text(line, textAlign: TextAlign.center, style: bodyTextStyle),
+            _skillsLineRow(b),
           ],
         ),
       );
     }
     final ink = Palette.uiInk;
     return Well(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          BuildingMiniature(style: next.style),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'UP NEXT · Roof at ${next.roofMeters}m',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1,
-                    color: ink.withValues(alpha: 0.6),
-                  ),
+      child: Column(children: [_upNext(next, ink), _skillsLineRow(b)]),
+    );
+  }
+
+  Widget _upNext(BuildingDef next, Color ink) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        BuildingMiniature(style: next.style),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'UP NEXT · Roof at ${next.roofMeters}m',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                  color: ink.withValues(alpha: 0.6),
                 ),
-                Text(
-                  next.name,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: Palette.uiInk,
-                  ),
+              ),
+              Text(
+                next.name,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: Palette.uiInk,
                 ),
-                Text(
-                  next.flavour,
-                  maxLines: 2,
+              ),
+              Text(
+                next.flavour,
+                maxLines: 2,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: ink.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The skills row, 12 into the panel's side padding, the arrow over the
+  /// suggested skill and its hint under the row (its line always kept).
+  Widget _skillsRow() {
+    final pointed = _pointed;
+    final reduce = reduceMotionOf(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final width = c.maxWidth + 2 * _rowReach;
+        final tile = (width - 3 * SkillsRow.gap) / 4;
+        return Column(
+          children: [
+            SizedBox(
+              height: SkillButton.height + 5,
+              child: OverflowBox(
+                minWidth: width,
+                maxWidth: width,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SkillsRow(
+                      key: _skills,
+                      game: game,
+                      chip: _balance,
+                      suggested: pointed,
+                      onTapFirst: _skipForSkills,
+                    ),
+                    if (pointed != null)
+                      Positioned(
+                        // The tip 2 into the tile's top border.
+                        top: 2 - _HintArrow.height,
+                        left:
+                            pointed.index * (tile + SkillsRow.gap) +
+                            tile / 2 -
+                            _HintArrow.width / 2,
+                        child: _HintArrow(reduce: reduce),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            ExcludeSemantics(
+              child: AnimatedOpacity(
+                opacity: pointed == null ? 0 : 1,
+                duration: Motion.small,
+                child: Text(
+                  skillHint(pointed ?? suggestedSkill(r.cause)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: ink.withValues(alpha: 0.7),
+                    color: Palette.uiInk.withValues(alpha: 0.7),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
+  }
+
+  /// The skills row reaches this far into the panel's side padding.
+  static const _rowReach = 12.0;
+
+  /// A skill tapped during the count-ups: they skip to the end first.
+  void _skipForSkills() {
+    if (!_hintDue) _skip();
   }
 
   /// "2 of 3 missions done" with its pips, which fill as the bars would.
@@ -682,8 +837,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        // A mission finished on a clear pops its pip, with its sound.
-        GoalPips(done: done, pop: r.cleared),
+        // A mission finished on the panel pops its pip, with its sound.
+        GoalPips(done: done, pop: true),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
@@ -974,4 +1129,91 @@ class _DoubleBadge extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The game over's arrow over the suggested skill: a downward triangle,
+/// `uiAccent` with an ink border, that pops in and bobs.
+class _HintArrow extends StatefulWidget {
+  const _HintArrow({required this.reduce});
+
+  static const width = 18.0;
+  static const height = 12.0;
+
+  final bool reduce;
+
+  @override
+  State<_HintArrow> createState() => _HintArrowState();
+}
+
+class _HintArrowState extends State<_HintArrow> with TickerProviderStateMixin {
+  late final _bob = AnimationController(vsync: this, duration: Motion.pulse);
+  late final _in = AnimationController(
+    vsync: this,
+    duration: widget.reduce ? Motion.small : const Duration(milliseconds: 400),
+  )..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.reduce) _bob.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _bob.dispose();
+    _in.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: IgnorePointer(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_bob, _in]),
+        builder: (_, child) {
+          final bob = Curves.easeInOut.transform(_bob.value) * 4 - 2;
+          final arrow = Transform.translate(
+            offset: Offset(0, bob),
+            child: child,
+          );
+          return widget.reduce
+              ? Opacity(opacity: _in.value, child: arrow)
+              : Transform.scale(
+                  scale: Curves.elasticOut.transform(_in.value),
+                  child: arrow,
+                );
+        },
+        child: const CustomPaint(
+          size: Size(_HintArrow.width, _HintArrow.height),
+          painter: _ArrowPainter(),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ArrowPainter extends CustomPainter {
+  const _ArrowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas
+      ..drawPath(path, Paint()..color = Palette.uiAccent)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = Palette.uiInk
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => false;
 }

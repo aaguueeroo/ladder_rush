@@ -299,6 +299,8 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     }
     canvas.translate(0, -18 * jumpK);
     canvas.rotate(_lean * 0.18);
+    // A long jump stretches at the top of its arc.
+    if (holdJump) canvas.scale(0.92, 1.1);
     if (_hanging) {
       // One swing of ±6° over the slip.
       final t = (_hangTime / kGripSlipTime).clamp(0.0, 1.0);

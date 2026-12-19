@@ -26,6 +26,8 @@ class _Chunky extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.enabled = true,
+    this.flat = false,
+    this.borderColor = Palette.uiInk,
     this.padding = EdgeInsets.zero,
     this.width,
     this.height,
@@ -35,6 +37,11 @@ class _Chunky extends StatelessWidget {
   final double depth;
   final VoidCallback? onTap;
   final bool enabled;
+
+  /// Drawn pressed down in its own colour (a skill tile that can't be
+  /// bought), still taking taps.
+  final bool flat;
+  final Color borderColor;
   final EdgeInsets padding;
   final double? width;
   final double? height;
@@ -43,7 +50,7 @@ class _Chunky extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = enabled && onTap != null;
-    final depth = live ? this.depth : 0.0;
+    final depth = live && !flat ? this.depth : 0.0;
     final shade = Color.lerp(color, Colors.black, 0.3)!;
     return Pressable(
       onTap: live ? onTap : null,
@@ -53,12 +60,17 @@ class _Chunky extends StatelessWidget {
           duration: Motion.press,
           width: width,
           height: height,
-          transform: Matrix4.translationValues(0, down ? depth : 0, 0),
+          // Flat, it sits where a pressed tile would.
+          transform: Matrix4.translationValues(
+            0,
+            flat ? this.depth : (down ? depth : 0),
+            0,
+          ),
           padding: padding,
           decoration: BoxDecoration(
-            color: live ? color : Palette.creamDeep,
+            color: live || flat ? color : Palette.creamDeep,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Palette.uiInk, width: 3),
+            border: Border.all(color: borderColor, width: 3),
             boxShadow: down || depth == 0
                 ? const []
                 : [BoxShadow(color: shade, offset: Offset(0, depth))],
@@ -677,6 +689,282 @@ class SquareIconButton extends StatelessWidget {
       text: TextSpan(
         text: sizedLike ?? label,
         style: DefaultTextStyle.of(context).style.merge(_labelStyle),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return math.max(width, 30);
+  }
+}
+
+/// What a [SkillButton]'s price foot says.
+enum SkillTileState { canBuy, short, max }
+
+/// A skill's chunky tile (building-skills spec): its tint, icon, name and
+/// level, over a price foot (gold to buy, `locked` with a padlock when
+/// short, MAX at the top level). 96 tall, as wide as its row gives it.
+/// Tapping it calls [onTap] in every state but max; the state's motion is
+/// the owner's to start with [SkillButtonState.pop], `shake` and `pulse`.
+class SkillButton extends StatefulWidget {
+  const SkillButton({
+    super.key,
+    required this.tint,
+    required this.icon,
+    required this.name,
+    required this.level,
+    required this.price,
+    required this.state,
+    required this.semanticLabel,
+    required this.onTap,
+    this.sizedLike,
+    this.footKey,
+  });
+
+  static const height = 96.0;
+  static const _depth = 5.0;
+  static const _foot = 24.0;
+  static const _textStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w900,
+    height: 1.2,
+    color: Palette.uiInk,
+  );
+
+  final Color tint;
+  final Widget icon;
+  final String name;
+  final int level;
+
+  /// The price shown, null at max.
+  final int? price;
+  final SkillTileState state;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  /// The longest name of the row: all tiles scale their text the same.
+  final String? sizedLike;
+
+  /// On the price foot, where a purchase's coins fly to.
+  final Key? footKey;
+
+  @override
+  State<SkillButton> createState() => SkillButtonState();
+}
+
+class SkillButtonState extends State<SkillButton>
+    with TickerProviderStateMixin {
+  late final _pop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  late final _pulse = AnimationController(vsync: this, duration: Motion.pulse);
+  bool _flashing = false;
+  Timer? _flashTimer;
+
+  /// The level went down (the reset after a clear): it rolls the other way.
+  bool _down = false;
+
+  @override
+  void didUpdateWidget(SkillButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.level != oldWidget.level) {
+      _down = widget.level < oldWidget.level;
+    }
+  }
+
+  @override
+  void dispose() {
+    _flashTimer?.cancel();
+    _pop.dispose();
+    _shake.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  /// A level bought: the tile pops and its border flashes gold.
+  void pop() {
+    setState(() => _flashing = true);
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _flashing = false);
+    });
+    if (!reduceMotionOf(context)) _pop.forward(from: 0);
+  }
+
+  /// Coins short: two sideways cycles of ±4.
+  void shake() {
+    if (!reduceMotionOf(context)) _shake.forward(from: 0);
+  }
+
+  /// One attention pulse (the suggested skill on game over).
+  void pulse() {
+    if (!reduceMotionOf(context)) _pulse.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final reduce = reduceMotionOf(context);
+    final tile = _Chunky(
+      color: w.tint,
+      depth: SkillButton._depth,
+      flat: w.state != SkillTileState.canBuy,
+      borderColor: _flashing ? Palette.uiGold : Palette.uiInk,
+      onTap: w.state == SkillTileState.max ? null : w.onTap,
+      enabled: w.state != SkillTileState.max,
+      height: SkillButton.height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Column(
+          children: [
+            Expanded(child: _top(reduce)),
+            Container(height: 2, color: Palette.uiInk),
+            KeyedSubtree(key: w.footKey, child: _foot(reduce)),
+          ],
+        ),
+      ),
+    );
+    return Semantics(
+      container: true,
+      button: w.state != SkillTileState.max,
+      label: w.semanticLabel,
+      excludeSemantics: true,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: CoinChip.maxTextScale,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_pop, _shake, _pulse]),
+          builder: (_, child) {
+            final pop = _pop.isAnimating
+                ? 1 + 0.1 * math.sin(math.pi * _pop.value)
+                : 1.0;
+            final pulse = _pulse.isAnimating
+                ? 1 + 0.06 * math.sin(math.pi * _pulse.value)
+                : 1.0;
+            final dx = 4 * math.sin(_shake.value * 4 * math.pi);
+            return Transform.translate(
+              offset: Offset(dx, 0),
+              child: Transform.scale(scale: pop * pulse, child: child),
+            );
+          },
+          child: tile,
+        ),
+      ),
+    );
+  }
+
+  Widget _top(bool reduce) {
+    final w = widget;
+    final level = Text(
+      'Lv ${w.level}',
+      key: ValueKey(w.level),
+      maxLines: 1,
+      style: SkillButton._textStyle.copyWith(
+        fontWeight: FontWeight.w800,
+        color: Palette.uiInk.withValues(alpha: 0.7),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: _nameWidth(context),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 6),
+              SizedBox(height: 24, child: Center(child: w.icon)),
+              const SizedBox(height: 2),
+              Text(
+                w.name,
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: SkillButton._textStyle,
+              ),
+              AnimatedSwitcher(
+                duration: reduce ? Motion.small : _rollTime,
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeOut,
+                transitionBuilder: reduce ? _fade : _roll,
+                child: level,
+              ),
+              const SizedBox(height: 3),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _rollTime = Duration(milliseconds: 200);
+
+  static Widget _fade(Widget child, Animation<double> a) =>
+      FadeTransition(opacity: a, child: child);
+
+  /// The new level rises in as the old one goes up and out (down and out
+  /// when it went down).
+  Widget _roll(Widget child, Animation<double> a) {
+    final incoming = child.key == ValueKey(widget.level);
+    final dir = _down ? -1.0 : 1.0;
+    final from = Offset(0, (incoming ? 0.5 : -0.5) * dir);
+    return ClipRect(
+      child: SlideTransition(
+        position: Tween(begin: from, end: Offset.zero).animate(a),
+        child: FadeTransition(opacity: a, child: child),
+      ),
+    );
+  }
+
+  Widget _foot(bool reduce) {
+    final w = widget;
+    final (Color color, Widget content) = switch (w.state) {
+      SkillTileState.max => (
+        Palette.success,
+        const Text('MAX', key: ValueKey('max'), style: SkillButton._textStyle),
+      ),
+      SkillTileState.canBuy || SkillTileState.short => (
+        w.state == SkillTileState.short ? Palette.locked : Palette.uiGold,
+        Row(
+          key: ValueKey((w.price, w.state)),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (w.state == SkillTileState.short) ...[
+              const Icon(Icons.lock_rounded, size: 12, color: Palette.uiInk),
+              const SizedBox(width: 2),
+            ],
+            const CoinIcon(size: 14),
+            const SizedBox(width: 4),
+            Text(formatCount(w.price ?? 0), style: SkillButton._textStyle),
+          ],
+        ),
+      ),
+    };
+    return AnimatedContainer(
+      duration: Motion.small,
+      height: SkillButton._foot,
+      color: color,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: AnimatedSwitcher(duration: Motion.small, child: content),
+      ),
+    );
+  }
+
+  double _nameWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: widget.sizedLike ?? widget.name,
+        style: DefaultTextStyle.of(context).style.merge(SkillButton._textStyle),
       ),
       textScaler: MediaQuery.textScalerOf(context),
       textDirection: TextDirection.ltr,

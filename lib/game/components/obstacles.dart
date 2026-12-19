@@ -947,7 +947,10 @@ class Pigeon extends Entity with Hazard {
   Color get debrisColor => Palette.pigeon;
 
   @override
-  bool hits(Player player) => !player.isDucking;
+  bool hits(Player player) => !player.isDucking && !dodged;
+
+  /// Agility ducked it: it can't hit any more.
+  bool dodged = false;
 
   @override
   Dodge get dodge => Dodge.duck;
