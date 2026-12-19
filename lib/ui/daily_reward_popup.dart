@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ Future<void> showDailyReward(
     builder: (_) => _DailyRewardPopup(
       offer: offer,
       supporter: supporter,
-      video: !supporter && game.ads.ready.value,
+      videoReady: game.ads.ready,
       watch: game.watchVideo,
       onClaim: (from, times) => CoinFly.toChip(
         context,
@@ -46,7 +47,7 @@ class _DailyRewardPopup extends StatefulWidget {
   const _DailyRewardPopup({
     required this.offer,
     required this.supporter,
-    required this.video,
+    required this.videoReady,
     required this.watch,
     required this.onClaim,
   });
@@ -56,8 +57,9 @@ class _DailyRewardPopup extends StatefulWidget {
   /// The one gold CLAIM ×2 replaces CLAIM; every way out claims ×2.
   final bool supporter;
 
-  /// A video was ready when the popup opened.
-  final bool video;
+  /// Whether a video is ready. The ×2 row shows once one is (also when it
+  /// loads while the popup is open), and stays while it plays.
+  final ValueListenable<bool> videoReady;
   final Future<VideoResult> Function() watch;
   final void Function(Rect? from, int times) onClaim;
 
@@ -73,6 +75,16 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
 
   /// Today's check is showing.
   bool _claimed = false;
+
+  /// The ×2 video row is offered.
+  late bool _video = !widget.supporter && widget.videoReady.value;
+
+  void _onVideoReady() {
+    if (widget.videoReady.value && !widget.supporter && !_claimed && !_video) {
+      setState(() => _video = true);
+    }
+  }
+
   bool _committed = false;
   Timer? _close;
 
@@ -90,6 +102,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
   @override
   void initState() {
     super.initState();
+    widget.videoReady.addListener(_onVideoReady);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       SemanticsService.sendAnnouncement(
@@ -104,6 +117,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
   @override
   void dispose() {
     _close?.cancel();
+    widget.videoReady.removeListener(_onVideoReady);
     super.dispose();
   }
 
@@ -224,7 +238,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
               big: true,
               onPressed: _onClaimPressed,
             ),
-            if (widget.video)
+            if (_video)
               RewardButton(
                 label: 'CLAIM ×2',
                 spoken: 'Claim ${formatCount(doubleCoins)} coins with a video',

@@ -109,6 +109,7 @@ class GoogleRewardedAds implements RewardedAds {
     final info = ConsentInformation.instance;
     if (AdsConfig.debugConsentEea) await info.reset();
     final done = Completer<void>();
+    var formAsked = false;
     info.requestConsentInfoUpdate(
       ConsentRequestParameters(
         consentDebugSettings: AdsConfig.debugConsentEea
@@ -117,15 +118,20 @@ class GoogleRewardedAds implements RewardedAds {
               )
             : null,
       ),
-      () => ConsentForm.loadAndShowConsentFormIfRequired((error) {
-        if (error != null && kDebugMode) {
-          debugPrint('Consent form: ${error.message}');
-        }
-        done.complete();
-      }),
+      () {
+        // The SDK can answer the update more than once: one form only.
+        if (formAsked) return;
+        formAsked = true;
+        ConsentForm.loadAndShowConsentFormIfRequired((error) {
+          if (error != null && kDebugMode) {
+            debugPrint('Consent form: ${error.message}');
+          }
+          if (!done.isCompleted) done.complete();
+        });
+      },
       (error) {
         if (kDebugMode) debugPrint('Consent info: ${error.message}');
-        done.complete();
+        if (!done.isCompleted) done.complete();
       },
     );
     await done.future;

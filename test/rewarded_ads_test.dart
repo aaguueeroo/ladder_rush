@@ -205,11 +205,15 @@ void main() {
   });
 
   group('daily ×2', () {
-    testWidgets('the video doubles today\'s reward', (tester) async {
-      final ads = FakeRewardedAds();
+    testWidgets('the video doubles today\'s reward, also when it finished '
+        'loading after the popup opened', (tester) async {
+      final ads = FakeRewardedAds()..isReady = false;
       final progress = fakeProgress(const Progress(tutorialDone: true));
       await pumpApp(tester, progress: progress, ads: ads);
       await wait(tester, 1000);
+      expect(find.bySemanticsLabel(RegExp('with a video')), findsNothing);
+      ads.isReady = true;
+      await wait(tester, 300);
       await tapLabel(
         tester,
         'Claim ${kDailyRewards.first * 2} coins with a video',
