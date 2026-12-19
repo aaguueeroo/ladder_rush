@@ -62,17 +62,17 @@ enum Sfx {
   countdown('countdown'),
   go('go'),
   secondWindTick('second_wind_tick'),
-  newBest('new_best', jingle: 0),
+  newBest('new_best', jingle: 0, ducks: true),
   zone('zone', jingle: 3),
   milestone('milestone', jingle: 6),
-  mission('mission', jingle: 5),
+  mission('mission', jingle: 5, ducks: true),
 
   /// A perfect fourth above [mission].
-  trophy('trophy', jingle: 4),
-  rankUp('rank_up', bus: AudioBus.ui, jingle: 1),
+  trophy('trophy', jingle: 4, ducks: true),
+  rankUp('rank_up', bus: AudioBus.ui, jingle: 1, ducks: true),
 
   /// Daily reward claimed, rank-up coins, the Supporter Pack.
-  reward('reward', bus: AudioBus.ui, jingle: 2),
+  reward('reward', bus: AudioBus.ui, jingle: 2, ducks: true),
   buy('buy', bus: AudioBus.ui),
   cantAfford('cant_afford', bus: AudioBus.ui),
 
@@ -99,6 +99,7 @@ enum Sfx {
     this.varied = false,
     this.gap = kSameSoundGap,
     this.jingle,
+    this.ducks = false,
   });
 
   final String file;
@@ -112,6 +113,9 @@ enum Sfx {
   /// A jingle's rank, 0 first: jingles arriving together are spaced
   /// [kJingleGap] apart in this order. Null: plays at once.
   final int? jingle;
+
+  /// A fanfare-like reward: the music dips under it ([kDuckDb]).
+  final bool ducks;
 
   /// Its files: one, or [kSfxVariants] for a [varied] sound.
   List<String> get files =>
@@ -128,11 +132,59 @@ enum SfxLoop {
   final String file;
 }
 
+/// Every music cue, by its file in `assets/music/` (made by
+/// `tool/gen_music.dart`). A cue that doesn't [loops] is a sting: it plays
+/// once, and then [Music.menu] fades in.
+enum Music {
+  menu('menu_theme', loops: true),
+  gameOver('sting_game_over'),
+
+  /// The rooftop fanfare: a roof, a Weekly Climb's new best.
+  rooftop('sting_rooftop');
+
+  const Music(this.file, {this.loops = false});
+
+  final String file;
+  final bool loops;
+}
+
+/// Whether another app is playing audio (music, a podcast): then the
+/// game's music stays silent.
+abstract class OtherAudio {
+  /// Never throws: false when it can't tell.
+  Future<bool> playing();
+}
+
+/// iOS: the session's "secondary audio should be silenced" hint. Android:
+/// `AudioManager.isMusicActive`, which counts the game's own sound too, so
+/// it is only asked once, before the game's engine starts.
+class PlatformOtherAudio implements OtherAudio {
+  Future<bool>? _android;
+
+  @override
+  Future<bool> playing() async {
+    try {
+      if (Platform.isIOS) {
+        return await AVAudioSession().secondaryAudioShouldBeSilencedHint;
+      }
+      if (Platform.isAndroid) {
+        return await (_android ??= AndroidAudioManager().isMusicActive());
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('Sound: asking for other audio failed: $e');
+    }
+    return false;
+  }
+}
+
 /// The one coin file, pitched up the chain at play time.
 const coinSoundFile = 'coin';
 
 /// The playback speed that raises a sound by [semitones].
 double semitonePitch(int semitones) => math.pow(2, semitones / 12).toDouble();
+
+/// The music bus's low-pass when open: as high as the engine's filter goes.
+const musicOpenHz = 16000.0;
 
 /// How long the music takes to fade when the Music toggle changes.
 const kMusicToggleFade = Duration(milliseconds: 300);
@@ -163,12 +215,22 @@ abstract class GameFeedback {
   /// [kCoinHapticGap] s.
   void coin();
 
-  /// Loops [file] (in `assets/audio/`) on the music bus, in place of what
-  /// plays there, fading in over [fade]. Silent while Music is off.
-  void playMusic(String file, {Duration fade = Duration.zero});
+  /// Plays [music] on the music bus in place of what plays there. A loop
+  /// fades in over [fade]; it carries on if it already plays, and waits
+  /// for a sting that plays. A sting plays at once, then the menu theme
+  /// fades in over [kMenuFadeIn]. Every cue starts unmuffled. Silent while
+  /// Music is off, during a video, or while another app plays audio.
+  void playMusic(Music music, {Duration fade = Duration.zero});
 
-  /// Fades the music out over [fade] and stops it.
+  /// Fades the music out over [fade] and stops it, and what was due.
   void stopMusic({Duration fade = Duration.zero});
+
+  /// The pause: the music low-passed and quieter, or open again.
+  void muffleMusic(bool on);
+
+  /// The biggest celebration: the rooftop fanfare, or the new-best jingle
+  /// where music can't be heard.
+  void fanfare();
 
   /// Loads every sound. Called after the first frame; nothing waits on it.
   Future<void> preload();
@@ -206,10 +268,23 @@ abstract class SoundPlayer {
 
   void stopSfxLoop(String file);
 
-  /// Loops [file] on the music bus, replacing what plays there.
-  Future<void> playLoop(String file, {Duration fade = Duration.zero});
+  /// Plays [file] (in `assets/music/`) on the music bus, once or looping,
+  /// replacing what plays there. Completes with its length in seconds once
+  /// it starts; 0 when it can't play or a newer call replaced it.
+  Future<double> playMusic(
+    String file, {
+    required bool loop,
+    Duration fade = Duration.zero,
+  });
 
-  void stopLoop({Duration fade = Duration.zero});
+  void stopMusic({Duration fade = Duration.zero});
+
+  /// Holds the music where it is (a video), or lets it go on.
+  void pauseMusic(bool paused);
+
+  /// The music bus's low-pass cutoff, gliding there over [fade]; at
+  /// [musicOpenHz] it is open.
+  void setMusicCutoff(double hz, {Duration fade = Duration.zero});
 
   void setBusVolume(
     AudioBus bus,
@@ -362,14 +437,19 @@ class RetryUntilDone {
 class FeedbackService implements GameFeedback {
   /// [settingsChanged] fires when the player's settings change, so the
   /// music fades the moment Music is toggled.
+  /// With [otherAudio], the music stays silent while another app plays
+  /// audio; nothing starts the engine before it first answers.
   FeedbackService({
     required this.settings,
     Listenable? settingsChanged,
     SoundPlayer? sounds,
+    OtherAudio? otherAudio,
     double Function()? clock,
     math.Random? random,
     void Function(double seconds, void Function() run)? schedule,
   }) : _sounds = sounds ?? SoLoudSounds(),
+       _otherAudio = otherAudio,
+       _otherApp = otherAudio != null,
        _clock = clock ?? _monotonicSeconds,
        _random = random ?? math.Random(),
        _schedule = schedule ?? _timer {
@@ -379,12 +459,14 @@ class FeedbackService implements GameFeedback {
     ];
     _sfxSetting = settings().sfx;
     _syncMusic(fade: Duration.zero);
+    _otherAudioKnown = _checkOtherAudio();
     settingsChanged?.addListener(_onSettings);
   }
 
   /// The player's current settings.
   final GameSettings Function() settings;
   final SoundPlayer _sounds;
+  final OtherAudio? _otherAudio;
   final double Function() _clock;
   final math.Random _random;
 
@@ -420,9 +502,26 @@ class FeedbackService implements GameFeedback {
     run,
   );
 
-  /// Whether the music bus was last set audible; null before the first
-  /// time.
-  bool? _musicAudible;
+  /// The music bus's level as last set; null before the first time.
+  double? _musicLevel;
+
+  /// Another app plays audio: until the first answer, assumed so.
+  bool _otherApp;
+
+  /// The first answer about other apps' audio.
+  late final Future<void> _otherAudioKnown;
+
+  /// The loop playing, or due once the sting ends.
+  Music? _loop;
+  bool _stingOn = false;
+
+  /// Each cue change counts up: a late answer for an older one is dropped.
+  int _cue = 0;
+  bool _muffled = false;
+
+  /// A reward jingle holds the music down until then.
+  bool _ducked = false;
+  double _duckUntil = double.negativeInfinity;
 
   /// The Sound effects setting as last seen.
   late bool _sfxSetting;
@@ -434,7 +533,9 @@ class FeedbackService implements GameFeedback {
 
   @override
   set muted(bool value) {
+    if (value == _muted) return;
     _muted = value;
+    _sounds.pauseMusic(value);
     _syncMusic(fade: Duration.zero);
     if (value) _stopLoops();
   }
@@ -446,11 +547,28 @@ class FeedbackService implements GameFeedback {
     _syncSfxSetting();
   }
 
+  /// The music can be heard: Music on, no video, no other app's audio.
+  bool get _musicHeard => settings().music && !_muted && !_otherApp;
+
+  /// Sets the music bus to what every reason asks of it together.
   void _syncMusic({Duration fade = kMusicToggleFade}) {
-    final audible = settings().music && !_muted;
-    if (audible == _musicAudible) return;
-    _musicAudible = audible;
-    _sounds.setBusVolume(AudioBus.music, audible ? 1 : 0, fade: fade);
+    final db =
+        kMusicLevelDb +
+        (_muffled ? kPauseMuffleDb : 0) +
+        (_ducked ? kDuckDb : 0);
+    final level = _musicHeard ? _decibels(db) : 0.0;
+    if (level == _musicLevel) return;
+    _musicLevel = level;
+    _sounds.setBusVolume(AudioBus.music, level, fade: fade);
+  }
+
+  /// Asks whether another app plays audio (the platform answers in
+  /// order, so the last answer is the newest).
+  Future<void> _checkOtherAudio() async {
+    final other = _otherAudio;
+    if (other == null) return;
+    _otherApp = await other.playing();
+    _syncMusic();
   }
 
   /// Sound effects turned off stop the loops; turned on, the press is
@@ -483,10 +601,16 @@ class FeedbackService implements GameFeedback {
   ];
 
   @override
-  Future<void> preload() => _sounds.load(allFiles);
+  Future<void> preload() async {
+    await _otherAudioKnown;
+    await _sounds.load(allFiles);
+  }
 
   @override
-  Future<void> wake() => _sounds.wake();
+  Future<void> wake() {
+    unawaited(_checkOtherAudio());
+    return _sounds.wake();
+  }
 
   @override
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
@@ -537,6 +661,25 @@ class FeedbackService implements GameFeedback {
     if (!_voices.admit(sound.priority, now, length)) return;
     _startedAt[slot] = now;
     _sounds.play(file, bus: sound.bus, pitch: pitch, volume: volume, pan: pan);
+    if (sound.ducks) _duck(now + length);
+  }
+
+  /// The music dips until [until], then comes back up.
+  void _duck(double until) {
+    if (until <= _duckUntil) return;
+    _duckUntil = until;
+    if (!_ducked) {
+      _ducked = true;
+      _syncMusic(fade: kDuckAttack);
+    }
+    _schedule(until - _clock(), _endDuck);
+  }
+
+  void _endDuck() {
+    // A later jingle holds it down longer.
+    if (!_ducked || _clock() < _duckUntil) return;
+    _ducked = false;
+    _syncMusic(fade: kDuckRelease);
   }
 
   static double _decibels(double db) => math.pow(10, db / 20).toDouble();
@@ -587,12 +730,73 @@ class FeedbackService implements GameFeedback {
   }
 
   @override
-  void playMusic(String file, {Duration fade = Duration.zero}) =>
-      unawaited(_sounds.playLoop(file, fade: fade));
+  void playMusic(Music music, {Duration fade = Duration.zero}) {
+    if (!music.loops) {
+      unawaited(_playSting(music));
+    } else if (music != _loop) {
+      _loop = music;
+      if (!_stingOn) unawaited(_playLoop(music, fade));
+    }
+  }
+
+  Future<void> _playLoop(Music music, Duration fade) async {
+    final cue = _newCue();
+    await _otherAudioKnown;
+    if (cue != _cue) return;
+    await _sounds.playMusic(music.file, loop: true, fade: fade);
+  }
+
+  /// The sting, then the loop due ([Music.menu] unless something else was
+  /// asked for meanwhile).
+  Future<void> _playSting(Music sting) async {
+    final cue = _newCue();
+    _stingOn = true;
+    _loop = Music.menu;
+    await _otherAudioKnown;
+    if (cue != _cue) return;
+    final length = await _sounds.playMusic(sting.file, loop: false);
+    if (cue != _cue) return;
+    _schedule(length, () {
+      if (cue != _cue) return;
+      _stingOn = false;
+      if (_loop case final loop?) unawaited(_playLoop(loop, kMenuFadeIn));
+    });
+  }
+
+  /// A cue change: every cue starts open, and other apps are asked again.
+  int _newCue() {
+    if (_muffled) muffleMusic(false);
+    unawaited(_checkOtherAudio());
+    return ++_cue;
+  }
 
   @override
-  void stopMusic({Duration fade = Duration.zero}) =>
-      _sounds.stopLoop(fade: fade);
+  void stopMusic({Duration fade = Duration.zero}) {
+    _cue++;
+    _loop = null;
+    _stingOn = false;
+    _sounds.stopMusic(fade: fade);
+  }
+
+  @override
+  void muffleMusic(bool on) {
+    if (on == _muffled) return;
+    _muffled = on;
+    _sounds.setMusicCutoff(
+      on ? kPauseMuffleHz : musicOpenHz,
+      fade: kPauseMuffleTime,
+    );
+    _syncMusic(fade: kPauseMuffleTime);
+  }
+
+  @override
+  void fanfare() {
+    if (_musicHeard) {
+      playMusic(Music.rooftop);
+    } else {
+      play(Sfx.newBest);
+    }
+  }
 }
 
 /// flutter_soloud, with one bus per [AudioBus] into a master limiter, in an
@@ -603,6 +807,13 @@ class FeedbackService implements GameFeedback {
 /// tried again on the next load, wake or play.
 class SoLoudSounds implements SoundPlayer {
   static const _dir = 'assets/audio';
+  static const _musicDir = 'assets/music';
+
+  /// Music never stops on a click: it fades out over at least this.
+  static const _musicCutFade = Duration(milliseconds: 30);
+
+  /// The music bus's low-pass: Butterworth, no resonant peak.
+  static const _musicFilterQ = 0.707;
 
   /// The master limiter keeps peaks under this, with no drive.
   static const _ceilingDb = -1.0;
@@ -635,6 +846,7 @@ class SoLoudSounds implements SoundPlayer {
   final _music = <String, AudioSource>{};
   final _buses = <AudioBus, Bus>{};
   bool _limiterOn = false;
+  bool _musicFilterOn = false;
 
   /// Whether the buses were unpaused; sounds routed through a paused bus
   /// are silent.
@@ -644,8 +856,10 @@ class SoLoudSounds implements SoundPlayer {
   final _volumes = {for (final b in AudioBus.values) b: 1.0};
   List<String> _files = const [];
   Future<void>? _loading;
-  ({String file, SoundHandle handle})? _loop;
-  int _loopRequest = 0;
+  ({String file, bool loop, SoundHandle handle})? _playing;
+  int _musicRequest = 0;
+  bool _musicPaused = false;
+  double _musicCutoff = musicOpenHz;
   final _clock = Stopwatch()..start();
   final _playRetry = Throttle(_playRetryGap);
 
@@ -680,6 +894,13 @@ class SoLoudSounds implements SoundPlayer {
         if (handle == null || !_soloud.getIsValidVoiceHandle(handle)) {
           _playBus(bus, b);
         }
+      }
+      if (!_musicFilterOn) {
+        final filter = _buses[AudioBus.music]!.filters.biquadFilter..activate();
+        filter.type().value = 0; // low-pass
+        filter.resonance().value = _musicFilterQ;
+        filter.frequency().value = _musicCutoff;
+        _musicFilterOn = true;
       }
     } catch (e) {
       _log('starting', e);
@@ -859,56 +1080,96 @@ class SoLoudSounds implements SoundPlayer {
     }
   }
 
-  /// [file] includes its extension; it streams from disk.
+  /// Music streams from disk: an Ogg Vorbis stream loops without a gap
+  /// (SoLoud seeks back to its start within the same mix block).
   @override
-  Future<void> playLoop(String file, {Duration fade = Duration.zero}) async {
-    final request = ++_loopRequest;
-    _endLoop(fade);
-    if (!await _startup.run()) return;
+  Future<double> playMusic(
+    String file, {
+    required bool loop,
+    Duration fade = Duration.zero,
+  }) async {
+    final request = ++_musicRequest;
+    _endMusic(fade);
+    if (!await _startup.run()) return 0;
     try {
       // Loading a file twice gives the same sound, and disposing it would
       // stop every voice of it: music sources are kept, never disposed.
       final source = _music[file] ??= await _soloud.loadAsset(
-        '$_dir/$file',
+        '$_musicDir/$file.ogg',
         mode: LoadMode.disk,
       );
       final busId = _buses[AudioBus.music]?.busId;
       // A newer request (or a stop) came while this one loaded.
-      if (request != _loopRequest || busId == null) return;
+      if (request != _musicRequest || busId == null) return 0;
       final handle = _soloud.play(
         source,
         busId: busId,
-        looping: true,
+        looping: loop,
         volume: fade == Duration.zero ? 1 : 0,
+        paused: _musicPaused,
       );
       if (fade != Duration.zero) _soloud.fadeVolume(handle, 1, fade);
-      _loop = (file: file, handle: handle);
+      _playing = (file: file, loop: loop, handle: handle);
+      return _soloud.getLength(source).inMicroseconds /
+          Duration.microsecondsPerSecond;
     } catch (e) {
       _log('playing $file', e);
+      return 0;
     }
   }
 
   @override
-  void stopLoop({Duration fade = Duration.zero}) {
-    _loopRequest++;
-    _endLoop(fade);
+  void stopMusic({Duration fade = Duration.zero}) {
+    _musicRequest++;
+    _endMusic(fade);
   }
 
-  /// Stops this loop's voice only: the source may be playing again.
-  void _endLoop(Duration fade) {
-    final loop = _loop;
-    _loop = null;
-    if (loop == null) return;
+  /// Stops this voice only: its source may be playing again.
+  void _endMusic(Duration fade) {
+    final playing = _playing;
+    _playing = null;
+    // A sting that ended has nothing to stop.
+    if (playing == null || !_soloud.getIsValidVoiceHandle(playing.handle)) {
+      return;
+    }
+    final time = fade < _musicCutFade ? _musicCutFade : fade;
     try {
-      if (fade == Duration.zero) {
-        unawaited(_soloud.stop(loop.handle).catchError((_) {}));
-      } else {
-        _soloud
-          ..fadeVolume(loop.handle, 0, fade)
-          ..scheduleStop(loop.handle, fade);
-      }
+      _soloud
+        ..fadeVolume(playing.handle, 0, time)
+        ..scheduleStop(playing.handle, time);
+      // A paused voice would hold its fade: it ends now instead.
+      if (_musicPaused) unawaited(_soloud.stop(playing.handle));
     } catch (e) {
       _log('stopping the music', e);
+    }
+  }
+
+  @override
+  void pauseMusic(bool paused) {
+    _musicPaused = paused;
+    final handle = _playing?.handle;
+    if (handle == null || !_soloud.getIsValidVoiceHandle(handle)) return;
+    try {
+      _soloud.setPause(handle, paused);
+    } catch (e) {
+      _log('pausing the music', e);
+    }
+  }
+
+  @override
+  void setMusicCutoff(double hz, {Duration fade = Duration.zero}) {
+    _musicCutoff = hz;
+    if (!_musicFilterOn) return;
+    try {
+      final frequency = _buses[AudioBus.music]!.filters.biquadFilter
+          .frequency();
+      if (fade == Duration.zero) {
+        frequency.value = hz;
+      } else {
+        frequency.fadeFilterParameter(to: hz, time: fade);
+      }
+    } catch (e) {
+      _log('filtering the music', e);
     }
   }
 
@@ -953,16 +1214,20 @@ class SoLoudSounds implements SoundPlayer {
   /// The engine was shut down under us: start again from nothing, with the
   /// music that was playing.
   Future<void> _restart() async {
-    final music = _loop?.file;
-    _loop = null;
+    final music = _playing;
+    _playing = null;
     _sources.clear();
     _lengths.clear();
     _sfxLoops.clear();
     _music.clear();
     _buses.clear();
     _limiterOn = false;
+    _musicFilterOn = false;
     _startup.reset();
     await load(_files);
-    if (music != null) await playLoop(music);
+    // A sting that was cut short isn't played again.
+    if (music != null && music.loop) {
+      await playMusic(music.file, loop: true);
+    }
   }
 }

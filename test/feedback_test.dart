@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -81,15 +82,18 @@ void main() {
     expect(sounds.busVolumes[AudioBus.music], 0);
 
     settings.value = const GameSettings();
-    expect(sounds.busVolumes[AudioBus.music], 1);
+    expect(sounds.busVolumes[AudioBus.music], musicLevel());
 
+    // A video holds the music where it is, silent.
     feedback.muted = true;
     expect(sounds.busVolumes[AudioBus.music], 0);
+    expect(sounds.musicPaused, isTrue);
     feedback.muted = false;
-    expect(sounds.busVolumes[AudioBus.music], 1);
+    expect(sounds.busVolumes[AudioBus.music], musicLevel());
+    expect(sounds.musicPaused, isFalse);
     // Sound effects off leaves the music alone.
     settings.value = const GameSettings(sfx: false);
-    expect(sounds.busVolumes[AudioBus.music], 1);
+    expect(sounds.busVolumes[AudioBus.music], musicLevel());
   });
 
   test('a failed engine start is tried again on the next call, and calls '
@@ -247,50 +251,41 @@ void main() {
     for (final f in FeedbackService.allFiles) {
       expect(File('assets/audio/$f.wav').existsSync(), isTrue, reason: f);
     }
+    for (final m in Music.values) {
+      expect(File('assets/music/${m.file}.ogg').existsSync(), isTrue);
+    }
   });
 
   group('sounds that arrive together', () {
-    late double now;
+    late FakeTime time;
     late FakeSoundPlayer sounds;
     late FeedbackService feedback;
-    late List<({double at, void Function() run})> due;
-
-    void runDue() {
-      due.sort((a, b) => a.at.compareTo(b.at));
-      while (due.isNotEmpty) {
-        final next = due.removeAt(0);
-        now = next.at;
-        next.run();
-        due.sort((a, b) => a.at.compareTo(b.at));
-      }
-    }
 
     setUp(() {
-      now = 0;
-      due = [];
-      sounds = FakeSoundPlayer(clock: () => now);
+      time = FakeTime();
+      sounds = FakeSoundPlayer(clock: () => time.now);
       feedback = FeedbackService(
         settings: () => const GameSettings(),
         sounds: sounds,
-        clock: () => now,
-        schedule: (seconds, run) => due.add((at: now + seconds, run: run)),
+        clock: () => time.now,
+        schedule: time.schedule,
       );
     });
 
     test('the same file never starts twice within kSameSoundGap', () {
       feedback.play(Sfx.crash);
-      now = kSameSoundGap / 2;
+      time.now = kSameSoundGap / 2;
       feedback.play(Sfx.crash);
-      now = kSameSoundGap + 0.01;
+      time.now = kSameSoundGap + 0.01;
       feedback.play(Sfx.crash);
       expect(sounds.played.map((p) => p.file), ['crash', 'crash']);
     });
 
     test('a power-up warning never plays twice within kPowerUpWarnGap', () {
       feedback.play(Sfx.powerUpEnding);
-      now = 0.167;
+      time.now = 0.167;
       feedback.play(Sfx.powerUpEnding);
-      now = kPowerUpWarnGap + 0.01;
+      time.now = kPowerUpWarnGap + 0.01;
       feedback.play(Sfx.powerUpEnding);
       expect(sounds.played, hasLength(2));
     });
@@ -303,7 +298,7 @@ void main() {
       feedback.play(Sfx.mission);
       feedback.coin();
       expect(sounds.played.map((p) => p.file), ['coin']);
-      runDue();
+      time.runDue();
       expect(sounds.played.map((p) => p.file), [
         'coin',
         'trophy',
@@ -321,11 +316,181 @@ void main() {
       }
 
       // One that comes a little after still keeps the gap.
-      now += 0.05;
+      time.now += 0.05;
       feedback.play(Sfx.zone);
-      runDue();
+      time.runDue();
       expect(sounds.played.last.file, 'zone');
       expect(sounds.played.last.at, closeTo(4 * kJingleGap, 1e-9));
     });
   });
+
+  group('music', () {
+    late FakeTime time;
+    late FakeSoundPlayer sounds;
+    late ValueNotifier<GameSettings> settings;
+    late FakeOtherAudio other;
+    late FeedbackService feedback;
+
+    setUp(() {
+      time = FakeTime();
+      sounds = FakeSoundPlayer(clock: () => time.now);
+      settings = ValueNotifier(const GameSettings());
+      other = FakeOtherAudio();
+      feedback = FeedbackService(
+        settings: () => settings.value,
+        settingsChanged: settings,
+        sounds: sounds,
+        otherAudio: other,
+        clock: () => time.now,
+        schedule: time.schedule,
+      );
+    });
+
+    ({String file, bool loop, Duration fade}) menu(Duration fade) =>
+        (file: Music.menu.file, loop: true, fade: fade);
+
+    test('a sting plays once, then the menu theme fades in from its start; '
+        'the menu asked for meanwhile waits, one already on carries on, '
+        'and CLIMB! stops it all', () async {
+      feedback.playMusic(Music.menu, fade: kMenuFadeIn);
+      await pumpEventQueue();
+      feedback.playMusic(Music.menu, fade: kQuitFadeIn);
+      await pumpEventQueue();
+      expect(sounds.music, [menu(kMenuFadeIn)]);
+
+      feedback.stopMusic(fade: kClimbFadeOut);
+      feedback.playMusic(Music.gameOver);
+      await pumpEventQueue();
+      // HOME during the sting: the theme still waits for its end.
+      feedback.playMusic(Music.menu, fade: kQuitFadeIn);
+      await pumpEventQueue();
+      expect(sounds.music.skip(1), [
+        null,
+        (file: Music.gameOver.file, loop: false, fade: Duration.zero),
+      ]);
+      time.runDue(until: sounds.musicLength - 0.01);
+      expect(sounds.music, hasLength(3));
+      time.runDue();
+      await pumpEventQueue();
+      expect(sounds.music.last, menu(kMenuFadeIn));
+
+      // PLAY AGAIN during a sting: nothing follows it.
+      feedback.playMusic(Music.rooftop);
+      await pumpEventQueue();
+      feedback.stopMusic(fade: kClimbFadeOut);
+      time.runDue();
+      await pumpEventQueue();
+      expect(sounds.music.last, isNull);
+    });
+
+    test('the pause muffles the music and resuming opens it; a new cue '
+        'always starts open', () async {
+      feedback.muffleMusic(true);
+      expect(sounds.musicCutoff, kPauseMuffleHz);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kPauseMuffleDb), 1e-9),
+      );
+      feedback.muffleMusic(false);
+      expect(sounds.musicCutoff, musicOpenHz);
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+
+      // Quitting from the pause.
+      feedback
+        ..muffleMusic(true)
+        ..playMusic(Music.menu, fade: kQuitFadeIn);
+      expect(sounds.musicCutoff, musicOpenHz);
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+    });
+
+    test('reward jingles duck the music until the last one ends; coins '
+        'never do', () {
+      sounds.length = 1;
+      feedback.coin();
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+
+      feedback.play(Sfx.reward);
+      time.runDue(until: 0.5);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kDuckDb), 1e-9),
+      );
+      // A second one holds it down past the first's end.
+      feedback.play(Sfx.trophy);
+      time.runDue(until: 1.2);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kDuckDb), 1e-9),
+      );
+      time.runDue();
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+    });
+
+    test("another app's audio keeps the music silent and the effects "
+        'playing; nothing starts before the first answer; asked again at '
+        'each cue and on resume', () async {
+      final answer = Completer<void>();
+      other = FakeOtherAudio(isPlaying: true, hold: answer);
+      final sounds = FakeSoundPlayer();
+      final feedback = FeedbackService(
+        settings: () => settings.value,
+        sounds: sounds,
+        otherAudio: other,
+        clock: () => time.now,
+        schedule: time.schedule,
+      );
+      // Silent from the start; the engine waits for the answer.
+      expect(sounds.busVolumes[AudioBus.music], 0);
+      final preloaded = feedback.preload();
+      feedback.playMusic(Music.menu, fade: kMenuFadeIn);
+      await pumpEventQueue();
+      expect(sounds.loads, 0);
+      expect(sounds.music, isEmpty);
+      answer.complete();
+      await preloaded;
+      await pumpEventQueue();
+      expect(sounds.loads, 1);
+      expect(sounds.music, [menu(kMenuFadeIn)]);
+      expect(sounds.busVolumes[AudioBus.music], 0);
+      feedback.play(Sfx.crash);
+      expect(sounds.played.map((p) => p.file), ['crash']);
+      // The fanfare falls back to the jingle.
+      feedback.fanfare();
+      time.runDue();
+      expect(sounds.music.where((m) => m?.file == Music.rooftop.file), isEmpty);
+
+      final asked = other.asked;
+      other.isPlaying = false;
+      feedback.stopMusic();
+      feedback.playMusic(Music.menu, fade: kQuitFadeIn);
+      await pumpEventQueue();
+      expect(other.asked, asked + 1);
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+
+      other.isPlaying = true;
+      await feedback.wake();
+      await pumpEventQueue();
+      expect(other.asked, asked + 2);
+      expect(sounds.busVolumes[AudioBus.music], 0);
+    });
+
+    test('the fanfare is music while Music is on, the new-best jingle while '
+        'it is off', () async {
+      await pumpEventQueue();
+      feedback.fanfare();
+      await pumpEventQueue();
+      expect(sounds.music.single?.file, Music.rooftop.file);
+      expect(sounds.played, isEmpty);
+
+      settings.value = const GameSettings(music: false);
+      expect(sounds.busVolumes[AudioBus.music], 0);
+      feedback.fanfare();
+      time.runDue();
+      expect(sounds.played.map((p) => p.file), [Sfx.newBest.file]);
+    });
+  });
 }
+
+/// The music bus at its level, [db] from it.
+double musicLevel([double db = 0]) =>
+    math.pow(10, (kMusicLevelDb + db) / 20).toDouble();
