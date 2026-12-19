@@ -247,20 +247,33 @@ class _UpgradesTab extends StatelessWidget {
   final Progress progress;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.fromLTRB(
-      24,
-      0,
-      24,
-      MediaQuery.paddingOf(context).bottom + 24,
-    ),
-    children: [
-      for (final (i, t) in UpgradeTrack.values.indexed) ...[
-        if (i > 0) const SizedBox(height: 12),
-        _UpgradeCard(game: game, track: t, progress: progress),
+  Widget build(BuildContext context) {
+    // The "Need N more" line is kept on every card only while one of them
+    // shows it, so the cards stay equal without an empty line on each.
+    final anyShort = UpgradeTrack.values.any((t) {
+      final price = upgradeCost(progress.upgradeLevel(t));
+      return price != null && price > progress.coins;
+    });
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      children: [
+        for (final (i, t) in UpgradeTrack.values.indexed) ...[
+          if (i > 0) const SizedBox(height: 12),
+          _UpgradeCard(
+            game: game,
+            track: t,
+            progress: progress,
+            reserveCaption: anyShort,
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 class _UpgradeCard extends StatefulWidget {
@@ -268,11 +281,15 @@ class _UpgradeCard extends StatefulWidget {
     required this.game,
     required this.track,
     required this.progress,
+    required this.reserveCaption,
   });
 
   final LadderRushGame game;
   final UpgradeTrack track;
   final Progress progress;
+
+  /// Keeps the "Need N more" line's room even when this card hides it.
+  final bool reserveCaption;
 
   @override
   State<_UpgradeCard> createState() => _UpgradeCardState();
@@ -354,18 +371,18 @@ class _UpgradeCardState extends State<_UpgradeCard> {
               color: Palette.uiInk.withValues(alpha: 0.7),
             ),
           ),
-          // Its line is kept when hidden, so every card is as tall.
-          Visibility.maintain(
-            visible: price != null && !affordable,
-            child: Text(
-              'Need ${formatCount(short)} more',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: Palette.uiInk.withValues(alpha: 0.6),
+          if (widget.reserveCaption)
+            Visibility.maintain(
+              visible: price != null && !affordable,
+              child: Text(
+                'Need ${formatCount(short)} more',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Palette.uiInk.withValues(alpha: 0.6),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
