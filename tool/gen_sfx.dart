@@ -42,6 +42,7 @@ void main() {
     'buzz': _buzz(),
     'crackle': _noise(0.05, from: 0.9, to: 0.5, peak: 0.2),
     'trophy': _arpeggio([659.3 * 1.2, 880.0 * 1.2], 0.1, peak: 0.5),
+    'duck_now': _duckNow(),
   };
   // The coin rises one semitone per coin in a quick chain.
   for (var step = 0; step <= 12; step++) {
@@ -213,10 +214,45 @@ List<double> _closeCall() {
   return out;
 }
 
+/// A pigeon arrives: a quick wing flutter, then a low "coo-coo" with a
+/// warble, so it reads on a phone speaker. Its own noise source, so the
+/// other sounds stay the same.
 List<double> _pigeonWarn() {
-  final out = _silence(0.24);
-  _mix(out, _sweep(1800, 2300, 0.07, peak: 0.3));
-  _mix(out, _sweep(1900, 2400, 0.07, peak: 0.3), (0.12 * _rate).round());
+  final out = _silence(0.5);
+  final rng = math.Random(11);
+  // Flutter: three short bursts of filtered noise.
+  for (var b = 0; b < 3; b++) {
+    final at = (b * 0.045 * _rate).round();
+    var y = 0.0;
+    for (var i = 0; i < (0.035 * _rate).round(); i++) {
+      final t = i / _rate;
+      y += 0.35 * ((rng.nextDouble() * 2 - 1) - y);
+      if (at + i < out.length) out[at + i] += y * _env(t, 0.035) * 0.9;
+    }
+  }
+  // Coo-coo: two warbling notes, the second lower.
+  for (final (start, from, to) in [(0.14, 520.0, 460.0), (0.3, 470.0, 390.0)]) {
+    const length = 0.16;
+    final at = (start * _rate).round();
+    var phase = 0.0;
+    for (var i = 0; i < (length * _rate).round(); i++) {
+      final t = i / _rate;
+      final f = from + (to - from) * (t / length) + 18 * _sine(t * 28);
+      phase += f / _rate;
+      final v = (_softSquare(phase) * 0.6 + _sine(phase * 2) * 0.25) *
+          _env(t, length, attack: 0.02) *
+          0.5;
+      if (at + i < out.length) out[at + i] += v;
+    }
+  }
+  return out;
+}
+
+/// The duck sign pops: a short bright blip falling a fifth, "down!".
+List<double> _duckNow() {
+  final out = _silence(0.2);
+  _mix(out, _bell(1174.7, 0.09, peak: 0.5));
+  _mix(out, _bell(784.0, 0.13, peak: 0.5), (0.06 * _rate).round());
   return out;
 }
 
