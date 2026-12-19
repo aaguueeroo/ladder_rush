@@ -213,6 +213,42 @@ const double kPotStartFall = 120;
 const double kPotFallAcceleration = 900;
 const double kPotMaxFall = 420;
 
+/// The pigeon's warning, from its row reaching the top of the screen to
+/// its launch: it glides in for [kPigeonGlideTime], hovers, and pulls back
+/// for the last [kPigeonWindupTime]. Then it flies at [kPigeonFlySpeed]
+/// (units/s). Its timing to each ladder must stay what players learned:
+/// near 1.25 s, middle 1.6 s, far 2.0 s after it appears.
+const double kPigeonWarnTime = 1.1;
+const double kPigeonGlideTime = 0.25;
+const double kPigeonWindupTime = 0.15;
+const double kPigeonFlySpeed = 300;
+
+/// The pigeon's centre in screen x, for a pigeon from the left (mirrored
+/// from the right): where it starts, hovers, and launches from. At the
+/// hover x its beak stays left of the near ladder's left rail.
+const double kPigeonStartX = -40;
+const double kPigeonHoverX = 18;
+const double kPigeonLaunchX = 10;
+
+/// The pigeon's hit box, and the scale it is drawn at around its centre.
+const double kPigeonWidth = 36;
+const double kPigeonHeight = 22;
+const double kPigeonArtScale = 1.25;
+
+/// Seconds the pigeon takes to cross the climber: the bird's and the
+/// climber's widths at [kPigeonFlySpeed].
+const double kPigeonCrossTime = (kPigeonWidth + kPlayerWidth) / kPigeonFlySpeed;
+
+/// Two 60 Hz frames to spare, so a duck judged long enough really is,
+/// whatever the frame steps.
+const double kPigeonDuckMargin = 2 / 60;
+
+/// A pigeon's duck sign shows once it reaches the climber within this many
+/// seconds (and their current duck won't last until it has crossed them):
+/// a duck started from then on still covers the whole crossing.
+const double kPigeonDuckSignTime =
+    kDuckTime - kPigeonCrossTime - kPigeonDuckMargin;
+
 /// Shutters swing open once they are this fraction of the screen above
 /// the climber.
 const double kShutterOpenScreenFraction = 0.55;

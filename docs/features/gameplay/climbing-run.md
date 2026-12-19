@@ -2,7 +2,7 @@
 type: feature
 project: Ladder Rush
 tags: [feature, project/ladder-rush]
-status: shipped
+status: needs-review
 updated: 2026-12-19
 ---
 
@@ -14,7 +14,7 @@ The core run: the climber goes up an infinite building on three ladders, the sco
 
 **Controls.** Swipe left/right: change ladder. Swipe up: jump (clears missing rungs). Swipe down: duck (pigeons pass over). Keyboard on simulator: arrows / WASD, Space, P.
 
-**Obstacles** (generation rules in `lib/game/spawner.dart`, tested): shutters, AC units and balconies block one ladder (never all three in a row); missing rungs; a neighbour leans out, flashes a warning and drops a flower pot down that ladder; a pigeon flashes a warning at the edge, then crosses all three ladders at head height.
+**Obstacles** (generation rules in `lib/game/spawner.dart`, tested): shutters, AC units and balconies block one ladder (never all three in a row); missing rungs; a neighbour leans out, flashes a warning and drops a flower pot down that ladder; a pigeon glides in at the screen edge and hovers there with a warning, then crosses all three ladders at head height.
 
 **Pickups.** Coins. The rocket charges from coins collected during the run (`coinsForBoost`, 25 at upgrade level 0). Helmet absorbs one hit. Magnet pulls nearby coins. Rocket: fast, invulnerable climbing that smashes obstacles. Durations and charge come from the upgrade levels (see [[shop]]).
 
@@ -39,7 +39,7 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 
 **Readable hazards (fairness at any speed):**
 - The pot thrower times its throw by time-to-impact, not a fixed timer: it throws when the pot would reach the climber in **0.85 s** at the current speed, with a 0.5 s windup pose before. During the windup a red column (`#E53935` at 15%) marks the target ladder down to the bottom of the screen, with a pulsing landing ring at the climber's height.
-- The pigeon's warning shows a dotted flight line at head height across the screen.
+- The pigeon is visible for its whole warning: it glides in at the edge of the screen, hovers flapping at head height for about 1 s with a warning sign above it, while a red band marks its flight line across the screen; then it flies across. A "duck" ↓ sign pops up beside the climber at the moment a duck would still cover the whole crossing. It reaches the near ladder about 1.25 s after it appears (middle 1.6 s, far 2.0 s), as before.
 - Warnings pulse (scale 0.9–1.15, 2.5 Hz), never blink faster than 3 times a second.
 - Shutters are drawn closed until they are 55% of the screen above the climber, then swing open (180 ms), telling you the ladder just got blocked.
 - Missing rungs show a dark hole between the rails and a small "jump" ↑ sign one floor below.
@@ -191,7 +191,17 @@ These apply to the code-drawn art now and to the PNGs later (`docs/ASSETS.md`). 
 - **Pot windup:**
   - a red column (`#E53935` at 15%, 40 wide, centred on the target ladder) from the window down to the screen bottom, fading in over 150 ms;
   - a landing ring at the climber's height: an ellipse 30 × 10, a 3 stroke in `#E53935` at 50%, scaling 0.6↔1.0 at 2.5 Hz.
-- **Pigeon warning:** a dotted line at head height across the whole width (`warning` at 45%, dots of radius 3 every 14), drawn behind the climber. The pigeon gets the ink outline and a white eye ring (radius 2.5).
+- **Pigeon** (positions in screen x for a pigeon from the left; from the right, mirror them: x → 400 − x). Its tuning numbers move to `config.dart` (`kPigeonWarnTime`, `kPigeonFlySpeed`, …).
+  - **The bird:** drawn at **1.25×** around its centre (hit box unchanged, 36 × 22), so the drawn body (about 38 × 21) is no longer smaller than the hit box. Body and head `pigeon #D5DBE8`, wing `pigeonWing #9AA4BA` (both values change), neck `pigeonNeck` and the `warning` beak kept, white eye ring (radius 2.5) kept. The ink outline and hazard shadow as every hazard, scaled with it (so the outline reads about 3 wide). Pale body with an ink outline: the body stands out on the dark facades (glass 4.2:1, concrete 3.4:1, scaffold 9.4:1), the outline on the light ones (sandstone 8:1, brick 4.2:1, lit windows).
+  - **Warning, `kPigeonWarnTime` 1.1 s** (was 0.9; it starts as now, when the pigeon's row reaches the top of the screen, with `pigeonWarn`):
+    1. 0–0.25 s, **glide in:** the centre moves from x −40 to x **18** (`easeOutCubic`), wings flapping.
+    2. 0.25–0.95 s, **hover:** at x 18, flapping (the existing `sin(t × 22)`), bobbing with the head height as now. The beak tip (about x 52) stays left of the near ladder's left rail (x 56).
+    3. 0.95–1.1 s, **wind-up:** it pulls back to x **10** (`easeIn`), the tell that it's about to go.
+    4. At 1.1 s it **launches** from x 10 at **300 u/s**, as now. It reaches the near ladder 0.14 s later (1.24 s after it appeared; was 1.21), the middle 1.62 s (was 1.57), the far 1.99 s (was 1.97).
+  - **Warning sign:** the warning triangle (pulsing as all warnings) above the bird, centred at (x 24, 46 above the flight line), during the warning only; it fades out over 100 ms at launch.
+  - **Flight band** (the horizontal twin of the pot's red column; replaces the dotted line): the whole screen width, **30 tall**, centred on the flight line, `danger #E53935` at **15%**, with a 2-wide line along its top and bottom edges in `danger` at **50%**, so it reads on the dark facades too. It fades in over 150 ms when the warning starts, follows the head height with the bird, stays during the flight, and fades out over 150 ms once the bird's hit box has fully passed the climber's. Always drawn behind the climber (also after launch, when the bird itself goes over the climber).
+  - **Duck sign** (the jump sign's twin: `warning` rounded square 22, radius 5, 2 ink border, an ink ↓ drawn like the jump sign's ↑ upside down, 3 wide): centred on the flight line, **48** from the climber's centre on the side away from the bird, following the climber when they change ladder. It appears when the bird's time to reach the climber's ladder (the remaining warning plus the flight to the overlap, recomputed every frame) is **≤ `kDuckTime` − (36 + 34) / 300 − 2 / 60 ≈ 0.38 s** (`kPigeonDuckSignTime`; the two 60 Hz frames absorb frame steps) **and** the climber's current duck, if any, won't last until the bird has fully crossed them (with the same 2 frames to spare): ducking right then always dodges it. Pop-in: scale 0.6→1, 120 ms `easeOutBack`. It fades out over 100 ms once a duck covers the crossing or the bird reaches them. Each pigeon can have its own sign, but only one shows at a time: the earliest-arriving pigeon that still needs a duck (on a tie, the first spawned). With two pigeons at once (Pigeon Parade), a duck at the first sign may end before the second bird has crossed: then the second sign shows, meaning "duck again" (a swipe down while ducking restarts the duck); when one duck covers both, only one sign shows.
+  - **Reduce motion:** the wings stay raised (no flapping); the glide in, the wind-up and the flight still move (they are the mechanic); the duck sign fades in (100 ms) instead of popping. The band and the duck sign never pulse.
 - **Warning triangles:** pulse (scale 0.9↔1.15 and alpha 0.7↔1.0, sine, 2.5 Hz) instead of blinking.
 
 **The climber**
@@ -319,6 +329,14 @@ The short names for the stats are in [[settings-and-sound]].
 
 Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
 
+![Pigeon about to cross: red band, duck sign beside the climber](screens/climbing-run-pigeon-duck-sign.png)
+
+Pigeon about to cross on brick: the red flight band and the ↓ duck sign beside the climber. iPhone 17 Pro Max, iOS simulator.
+
+![Pigeon hovering at the edge on the night facade](screens/climbing-run-pigeon-night.png)
+
+Pigeon hovering at the left edge on the night facade, with its warning sign and the red band. iPhone 17 Pro Max, iOS simulator.
+
 
 ## How to test
 
@@ -327,6 +345,7 @@ Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
 - Dodge a blocker late: "CLOSE CALL!" pops and coins go up by 2; a second one within 4 s shows "×2".
 - Die with 200+ coins: Second Wind appears, accept it, the countdown runs, the run continues with nothing on top of the climber; die again: game over directly.
 - Pause and resume: 3-2-1 before moving.
+- Design: pigeons, from both sides, on every facade (debug start at 0, 400, 900, 1,600 and 2,600 m): the bird is plainly visible at the edge for its whole warning, the red band crosses the screen at head height, the duck sign pops beside the climber about 0.4 s before the bird reaches them and ducking right then always dodges; ducking at the first sight of the bird is too early (the duck ends before it arrives). The hovering bird never overlaps the near ladder or the climber on it. The tutorial's pigeon step still slows down, prompts and passes; the Pigeon Parade glyph still reads on its chip.
 - Design: no warning blinks faster than 3 times a second. At top speed (debug start at 2,500 m) the pot's red column shows at least 0.85 s before impact.
 - Design: hazards have an ink outline and a shadow; decoration has neither. Rungs stay visible over lit windows.
 - Design: two banners never overlap. The mission toast and a banner can show together without covering each other or the climber.
@@ -347,5 +366,6 @@ Run HUD: zone banner, coins, NEW BEST chip. iPhone 18 Pro, iOS simulator.
 - Debug builds can start high: `flutter run --dart-define=START_METERS=390`.
 - Feeds [[missions-and-rank]] (run stats and events) and [[settings-and-sound]] (every sound and haptic goes through the feedback service).
 - Warnings pulse rather than blink because of photosensitivity (no more than 3 flashes a second).
+- The pigeon's timing to each ladder is kept within 0.05 s of what it was, so close calls, the spawner's row spacing and the tutorial don't change: the bird is now visible during the warning instead of off screen, and the warning grew by the 0.2 s it spends gliding in. The duck sign comes late on purpose: a duck lasts 0.65 s and the crossing 0.23 s, so ducking earlier than 0.42 s before the bird arrives fails; the sign is the "now", the bird and the band are the "get ready".
 - The mission toast has its own slot instead of using the `BannerQueue`, so a zone banner never delays it and it never covers the 30% banner line.
 - The Second Wind ring doesn't time out with a screen reader on: timing must be adjustable for those players.

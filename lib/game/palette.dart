@@ -72,14 +72,14 @@ abstract final class Palette {
   static const pot = Color(0xFFD9734E);
   static const potRim = Color(0xFFB85A3A);
   static const soil = Color(0xFF5D4037);
-  static const pigeon = Color(0xFF8D96A8);
+  static const pigeon = Color(0xFFD5DBE8);
   static const pigeonNeck = Color(0xFF6FB59A);
   static const warning = Color(0xFFFFD23F);
   static const gapStripe = Color(0xD9FFD23F);
   static const acDrip = Color(0xAA6EC6FF);
   static const potThrowerRoom = Color(0xFF1B2733);
   static const potThrowerHair = Color(0xFF9E9E9E);
-  static const pigeonWing = Color(0xFF6C7486);
+  static const pigeonWing = Color(0xFF9AA4BA);
   static const danger = Color(0xFFE53935);
 
   /// Hard drop shadow under hazards (never under decoration).
