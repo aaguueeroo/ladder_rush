@@ -10,6 +10,7 @@ import 'services/feedback.dart';
 import 'services/online_leaderboard.dart';
 import 'services/progress_repository.dart';
 import 'services/score_repository.dart';
+import 'ui/design.dart';
 import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/menu_overlay.dart';
@@ -26,10 +27,13 @@ void main() {
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
   );
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  final progress = ProgressStore(LocalProgressRepository());
   runApp(
     LadderRushApp(
       scores: LocalScoreRepository(),
-      progress: ProgressStore(LocalProgressRepository()),
+      progress: progress,
+      feedback: FeedbackService(settings: () => progress.value.settings),
+      online: GamesServicesLeaderboard(),
     ),
   );
 }
@@ -39,25 +43,76 @@ class LadderRushApp extends StatelessWidget {
     super.key,
     required this.scores,
     required this.progress,
+    required this.feedback,
+    required this.online,
   });
 
   final ScoreRepository scores;
   final ProgressStore progress;
+  final GameFeedback feedback;
+  final OnlineLeaderboard online;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Ladder Rush',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, fontFamily: null),
-    home: GameScreen(scores: scores, progress: progress),
+    // Above the navigator, so dialogs get them too.
+    builder: (context, child) => FeedbackScope(
+      feedback: feedback,
+      child: _ReduceMotionScope(
+        progress: progress,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: kPanelMaxTextScale,
+          child: child!,
+        ),
+      ),
+    ),
+    home: GameScreen(
+      scores: scores,
+      progress: progress,
+      feedback: feedback,
+      online: online,
+    ),
+  );
+}
+
+/// Merges the player's reduce-motion setting into the system's, so every
+/// widget reads one flag ([reduceMotionOf]).
+class _ReduceMotionScope extends StatelessWidget {
+  const _ReduceMotionScope({required this.progress, required this.child});
+
+  final ProgressStore progress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: progress,
+    child: child,
+    builder: (context, p, child) {
+      final media = MediaQuery.of(context);
+      final reduce = media.disableAnimations || p.settings.reduceMotion;
+      return MediaQuery(
+        data: media.copyWith(disableAnimations: reduce),
+        child: child!,
+      );
+    },
   );
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.scores, required this.progress});
+  const GameScreen({
+    super.key,
+    required this.scores,
+    required this.progress,
+    required this.feedback,
+    required this.online,
+  });
 
   final ScoreRepository scores;
   final ProgressStore progress;
+  final GameFeedback feedback;
+  final OnlineLeaderboard online;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -67,8 +122,8 @@ class _GameScreenState extends State<GameScreen> {
   late final LadderRushGame _game = LadderRushGame(
     scores: widget.scores,
     progress: widget.progress,
-    feedback: FeedbackService(settings: () => widget.progress.value.settings),
-    online: GamesServicesLeaderboard(),
+    feedback: widget.feedback,
+    online: widget.online,
   );
 
   /// Game Center / Play Games sign-in waits until the menu has settled, so
