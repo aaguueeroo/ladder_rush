@@ -55,6 +55,12 @@ final _warningFill = AlphaRamp.of(Palette.warning);
 final _ink = AlphaRamp.of(Palette.uiInk);
 final _vapour = AlphaRamp.of(Palette.uiCream);
 
+/// The red target marks (the pot's column, the pigeon's band): fill and
+/// edge opacity, and how long they take to fade in or out.
+const _targetFillAlpha = 0.15;
+const _targetEdgeAlpha = 0.5;
+const _targetFadeTime = 0.15;
+
 /// 0.9 to 1.15 and back at [kWarningPulseHz]: warnings pulse, never blink.
 double _pulse(double t, double lo, double hi) =>
     lo + (hi - lo) * (0.5 + 0.5 * math.sin(t * kWarningPulseHz * 2 * math.pi));
@@ -588,17 +594,17 @@ class PotThrower extends Entity {
   /// The red column down the target ladder and the landing ring at the
   /// climber's height.
   void _drawTarget(Canvas canvas, double windup) {
-    final fadeIn = math.min(1.0, windup / 0.15);
+    final fadeIn = math.min(1.0, windup / _targetFadeTime);
     final toBottom = game.viewHeight - screenY;
     if (toBottom > 0) {
       canvas
         ..save()
         ..scale(1, toBottom)
-        ..drawRect(_column, _fill(_danger.at(0.15 * fadeIn)))
+        ..drawRect(_column, _fill(_danger.at(_targetFillAlpha * fadeIn)))
         ..restore();
     }
     final ring = _pulse(game.elapsed, 0.6, 1.0);
-    _ringPaint.color = _danger.at(0.5 * fadeIn);
+    _ringPaint.color = _danger.at(_targetEdgeAlpha * fadeIn);
     canvas
       ..save()
       ..translate(0, game.playerScreenY - screenY)
@@ -787,10 +793,6 @@ class Pigeon extends Entity with Hazard {
   /// seconds it has been fading out, or null while it isn't.
   double? _signAge;
   double? _signFade;
-  double _signShownAt = 0;
-
-  /// Once the climber ducks or the bird reaches them, the sign is done.
-  bool _signDone = false;
 
   PigeonBand? _band;
 
@@ -874,27 +876,29 @@ class Pigeon extends Entity with Hazard {
     super.update(dt);
   }
 
-  void _updateDuckSign(double dt) {
+  /// Whether ducking now is the climber's way out: the bird arrives
+  /// within [kPigeonDuckSignTime] and their current duck, if any, ends
+  /// before it has crossed them.
+  bool get needsDuck {
+    if (!_active || isRemoving) return false;
     final t = timeToReach;
-    if (t <= 0 || showsDuckSign && game.player.lastDuckAt >= _signShownAt) {
-      _signDone = true;
-    }
-    final wanted = !_signDone && t <= kPigeonDuckSignTime;
+    if (t <= 0 || t > kPigeonDuckSignTime) return false;
+    return game.player.duckTime < t + kPigeonCrossTime + kPigeonDuckMargin;
+  }
+
+  void _updateDuckSign(double dt) {
+    final wanted = needsDuck && _arrivesFirst(timeToReach);
     final age = _signAge;
     if (age == null) {
-      // With two pigeons at once, only the first to arrive has a sign.
-      if (wanted && !_arrivesFirst(t)) _signDone = true;
-      if (wanted && !_signDone) {
-        _signAge = 0;
-        _signFade = null;
-        _signShownAt = game.elapsed;
-      }
+      if (wanted) _signAge = 0;
       return;
     }
     _signAge = age + dt;
     final fade = _signFade;
-    if (fade == null) {
-      if (!wanted) _signFade = 0;
+    if (wanted) {
+      _signFade = null;
+    } else if (fade == null) {
+      _signFade = 0;
     } else if (fade + dt >= _signFadeTime) {
       _signAge = _signFade = null;
     } else {
@@ -902,17 +906,17 @@ class Pigeon extends Entity with Hazard {
     }
   }
 
-  /// No other pigeon reaches the climber before this one: with two at
-  /// once, only the first has a duck sign.
+  /// No other pigeon that still needs a duck reaches the climber before
+  /// this one: only one duck sign shows at a time, the most urgent (on a
+  /// tie, the one added first).
   bool _arrivesFirst(double t) {
+    var before = true;
     for (final e in game.world.children.query<Entity>()) {
-      if (e is Pigeon &&
-          e != this &&
-          e._active &&
-          !e.isRemoving &&
-          e.timeToReach > 0 &&
-          e.timeToReach < t) {
-        return false;
+      if (e == this) {
+        before = false;
+      } else if (e is Pigeon && e.needsDuck) {
+        final other = e.timeToReach;
+        if (other < t || before && other == t) return false;
       }
     }
     return true;
@@ -988,10 +992,9 @@ class PigeonBand extends Entity {
   /// Seconds since it started fading out, or null before.
   double? _fading;
 
-  static const _fadeTime = 0.15;
   static const _height = 30.0;
   static const _edge = 2.0;
-  static const _fill = Rect.fromLTWH(0, -_height / 2, kDesignWidth, _height);
+  static const _area = Rect.fromLTWH(0, -_height / 2, kDesignWidth, _height);
   static const _top = Rect.fromLTWH(0, -_height / 2, kDesignWidth, _edge);
   static const _bottom = Rect.fromLTWH(
     0,
@@ -1012,8 +1015,8 @@ class PigeonBand extends Entity {
   /// 0 to 1: fading in, then out once the bird has passed the climber.
   double get opacity {
     final fading = _fading;
-    final fadeIn = math.min(1.0, _age / _fadeTime);
-    return fading == null ? fadeIn : fadeIn * (1 - fading / _fadeTime);
+    final fadeIn = math.min(1.0, _age / _targetFadeTime);
+    return fading == null ? fadeIn : fadeIn * (1 - fading / _targetFadeTime);
   }
 
   @override
@@ -1023,7 +1026,7 @@ class PigeonBand extends Entity {
       final fading = _fading;
       if (fading != null) {
         _fading = fading + dt;
-        if (_fading! >= _fadeTime) removeFromParent();
+        if (_fading! >= _targetFadeTime) removeFromParent();
       } else if (pigeon.hasPassedClimber) {
         _fading = 0;
       }
@@ -1036,10 +1039,10 @@ class PigeonBand extends Entity {
   void render(Canvas canvas) {
     final o = opacity;
     if (o <= 0) return;
-    final edge = _paint..color = _danger.at(0.5 * o);
+    final edge = _paint..color = _danger.at(_targetEdgeAlpha * o);
     canvas
       ..drawRect(_bottom, edge)
       ..drawRect(_top, edge)
-      ..drawRect(_fill, _paint..color = _danger.at(0.15 * o));
+      ..drawRect(_area, _paint..color = _danger.at(_targetFillAlpha * o));
   }
 }

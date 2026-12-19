@@ -235,12 +235,19 @@ const double kPigeonWidth = 36;
 const double kPigeonHeight = 22;
 const double kPigeonArtScale = 1.25;
 
-/// The duck sign shows once the pigeon reaches the climber within this
-/// many seconds: a duck started from then on still covers the whole
-/// crossing (the bird's and the climber's widths at [kPigeonFlySpeed]),
-/// with two 60 Hz frames to spare for frame steps.
+/// Seconds the pigeon takes to cross the climber: the bird's and the
+/// climber's widths at [kPigeonFlySpeed].
+const double kPigeonCrossTime = (kPigeonWidth + kPlayerWidth) / kPigeonFlySpeed;
+
+/// Two 60 Hz frames to spare, so a duck judged long enough really is,
+/// whatever the frame steps.
+const double kPigeonDuckMargin = 2 / 60;
+
+/// A pigeon's duck sign shows once it reaches the climber within this many
+/// seconds (and their current duck won't last until it has crossed them):
+/// a duck started from then on still covers the whole crossing.
 const double kPigeonDuckSignTime =
-    kDuckTime - (kPigeonWidth + kPlayerWidth) / kPigeonFlySpeed - 2 / 60;
+    kDuckTime - kPigeonCrossTime - kPigeonDuckMargin;
 
 /// Shutters swing open once they are this fraction of the screen above
 /// the climber.

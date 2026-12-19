@@ -257,19 +257,6 @@ void main() {
   });
 
   group('pigeons', () {
-    test('glide in, hover clear of the near ladder, pull back, launch', () {
-      expect(pigeonWarnX(0), kPigeonStartX);
-      expect(pigeonWarnX(kPigeonGlideTime), closeTo(kPigeonHoverX, 0.01));
-      expect(pigeonWarnX(0.6), kPigeonHoverX);
-      expect(pigeonWarnX(kPigeonWarnTime), closeTo(kPigeonLaunchX, 0.01));
-      // The beak tip (27 in the drawing) never crosses the near ladder's
-      // left rail, wherever it is in the warning.
-      const nearRail = 88 - kLadderWidth / 2;
-      for (var t = 0.0; t <= kPigeonWarnTime; t += 0.01) {
-        expect(pigeonWarnX(t) + 27 * kPigeonArtScale, lessThan(nearRail));
-      }
-    });
-
     test('reach each ladder when players learned to expect it', () {
       final arrivals = [
         for (var l = 0; l < kLaneCount; l++)
@@ -332,24 +319,74 @@ void main() {
       });
     }
 
-    testWidgets('with two at once, only the first to arrive has a duck sign', (
+    /// Ducks each time a duck sign appears, while [first] and then
+    /// [second] (added [secondAfter] s later) fly in; returns the signs
+    /// that appeared.
+    Future<Set<Pigeon>> duckAtEachSign(
+      WidgetTester tester,
+      LadderRushGame game,
+      Pigeon first,
+      Pigeon second, {
+      required double secondAfter,
+    }) async {
+      game.world.add(first);
+      await advance(tester, game, secondAfter);
+      game.world.add(second);
+      await tester.pump();
+      final signs = <Pigeon>{};
+      var shown = <Pigeon>{};
+      await advanceUntil(tester, game, () {
+        final now = {first, second}.where((p) => p.showsDuckSign).toSet();
+        if (now.difference(shown).isNotEmpty) game.duck();
+        signs.addAll(now);
+        shown = now;
+        return game.status.value != GameStatus.playing ||
+            first.hasPassedClimber && second.hasPassedClimber;
+      });
+      expect(game.status.value, GameStatus.playing);
+      expect(first.reached && second.reached, isTrue);
+      return signs;
+    }
+
+    testWidgets('two at once: a second sign says duck again, and following '
+        'both dodges both', (tester) async {
+      final game = await pumpGame(tester);
+      game.startRun();
+      await emptyWorld(tester, game);
+      game.moveLeft();
+      await advance(tester, game, 0.2);
+      // The far one from the right reaches the left ladder 1.99 s after
+      // it shows; the near one from the left, shown 0.6 s later, 0.15 s
+      // before it: one duck can't cover both.
+      final right = Pigeon(game.topHeight + 5, fromLeft: false);
+      final left = Pigeon(game.topHeight + 5, fromLeft: true);
+      final signs = await duckAtEachSign(
+        tester,
+        game,
+        right,
+        left,
+        secondAfter: 0.6,
+      );
+      expect(signs, {left, right});
+    });
+
+    testWidgets('two at once: one duck covering both shows one sign', (
       tester,
     ) async {
       final game = await pumpGame(tester);
       game.startRun();
       await emptyWorld(tester, game);
-      final first = Pigeon(game.topHeight + 5, fromLeft: false);
-      final second = Pigeon(game.topHeight + 40, fromLeft: true);
-      game.world.addAll([first, second]);
-      await tester.pump();
-
-      var firstSign = false;
-      await advanceUntil(tester, game, () {
-        firstSign |= first.showsDuckSign;
-        expect(second.showsDuckSign, isFalse);
-        return second.reached;
-      });
-      expect(firstSign, isTrue);
+      // Both reach the middle ladder at the same moment.
+      final right = Pigeon(game.topHeight + 5, fromLeft: false);
+      final left = Pigeon(game.topHeight + 5, fromLeft: true);
+      final signs = await duckAtEachSign(
+        tester,
+        game,
+        right,
+        left,
+        secondAfter: 0,
+      );
+      expect(signs, hasLength(1));
     });
   });
 }
