@@ -244,7 +244,7 @@ English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` mar
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
-| Title | always | PARKOUR RUSH (two lines: LADDER / RUSH) | |
+| Title | always | PARKOUR RUSH (two lines: PARKOUR / RUSH) | |
 | BEST chip | best above 0 | BEST {n}m | 12 |
 | Rank chip | always | Rank {n} Climber | 16 |
 | Next-zone pill | a best exists and a zone is left | Next zone: {ZONE}, {n}m above your best (1m above your best) | 44 |

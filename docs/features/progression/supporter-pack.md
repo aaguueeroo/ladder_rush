@@ -38,7 +38,7 @@ Phone only, portrait, iPhone SE to Pro Max class. The shared tokens and widgets 
 | `goldSuitShade` | `#B97C0A` | the overalls' darker strap and seams |
 | `helmetWhite` | `#ECEFF1` (same as `rocket`) | its helmet, worn always, like the Firefighter's helmet look |
 
-The ink outline keeps the gold suit readable on the yellow ladder and on the sandstone facade.
+The ink outline keeps the gold suit readable on a lit window and on the sandstone facade.
 
 ### Where it's sold
 
@@ -100,7 +100,7 @@ AppDialog (title in OutlinedText for a special moment)
 [15 w800 ink 70%, centred: "One purchase, yours forever"]
 16
 [Preview well: creamDeep, radius 18, 112 tall, full width:
-   a short ladder (2 rails, 3 rungs) and the Gold Climber at 1.8×, idling, 4 coinShine sparkles]
+   one climbing window, as in the shop's preview ([[shop]], Climbers tab), and the Gold Climber at 1.8×, idling, 4 coinShine sparkles]
 16
 [Perk rows, 8 gap; each row 36 tall: a 36 circle (tinted fill, 2 px ink border, ink icon 20) · 12 · text 15 w800 ink]
    Icons.smart_display_rounded on success 25%  ·  "No videos, rewards are instant"   (videos off: Icons.redeem_rounded · "Free revives and double rewards")

@@ -88,7 +88,9 @@ Four cards, 12 apart: Magnet time, Rocket time, Rocket fuel, Lucky finds. Each c
 ### Climbers tab
 
 ```
-[Preview: height clamp(screen × 0.26, 150, 260), full width; a brick wall tile (facade colour, radius 24, 3 px ink border) with a short ladder (2 rails, 4 rungs)
+[Preview: height clamp(screen × 0.26, 150, 260), full width; a brick wall tile (facade colour, radius 24, 3 px ink border) with one climbing window (the run's window at the preview's scale: lit `glassLit` glass
+   52 × 88 with its mullion cross, cream frame 64 × 100, lintel and sill 68 × 7, the 50% ink under-stroke; no curtains),
+   centred, its centre 6 below the climber's, so the raised hand grips the frame's top bar; clipped by the tile when taller,
    and the focused climber drawn by the game's own climber painter at 2.2×, idling]
 8
 [Name: OutlinedText 26 cream]

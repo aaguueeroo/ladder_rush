@@ -44,7 +44,7 @@ The same tints as the mission categories ([[missions-and-rank]]), so "blue flag 
 
 ### Trophy toast (mid-climb)
 
-**Purpose:** "I just earned something", without taking the eyes off the ladder.
+**Purpose:** "I just earned something", without taking the eyes off the wall.
 
 - **Where and motion:** the mission toast's slot and motion ([[missions-and-rank]]): 60 under the HUD's top row, slide down 16 and fade in 200 ms, hold 1.6 s, fade out 200 ms. It shares that slot's queue (hint pills from [[zone-hazards]] first, then toasts in order).
 - **Look:** the same ink pill, with the 24 medallion in colour instead of the check tile; then "Trophy unlocked!" (15 w900 cream) over "{name} · +{coins}" (13 w700 cream 85%, with a `CoinIcon` 13).
@@ -205,7 +205,7 @@ English only, final. Heights "612m". Coins over 999 take a comma. Trophy names a
 | Skill | Pigeon Whisperer | Duck 100 pigeons in total | 200 |
 | Skill | Mind the Gap | Jump 250 gaps in total | 200 |
 | Dedication | Warming Up | Play 10 climbs | 50 |
-| Dedication | Ladder Regular | Play 100 climbs | 300 |
+| Dedication | Wall Regular | Play 100 climbs | 300 |
 | Dedication | Every Single Day | Claim the daily reward 7 days in a row | 300 |
 | Dedication | Seasoned Climber | Reach Rank 10 | 500 |
 | Dedication | Full Crew | Own every climber you can buy with coins | 1,000 |
