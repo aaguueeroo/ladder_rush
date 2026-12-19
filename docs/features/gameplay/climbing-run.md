@@ -10,19 +10,21 @@ updated: 2026-12-19
 
 ## Behavior
 
-The core run: the climber goes up an infinite building on three ladders, the score is the height in meters, one hit ends the run.
+The core run: a free runner climbs the face of an infinite building, hand over hand up three columns of windows (sills, frames and ledges are the holds), the score is the height in meters, one hit ends the run.
 
-**Controls.** Swipe left/right: change ladder. Swipe up: jump (clears missing rungs). Swipe down: duck (pigeons pass over). Keyboard on simulator: arrows / WASD, Space, P.
+**Controls.** Swipe left/right: leap to the next window column. Swipe up: jump (clears a bare-wall gap). Swipe down: duck (pigeons pass over). Keyboard on simulator: arrows / WASD, Space, P.
 
-**Obstacles** (generation rules in `lib/game/spawner.dart`, tested): shutters, AC units and balconies block one ladder (never all three in a row); missing rungs; a neighbour leans out, flashes a warning and drops a flower pot down that ladder; a pigeon glides in at the screen edge and hovers there with a warning, then crosses all three ladders at head height.
+**Obstacles** (generation rules in `lib/game/spawner.dart`, tested): shutters, AC units and balconies block one column (never all three in a row); bare wall (a stretch of a column with no windows, nothing to hold: jump over it or switch column, replaces the old missing rungs, same timings and rules); a neighbour leans out, flashes a warning and drops a flower pot down that column; a pigeon glides in at the screen edge and hovers there with a warning, then crosses all three columns at head height.
+
+**No ladders.** The building has no ladders: the climber holds the windows themselves. Only the look changes; lanes, timings, hit boxes, the spawner rules and every number in `config.dart` stay as they were (a "lane" in the code is a window column).
 
 **Pickups.** Coins. The rocket charges from coins collected during the run (`coinsForBoost`, 25 at upgrade level 0). Helmet absorbs one hit. Magnet pulls nearby coins. Rocket: fast, invulnerable climbing that smashes obstacles. Durations and charge come from the upgrade levels (see [[shop]]).
 
 **Difficulty.** Speed ramps over the first **2,000 m** (`kDifficultyMeters`, was 1,500), then creeps up slowly.
 
 **Close calls and combo** (the risk/reward layer). A hazard that passes below the climber without hitting counts as a close call when the dodge was late:
-- blocker or pot: the climber left that hazard's ladder at most **0.35 s** before it reached them;
-- missing rungs: the jump started at most **0.30 s** before the gap's top reached the climber's feet;
+- blocker or pot: the climber left that hazard's column at most **0.35 s** before it reached them;
+- bare wall: the jump started at most **0.30 s** before the gap's top reached the climber's feet;
 - pigeon: the duck started at most **0.30 s** before the pigeon crossed the climber.
 
 Each close call within **4.0 s** of the previous one raises the combo (×1 … ×5, capped); after 4 s without one it resets to ×1. Each close call gives **2 × combo** coins (they also charge the rocket), a pop text above the climber ("CLOSE CALL!", then "×2", "×3"…), a light haptic and the `close_call` sound. The score stays height only. Close calls don't count during the tutorial or the rocket.
@@ -48,9 +50,9 @@ Flights never take input, never cover the climber's next floors for long, and st
 - The pot thrower times its throw by time-to-impact, not a fixed timer: it throws when the pot would reach the climber in **0.85 s** at the current speed, with a 0.5 s windup pose before. During the windup a red column (`#E53935` at 15%) marks the target ladder down to the bottom of the screen, with a pulsing landing ring at the climber's height.
 - The pigeon is visible for its whole warning: it glides in at the edge of the screen, hovers flapping at head height for about 1 s with a warning sign above it, while a red band marks its flight line across the screen; then it flies across. A "duck" ↓ sign pops up beside the climber at the moment a duck would still cover the whole crossing. It reaches the near ladder about 1.25 s after it appears (middle 1.6 s, far 2.0 s), as before.
 - Warnings pulse (scale 0.9–1.15, 2.5 Hz), never blink faster than 3 times a second.
-- Shutters are drawn closed until they are 55% of the screen above the climber, then swing open (180 ms), telling you the ladder just got blocked.
-- Missing rungs show a dark hole between the rails and a small "jump" ↑ sign one floor below.
-- Hazards, pickups and the climber have the ink outline (`Palette.uiInk`); hazards also a soft drop shadow; decoration never does. Rungs and rails get an ink under-stroke so they read over lit windows. No decorative flower boxes on a floor where a hazard is in the same ladder. The climber is drawn 1.15× bigger (hit box unchanged).
+- Shutters are drawn closed until they are 55% of the screen above the climber, then swing open (180 ms), telling you the column just got blocked.
+- Bare wall reads at a glance: the column's windows stop, the wall there is plain (no sill, no frame, no flower box) with a few cracks, and a small "jump" ↑ sign sits one floor below.
+- Hazards, pickups and the climber have the ink outline (`Palette.uiInk`); hazards also a soft drop shadow; decoration never does. The holds of the three climbing columns (sills and frames) get an ink under-stroke so they read at any speed and on every facade. No decorative flower boxes on a floor where a hazard is in the same column. The climber is drawn 1.15× bigger (hit box unchanged).
 
 **Game feel:** lane change leaves two dust puffs; jump squashes and stretches; a shield break throws the helmet off with a blue ring and "SAVED!"; the rocket shows speed lines and a slight zoom-out, and its flame flickers in the last 0.6 s; coins sparkle and the HUD coin chip bumps; "ROCKET!" banner when it fires. One banner at a time (queue), at 30% of the screen height.
 
@@ -375,18 +377,20 @@ Pigeon hovering at the left edge on the night facade, with its warning sign and 
 
 ## How to test
 
+- No ladder is drawn anywhere: the run on every facade (debug start at 0, 400, 900, 1,600 and 2,600 m), the menu, the shop's climber previews, the tutorial, the icon and the store screenshots. The climber climbs hand over hand on the windows of three clear columns.
+- Bare wall: swipe up before it, the climber leaps over it; stay in it, the run ends with the bare-wall message; switching column also dodges it. Its "jump" sign shows one floor below. The spawner's fairness tests still pass.
 - Unit tests: `isCloseCall` for each hazard type, with timings just under and just over each threshold; combo increments within 4 s, resets after, caps at ×5; spawner fairness tests still pass.
 - Start a run at 390 m (debug start meters) and see the SKYLINE banner fire once at 400 m with the coins.
 - Dodge a blocker late: "CLOSE CALL!" pops, 3 small coins fly from its "+2" into the chip in under half a second and it goes up by 2; a second one within 4 s shows "×2" and "+4".
 - Start at 390 m: at 400 m, once the banner has popped in, coins fly from its "+50" into the chip, which shows the old count until they land; "+50" rises beside the chip and fades. A trophy toast and a weekly goal do the same from their coin amount, with more coins for bigger amounts.
 - Pick up coins while a reward is flying: each one still adds at once, and the chip ends on the exact total. Two close calls and a zone bonus in a row: the flights overlap and the total is exact.
 - Pause or die while coins are flying: they land at once and the chip shows the exact total. Reduce motion: no flights, the chip counts up and the gain tag only fades.
-- Design: no flight stays over the climber's ladder for more than about 100 ms; flights never block a swipe. At 1.3× text the gain tag doesn't overlap the height.
+- Design: no flight stays over the climber's column for more than about 100 ms; flights never block a swipe. At 1.3× text the gain tag doesn't overlap the height.
 - Die with 200+ coins: Second Wind appears, accept it, the countdown runs, the run continues with nothing on top of the climber; die again: game over directly.
 - Pause and resume: 3-2-1 before moving.
-- Design: pigeons, from both sides, on every facade (debug start at 0, 400, 900, 1,600 and 2,600 m): the bird is plainly visible at the edge for its whole warning, the red band crosses the screen at head height, the duck sign pops beside the climber about 0.4 s before the bird reaches them, with the `duck_now` sound (the bird's arrival plays the flutter and coo-coo) and ducking right then always dodges; ducking at the first sight of the bird is too early (the duck ends before it arrives). The hovering bird never overlaps the near ladder or the climber on it. The tutorial's pigeon step still slows down, prompts and passes; the Pigeon Parade glyph still reads on its chip.
+- Design: pigeons, from both sides, on every facade (debug start at 0, 400, 900, 1,600 and 2,600 m): the bird is plainly visible at the edge for its whole warning, the red band crosses the screen at head height, the duck sign pops beside the climber about 0.4 s before the bird reaches them, with the `duck_now` sound (the bird's arrival plays the flutter and coo-coo) and ducking right then always dodges; ducking at the first sight of the bird is too early (the duck ends before it arrives). The hovering bird never overlaps the near column or the climber on it. The tutorial's pigeon step still slows down, prompts and passes; the Pigeon Parade glyph still reads on its chip.
 - Design: no warning blinks faster than 3 times a second. At top speed (debug start at 2,500 m) the pot's red column shows at least 0.85 s before impact.
-- Design: hazards have an ink outline and a shadow; decoration has neither. Rungs stay visible over lit windows.
+- Design: hazards have an ink outline and a shadow; decoration has neither. The climbing columns and their holds stay readable on every facade, lit or dark.
 - Design: two banners never overlap. The mission toast and a banner can show together without covering each other or the climber.
 - Design: reduce motion gives no white flash, no slow motion and no shake. The HUD doesn't overflow at 1.3× text.
 - Design: with VoiceOver on, the Second Wind ring doesn't run out by itself.
@@ -405,7 +409,7 @@ Pigeon hovering at the left edge on the night facade, with its warning sign and 
 - Debug builds can start high: `flutter run --dart-define=START_METERS=390`.
 - Feeds [[missions-and-rank]] (run stats and events) and [[settings-and-sound]] (every sound and haptic goes through the feedback service).
 - Warnings pulse rather than blink because of photosensitivity (no more than 3 flashes a second).
-- The pigeon's timing to each ladder is kept within 0.05 s of what it was, so close calls, the spawner's row spacing and the tutorial don't change: the bird is now visible during the warning instead of off screen, and the warning grew by the 0.2 s it spends gliding in. The duck sign comes late on purpose: a duck lasts 0.65 s and the crossing 0.23 s, so ducking earlier than 0.42 s before the bird arrives fails; the sign is the "now", the bird and the band are the "get ready".
+- The pigeon's timing to each column is kept within 0.05 s of what it was, so close calls, the spawner's row spacing and the tutorial don't change: the bird is now visible during the warning instead of off screen, and the warning grew by the 0.2 s it spends gliding in. The duck sign comes late on purpose: a duck lasts 0.65 s and the crossing 0.23 s, so ducking earlier than 0.42 s before the bird arrives fails; the sign is the "now", the bird and the band are the "get ready".
 - The mission toast has its own slot instead of using the `BannerQueue`, so a zone banner never delays it and it never covers the 30% banner line.
 - The Second Wind ring doesn't time out with a screen reader on: timing must be adjustable for those players.
 - Close-call flights use `easeOutCubic` and bend toward the right edge (other flights `easeInCubic` with an upward bend) so they leave the climber's next floors at once: the player is dodging there.
