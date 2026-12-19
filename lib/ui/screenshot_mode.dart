@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
 
+import '../game/achievements.dart';
 import '../game/components/entity.dart';
 import '../game/components/obstacles.dart';
 import '../game/components/pickups.dart';
@@ -42,6 +43,9 @@ class ScreenshotDirector {
     selectedClimber: 'firefighter',
     shopSeenCoins: 5450,
     daily: DailyState(day: 3, lastClaimDay: DailyState.dayNumber(now)),
+    // Every trophy already in: no popup or trophy toast in a scene.
+    trophies: {for (final t in Trophy.values) t: now},
+    trophiesBackfilled: true,
     // Counted when a climb ends: only the game-over climb ends, so the
     // panel shows it completing there and nowhere else.
     missions: const [
