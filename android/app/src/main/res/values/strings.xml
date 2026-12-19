@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Play Console > Play Games Services > Configuration > Project ID (a long number).
+         See docs/LEADERBOARD_SETUP.md. Placeholder until Play Games Services is set up. -->
+    <string name="game_services_project_id" translatable="false">000000000000</string>
+</resources>

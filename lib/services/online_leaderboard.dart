@@ -1,0 +1,185 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:games_services/games_services.dart';
+
+import 'game_services_config.dart';
+
+class OnlineScore {
+  const OnlineScore({
+    required this.rank,
+    required this.name,
+    required this.meters,
+  });
+
+  final int rank;
+  final String name;
+  final int meters;
+}
+
+enum OnlineStatus {
+  /// The leaderboard ID for this platform is not filled in yet.
+  notConfigured,
+
+  /// Configured, but the player is not signed in (or declined).
+  signedOut,
+  signingIn,
+  signedIn,
+}
+
+/// The world leaderboard: Game Center on iOS, Google Play Games on Android.
+///
+/// Everything here fails soft. No network, a declined sign-in or a missing
+/// store setup never breaks a run; the game just falls back to the on-phone
+/// leaderboard.
+abstract class OnlineLeaderboard {
+  ValueListenable<OnlineStatus> get status;
+
+  /// Platform name to show the player: "Game Center" or "Google Play Games".
+  String get serviceName;
+
+  Future<void> signIn();
+
+  /// Sends a finished run. Game Center and Play Games keep only the best.
+  Future<void> submit(int meters);
+
+  /// Top scores worldwide, all time. Empty when unavailable.
+  Future<List<OnlineScore>> topScores({int limit = 10});
+
+  /// The player's own rank, if signed in and ranked.
+  Future<OnlineScore?> myScore();
+
+  /// Opens the platform's own leaderboard screen.
+  Future<void> showNative();
+}
+
+class GamesServicesLeaderboard implements OnlineLeaderboard {
+  GamesServicesLeaderboard()
+    : _status = ValueNotifier(
+        _configured ? OnlineStatus.signedOut : OnlineStatus.notConfigured,
+      );
+
+  final ValueNotifier<OnlineStatus> _status;
+
+  static bool get _configured => Platform.isIOS
+      ? GameServicesConfig.iosLeaderboardId.isNotEmpty
+      : Platform.isAndroid &&
+            GameServicesConfig.androidLeaderboardId.isNotEmpty;
+
+  @override
+  ValueListenable<OnlineStatus> get status => _status;
+
+  bool get _ready => _status.value == OnlineStatus.signedIn;
+
+  @override
+  String get serviceName =>
+      Platform.isIOS ? 'Game Center' : 'Google Play Games';
+
+  @override
+  Future<void> signIn() async {
+    if (!_configured || _status.value == OnlineStatus.signingIn) return;
+    _status.value = OnlineStatus.signingIn;
+    try {
+      await GameAuth.signIn(ignoreImages: true);
+      _status.value = await GameAuth.isSignedIn
+          ? OnlineStatus.signedIn
+          : OnlineStatus.signedOut;
+    } catch (e) {
+      debugPrint('Leaderboard sign-in failed: $e');
+      _status.value = OnlineStatus.signedOut;
+    }
+  }
+
+  @override
+  Future<void> submit(int meters) async {
+    if (!_ready || meters <= 0) return;
+    try {
+      await Leaderboards.submitScore(
+        score: Score(
+          iOSLeaderboardID: GameServicesConfig.iosLeaderboardId,
+          androidLeaderboardID: GameServicesConfig.androidLeaderboardId,
+          value: meters,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Score submit failed: $e');
+    }
+  }
+
+  @override
+  Future<List<OnlineScore>> topScores({int limit = 10}) async {
+    if (!_ready) return const [];
+    try {
+      final list = await Leaderboards.loadLeaderboardScores(
+        iOSLeaderboardID: GameServicesConfig.iosLeaderboardId,
+        androidLeaderboardID: GameServicesConfig.androidLeaderboardId,
+        scope: PlayerScope.global,
+        timeScope: TimeScope.allTime,
+        maxResults: limit,
+        ignoreImages: true,
+        forceRefresh: true,
+      );
+      return [for (final s in list ?? const <LeaderboardScoreData>[]) _map(s)];
+    } catch (e) {
+      debugPrint('Loading leaderboard failed: $e');
+      return const [];
+    }
+  }
+
+  @override
+  Future<OnlineScore?> myScore() async {
+    if (!_ready) return null;
+    try {
+      final s = await Leaderboards.getPlayerScoreObject(
+        iOSLeaderboardID: GameServicesConfig.iosLeaderboardId,
+        androidLeaderboardID: GameServicesConfig.androidLeaderboardId,
+        scope: PlayerScope.global,
+        timeScope: TimeScope.allTime,
+      );
+      return s == null ? null : _map(s);
+    } catch (e) {
+      debugPrint('Loading own score failed: $e');
+      return null;
+    }
+  }
+
+  @override
+  Future<void> showNative() async {
+    if (!_ready) return;
+    try {
+      await Leaderboards.showLeaderboards(
+        iOSLeaderboardID: GameServicesConfig.iosLeaderboardId,
+        androidLeaderboardID: GameServicesConfig.androidLeaderboardId,
+      );
+    } catch (e) {
+      debugPrint('Opening leaderboard failed: $e');
+    }
+  }
+
+  OnlineScore _map(LeaderboardScoreData s) => OnlineScore(
+    rank: s.rank,
+    name: s.scoreHolder.displayName,
+    meters: s.rawScore,
+  );
+}
+
+/// Used in tests and when no platform service exists.
+class OfflineLeaderboard implements OnlineLeaderboard {
+  final _status = ValueNotifier(OnlineStatus.notConfigured);
+
+  @override
+  ValueListenable<OnlineStatus> get status => _status;
+  @override
+  String get serviceName => 'Online';
+  @override
+  Future<void> signIn() async {}
+  @override
+  Future<void> submit(int meters) async {}
+  @override
+  Future<List<OnlineScore>> topScores({int limit = 10}) async => const [];
+  @override
+  Future<OnlineScore?> myScore() async => null;
+  @override
+  Future<void> showNative() async {}
+}
