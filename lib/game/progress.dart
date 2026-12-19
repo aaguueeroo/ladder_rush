@@ -143,6 +143,7 @@ class Progress {
     this.playerName,
     this.stats = const PlayStats(),
     this.newUnlocks = const [],
+    this.shopSeenCoins = 0,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -166,6 +167,9 @@ class Progress {
   /// unlocked!" on the next menu).
   final List<String> newUnlocks;
 
+  /// The balance when the shop was last opened, for the SHOP dot.
+  final int shopSeenCoins;
+
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
   RunTuning get tuning => RunTuning.forLevels(upgrades);
@@ -173,6 +177,25 @@ class Progress {
   Climber get climber => climberById(selectedClimber);
 
   bool owns(String climberId) => ownedClimbers.contains(climberId);
+
+  /// The prices of everything still for sale: each track's next level and
+  /// each climber not owned.
+  Iterable<int> get _prices => [
+    for (final t in UpgradeTrack.values) ?upgradeCost(upgradeLevel(t)),
+    for (final c in kClimbers)
+      if (!owns(c.id)) c.price,
+  ];
+
+  /// The SHOP dot: a climber was unlocked for free, or something became
+  /// affordable since the shop was last opened.
+  bool get shopHasNews =>
+      newUnlocks.isNotEmpty ||
+      _prices.any((price) => price <= coins && price > shopSeenCoins);
+
+  /// The shop was opened: its news are seen.
+  Progress? seeShop() => newUnlocks.isEmpty && shopSeenCoins == coins
+      ? null
+      : copyWith(newUnlocks: const [], shopSeenCoins: coins);
 
   /// All three missions done: a rank-up is waiting.
   bool get rankUpReady =>
@@ -191,6 +214,7 @@ class Progress {
     String? playerName,
     PlayStats? stats,
     List<String>? newUnlocks,
+    int? shopSeenCoins,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -204,6 +228,7 @@ class Progress {
     playerName: playerName ?? this.playerName,
     stats: stats ?? this.stats,
     newUnlocks: newUnlocks ?? this.newUnlocks,
+    shopSeenCoins: shopSeenCoins ?? this.shopSeenCoins,
   );
 
   // ------------------------------------------------------------- rules
@@ -308,6 +333,7 @@ class Progress {
     'playerName': playerName,
     'stats': stats.toJson(),
     'newUnlocks': newUnlocks,
+    'shopSeenCoins': shopSeenCoins,
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -351,6 +377,7 @@ class Progress {
         for (final id in list('newUnlocks'))
           if (id is String) id,
       ],
+      shopSeenCoins: math.max(0, (j['shopSeenCoins'] as int?) ?? 0),
     );
   }
 }

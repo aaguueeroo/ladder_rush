@@ -237,10 +237,23 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   bool _usedSecondWind = false;
   Timer? _idleTicker;
 
-  /// The finished run as saved, so a name typed afterwards renames it.
+  /// The finished run as saved, for its rank and a rename.
   Future<ScoreEntry?>? _savedRun;
 
-  double get playerScreenY => viewHeight * kPlayerScreenFraction;
+  /// 0 on the menu, 1 in a climb: where the camera puts the climber
+  /// between [kMenuPlayerScreenFraction] and [kPlayerScreenFraction].
+  double _framing = 0;
+
+  /// The climber's y in the camera's view; follows [_framing].
+  double playerScreenY = 800 * kMenuPlayerScreenFraction;
+
+  void _applyFraming() {
+    final t = Curves.easeInOut.transform(_framing);
+    playerScreenY =
+        viewHeight *
+        (kMenuPlayerScreenFraction +
+            (kPlayerScreenFraction - kMenuPlayerScreenFraction) * t);
+  }
 
   /// Converts a world height to a y coordinate in the camera's view.
   double screenY(double h) => playerScreenY - (h - distance);
@@ -347,6 +360,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     baseZoom = size.x / kDesignWidth;
     camera.viewfinder.zoom = baseZoom;
     viewHeight = size.y / baseZoom;
+    _applyFraming();
   }
 
   Future<void> _refreshRecords() async {
@@ -424,8 +438,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     countdown.value = 0;
     tutorialPrompt.value = null;
 
+    // The menu plays its exit and then removes itself.
     overlays
-      ..remove(overlayMenu)
       ..remove(overlayGameOver)
       ..remove(overlayPause)
       ..remove(overlaySecondWind)
@@ -502,21 +516,32 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     pops.clear();
   }
 
-  /// Called by the game-over screen with the name the player typed. The run
-  /// was already saved when it ended; this renames it if needed. Returns
-  /// its rank on the on-phone leaderboard, or null.
-  Future<int?> saveResult(String name) async {
+  /// The last finished run's place in the on-phone top 10, or null when
+  /// it isn't in it (or wasn't saved).
+  Future<int?> lastRunRank() async {
     final saved = await _savedRun;
-    progress.setPlayerName(name);
     if (saved == null) return null;
-    if (saved.name != name) {
-      await scores.rename(saved, name);
-      _savedRun = Future.value(saved.withName(name));
-      await _loadMarkers();
-    }
     final top = await scores.topScores();
-    final i = top.indexWhere(saved.withName(name).isSameRun);
+    final i = top.indexWhere(saved.isSameRun);
     return i < 0 ? null : i + 1;
+  }
+
+  /// Stores the player's name and renames the on-phone entries made under
+  /// the old one (or "Climber", before any name was given).
+  Future<void> renamePlayer(String name) async {
+    await progress.ready;
+    final old = progress.value.playerName ?? ScoreEntry.defaultName;
+    progress.setPlayerName(name);
+    await _savedRun;
+    if (old == name) return;
+    for (final e in await scores.topScores()) {
+      if (e.name == old) await scores.rename(e, name);
+    }
+    final saved = await _savedRun;
+    if (saved != null && saved.name == old) {
+      _savedRun = Future.value(saved.withName(name));
+    }
+    await _loadMarkers();
   }
 
   // ----------------------------------------------------- the idle menu
@@ -648,8 +673,21 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         break;
     }
 
+    _updateFraming(realDt);
     _updateCamera(realDt);
     super.update(gameDt);
+  }
+
+  /// Eases the climber between the menu and climb positions; jumps with
+  /// reduce motion.
+  void _updateFraming(double realDt) {
+    final target = status.value == GameStatus.menu ? 0.0 : 1.0;
+    if (_framing == target) return;
+    final step = reduceMotion ? 1.0 : realDt / kMenuCameraTime;
+    _framing = target > _framing
+        ? math.min(target, _framing + step)
+        : math.max(target, _framing - step);
+    _applyFraming();
   }
 
   void _updatePlaying(double dt) {

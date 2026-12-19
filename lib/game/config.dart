@@ -19,8 +19,16 @@ double laneX(double lane) => kDesignWidth * (0.5 + (lane - 1) * 0.28);
 /// Width of one ladder (rail to rail).
 const double kLadderWidth = 64;
 
-/// Player sits at this fraction of the visible height.
+/// Player sits at this fraction of the visible height during a climb. It
+/// sets how far ahead you see: don't change it.
 const double kPlayerScreenFraction = 0.74;
+
+/// On the menu the climber sits higher, between the title and the buttons,
+/// so nothing covers them.
+const double kMenuPlayerScreenFraction = 0.58;
+
+/// How long the camera takes to move between the two (seconds).
+const double kMenuCameraTime = 0.3;
 
 /// Player hit box (design units).
 const double kPlayerWidth = 34;

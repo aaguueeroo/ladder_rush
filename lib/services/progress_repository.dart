@@ -159,9 +159,9 @@ class ProgressStore extends ChangeNotifier
   /// Takes [amount] banked coins; false when there aren't enough.
   bool spend(int amount) => _update((p) => p.spend(amount), waitForLoad: false);
 
-  void markUnlocksSeen() => _update(
-    (p) => p.newUnlocks.isEmpty ? null : p.copyWith(newUnlocks: const []),
-  );
+  /// The shop was opened: clears the SHOP dot (free unlocks and newly
+  /// affordable items).
+  void markUnlocksSeen() => _update((p) => p.seeShop());
 
   // ----------------------------------------------------- runs, missions
 
@@ -198,8 +198,9 @@ class ProgressStore extends ChangeNotifier
 
   // ----------------------------------------------------------- settings
 
-  void setSettings(GameSettings settings) =>
-      _update((p) => p.copyWith(settings: settings));
+  /// Changes the settings as they are now, so two quick toggles both stick.
+  void updateSettings(GameSettings Function(GameSettings) change) =>
+      _update((p) => p.copyWith(settings: change(p.settings)));
 
   void setPlayerName(String name) =>
       _update((p) => p.copyWith(playerName: name));

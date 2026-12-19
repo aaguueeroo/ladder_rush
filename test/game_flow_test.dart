@@ -25,18 +25,25 @@ void main() {
       expect(scores.entries.map((e) => (e.name, e.meters)), [('Bo', 100)]);
     });
 
-    testWidgets('uses "Climber" without a stored name, and a name typed '
-        'afterwards renames that same entry', (tester) async {
+    testWidgets('uses "Climber" without a stored name, and a name given '
+        'afterwards renames the entries made under the old one', (
+      tester,
+    ) async {
       final scores = FakeScoreRepository();
       final game = await pumpGame(tester, scores: scores);
       game.startRun();
       await crashAt(tester, game, 80);
       expect(scores.entries.single.name, 'Climber');
+      expect(await game.lastRunRank(), 1);
 
-      final rank = await game.saveResult('Ana');
-      expect(rank, 1);
+      await game.renamePlayer('Ana');
       expect(scores.entries.map((e) => (e.name, e.meters)), [('Ana', 80)]);
       expect(game.progress.value.playerName, 'Ana');
+
+      game.startRun();
+      await crashAt(tester, game, 60);
+      await game.renamePlayer('Bea');
+      expect(scores.entries.map((e) => e.name), ['Bea', 'Bea']);
     });
 
     testWidgets('moves the "YOUR BEST" line for the very next run', (

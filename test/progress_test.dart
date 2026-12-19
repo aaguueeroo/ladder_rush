@@ -60,6 +60,33 @@ void main() {
       expect(p.newUnlocks, ['astronaut']);
       expect(p.withRun(_run(zone: kTopZone)).newUnlocks, ['astronaut']);
     });
+
+    test('the SHOP dot shows what became affordable since the shop was '
+        'opened, and a free unlock', () {
+      var p = const Progress();
+      expect(p.shopHasNews, isFalse);
+      p = p.withRun(_run(coins: 299));
+      expect(p.shopHasNews, isFalse, reason: 'nothing costs 299 or less');
+      p = p.withRun(_run(coins: 1));
+      expect(p.shopHasNews, isTrue, reason: 'the first upgrade, 300');
+
+      p = p.seeShop()!;
+      expect(p.shopHasNews, isFalse);
+      p = p.withRun(_run(coins: 100));
+      expect(p.shopHasNews, isFalse, reason: '300 was affordable already');
+      p = p.buyUpgrade(UpgradeTrack.magnet)!.withRun(_run(coins: 650));
+      expect(p.shopHasNews, isTrue, reason: 'the next magnet level, 750');
+
+      p = p.seeShop()!.withRun(_run(zone: kTopZone));
+      expect(p.shopHasNews, isTrue, reason: 'the Astronaut, for free');
+      expect(p.seeShop()!.shopHasNews, isFalse);
+      expect(
+        Progress.fromJson(
+          jsonDecode(jsonEncode(p.seeShop()!.toJson())),
+        ).shopHasNews,
+        isFalse,
+      );
+    });
   });
 
   test('a run banks coins and stats; a quit climb is not a climb', () {
@@ -100,7 +127,7 @@ void main() {
       await store.ready;
       store
         ..addCoins(2000)
-        ..setSettings(const GameSettings(sound: false))
+        ..updateSettings((s) => s.copyWith(sound: false))
         ..setTutorialDone(true);
       expect(store.buyUpgrade(UpgradeTrack.rocketFuel), isTrue);
       expect(store.buyClimber('washer'), isTrue);
