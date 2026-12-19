@@ -29,7 +29,11 @@ class RewardButton extends StatefulWidget {
     this.gap = 0,
     this.allowed,
     this.onBusy,
+    this.sound = PressSound.press,
   }) : assert(free || watch != null);
+
+  /// [PressSound.primary] when it is the screen's main button.
+  final PressSound sound;
 
   final String label;
 
@@ -144,6 +148,7 @@ class _RewardButtonState extends State<RewardButton> {
                   compact: widget.compact,
                   semanticLabel: widget.spoken,
                   busyLabel: 'Loading video',
+                  sound: widget.sound,
                   onPressedAsync: _press,
                 ),
               ),

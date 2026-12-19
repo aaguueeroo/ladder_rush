@@ -168,9 +168,9 @@ const List<int> kStage1LongestGap = [1, 2, 3, 4, 4];
 /// Coins for clearing a long gap: this times its floors.
 const int kBigJumpCoinsPerFloor = 3;
 
-/// Agility's dodge plays the swipe this loud: softly, the player did
+/// Agility's dodge plays the leap this loud: softly, the player did
 /// nothing.
-const double kAutoDodgeSwipeVolume = 0.5;
+const double kAutoDodgeLeapVolume = 0.5;
 
 // --------------------------------------------------------------- zones
 
@@ -416,12 +416,58 @@ const double kClimberDrawScale = 1.15;
 // ------------------------------------------------------------- feedback
 
 /// Coins within this many seconds of each other rise one semitone each,
-/// up to [kCoinPitchSteps] semitones.
+/// up to [kCoinPitchSteps] semitones: the coin's C6 up an octave to C7, so
+/// the top of the chain stays sweet on a phone speaker.
 const double kCoinChainGap = 0.6;
 const int kCoinPitchSteps = 12;
 
 /// At most one light haptic for coins this often (seconds).
 const double kCoinHapticGap = 0.08;
+
+/// Sounds heard hundreds of times (leap, grab, jump, duck, climb taps) are
+/// rendered this many times, and each play picks another one, at a random
+/// pitch within ±[kSfxPitchJitter] and volume within ±[kSfxVolumeJitterDb].
+const int kSfxVariants = 3;
+const double kSfxPitchJitter = 0.05;
+const double kSfxVolumeJitterDb = 1.5;
+
+/// Sound effects playing at once, at most: past [kAmbienceVoices] the
+/// hazards' ambience is dropped, past [kMovementVoices] movement too;
+/// danger and rewards always play.
+const int kSfxVoices = 10;
+const int kMovementVoices = 6;
+const int kAmbienceVoices = 4;
+
+/// The power-up warning beeps this many seconds before a rocket or magnet
+/// ends; never twice within [kPowerUpWarnGap] s (both ending together).
+const double kPowerUpWarnTime = 1.5;
+const double kPowerUpWarnGap = 0.5;
+
+/// The same sound file never starts twice within this many seconds: two
+/// copies at once only sound louder and phasey.
+const double kSameSoundGap = 0.08;
+
+/// Jingles (zone, milestone, mission, trophy...) that arrive together play
+/// one after another, this many seconds apart, the most important first.
+const double kJingleGap = 0.15;
+
+/// The rocket's hum plays at this pitch at the slowest climb, rising to
+/// [kRocketLoopTopPitch] at the fastest rocket.
+const double kRocketLoopLowPitch = 0.9;
+const double kRocketLoopTopPitch = 1.2;
+
+/// The rocket hum's pitch for a climb at [speed].
+double rocketLoopPitch(double speed) {
+  final slowest = climbSpeedFor(0);
+  final t = (speed - slowest) / (kMaxClimbSpeed * kBoostSpeedFactor - slowest);
+  return kRocketLoopLowPitch +
+      (kRocketLoopTopPitch - kRocketLoopLowPitch) * t.clamp(0.0, 1.0);
+}
+
+/// Coin count-ups tick at most this often (seconds), rising from the
+/// recorded pitch by up to [kCountTickRise] (0.5: a fifth) as they count.
+const double kCountTickGap = 1 / 30;
+const double kCountTickRise = 0.5;
 
 // ---------------------------------------------------- missions and rank
 

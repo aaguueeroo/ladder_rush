@@ -138,7 +138,7 @@ class SkillsRowState extends State<SkillsRow> {
       _timers.add(
         Timer(Motion.stagger * i, () {
           if (!mounted) return;
-          if (i == 0) game.feedback.play(Sfx.swipe);
+          if (i == 0) game.feedback.play(Sfx.leap);
           setState(() => _rolling.remove(s));
         }),
       );
@@ -163,7 +163,9 @@ class SkillsRowState extends State<SkillsRow> {
     if (price == null) return;
     if (price > p.coins) {
       _tiles[s]!.currentState?.shake();
-      game.feedback.haptic(HapticLevel.light);
+      game.feedback
+        ..play(Sfx.cantAfford)
+        ..haptic(HapticLevel.light);
       Toast.show(context, needMore(price - p.coins), bottom: _toastBottom());
       return;
     }

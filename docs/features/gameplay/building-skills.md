@@ -281,7 +281,7 @@ SafeArea
 - **Pro Max:** the same layout; the rails stand lower (bottom-anchored), beside the climber and the street; the wordmark group has room to spare.
 - **The title group's room** (`_fitAboveClimber`) now ends 12 above the rails' top, not at the climber's head.
 - **Start transition:** the rails take part: left rail 80 pt left, right rail 80 pt right, fading, 250 ms `easeIn` (with the bottom group); the skills row goes down with CLIMB!. Reduce motion: the same 150 ms cross-fade. Returning: the reverse.
-- **First menu after a building is cleared:** the four levels roll down to "Lv 0" once (each tile's level rolls as in a buy, in reverse, 60 ms apart, with `swipe` once) and the prices cross-fade to the new building's. This shows the reset the cleared screen announced. Reduce motion: they are just 0.
+- **First menu after a building is cleared:** the four levels roll down to "Lv 0" once (each tile's level rolls as in a buy, in reverse, 60 ms apart, with `leap` once) and the prices cross-fade to the new building's. This shows the reset the cleared screen announced. Reduce motion: they are just 0.
 - **First launch** (0 coins, tutorial not done): the row shows, every tile "Lv 0" and can't-afford: it shows the loop before the first climb. CLIMB! still starts the tutorial.
 - **Weekly Climb** is chosen from the WEEKLY tile; the skills row stays (it is for the building) and says nothing about the weekly (Copy).
 - **Large text (1.6×):** the tiles' text is clamped to 1.3× and scales to fit; the square tiles as today; the chips wrap and the building button wraps to 2 lines. **On screens under 700 pt tall at more than 1.3×, the wordmark is not shown** (the game's name is on the icon and the store page), so the chips and the building button keep their text at 13 or more instead of shrinking. CLIMB!, the skills row and the rails never move.
@@ -404,7 +404,7 @@ The [[game-over-and-retry]] panel with the [[buildings-and-stages]] roof bar, ch
 
 `PopText`s, anchored 40 above the climber as every pop (one at a time, rising 30 over 600 ms, fading the last 200 ms):
 - **BIG JUMP!** on landing after a long gap: 26 `uiGold` with the 4 px ink stroke (the combo's size: it's the biggest pop), then "+{n}" (17, `uiGold`) under it; its coins fly as a close call's (tiny tier, 3 coins, from the "+{n}" to the chip, curving right). The `close_call` sound and a medium haptic. When it is also a close call, the combo chip rises and "CLOSE CALL!" does not show (Copy).
-- **DODGE!** when Agility ducks a pigeon: 20 `uiCream` with the 4 px ink stroke; no coins. The climber takes the Duck pose by itself for the duck's time, the duck sign fades as when the player ducks, and `swipe` plays softly. No haptic (the player did nothing; a buzz would feel like a hit).
+- **DODGE!** when Agility ducks a pigeon: 20 `uiCream` with the 4 px ink stroke; no coins. The climber takes the Duck pose by itself for the duck's time, the duck sign fades as when the player ducks, and `leap` plays at half volume. No haptic (the player did nothing; a buzz would feel like a hit).
 - **Reduce motion:** the pops fade in and out in place (150 ms), as every pop.
 - Pops announce nothing.
 

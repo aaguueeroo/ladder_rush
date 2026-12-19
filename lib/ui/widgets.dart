@@ -17,6 +17,83 @@ import 'format.dart';
 
 // ------------------------------------------------------------ pressables
 
+/// What a pressable plays on finger down.
+enum PressSound {
+  press(Sfx.uiPress),
+
+  /// The main button of a screen: PLAY, RETRY, RESUME, CLAIM...
+  primary(Sfx.uiPrimary),
+
+  /// Close, back, ✕.
+  back(Sfx.uiBack);
+
+  const PressSound(this.sfx);
+
+  final Sfx sfx;
+}
+
+/// A tap target that clicks with [sound] the moment a finger lands on it
+/// and calls [onTap] when the finger lifts. Every button, toggle and
+/// tappable row is one, so they all sound alike. Draw it with [child], or
+/// with [builder] to show it pressed while a finger is on it. Without
+/// [onTap] it never presses and is silent; a tap then calls
+/// [onDisabledTap] (the shop's "can't afford").
+class Pressable extends StatefulWidget {
+  const Pressable({
+    super.key,
+    required this.onTap,
+    this.child,
+    this.builder,
+    this.sound = PressSound.press,
+    this.onDisabledTap,
+  }) : assert((child == null) != (builder == null));
+
+  final VoidCallback? onTap;
+  final Widget? child;
+  final Widget Function(BuildContext context, bool down)? builder;
+
+  /// Null: silent.
+  final PressSound? sound;
+  final VoidCallback? onDisabledTap;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = widget.onTap;
+    final live = onTap != null;
+    final builder = widget.builder;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: live
+          ? (_) {
+              final sfx = widget.sound?.sfx;
+              if (sfx != null) FeedbackScope.of(context)?.play(sfx);
+              _set(true);
+            }
+          : null,
+      onTapCancel: live ? () => _set(false) : null,
+      onTapUp: live
+          ? (_) {
+              _set(false);
+              onTap();
+            }
+          : null,
+      onTap: live ? null : widget.onDisabledTap,
+      child: builder != null ? builder(context, live && _down) : widget.child,
+    );
+  }
+}
+
 /// A chunky surface that sinks by [depth] while pressed. The space for the
 /// depth is always reserved, so pressing never moves anything around it.
 class _Chunky extends StatelessWidget {
@@ -28,6 +105,8 @@ class _Chunky extends StatelessWidget {
     this.enabled = true,
     this.flat = false,
     this.borderColor = Palette.uiInk,
+    this.sound = PressSound.press,
+    this.onDisabledTap,
     this.padding = EdgeInsets.zero,
     this.width,
     this.height,
@@ -42,6 +121,10 @@ class _Chunky extends StatelessWidget {
   /// bought), still taking taps.
   final bool flat;
   final Color borderColor;
+  final PressSound? sound;
+
+  /// A tap while it isn't [enabled] (the shop's "can't afford").
+  final VoidCallback? onDisabledTap;
   final EdgeInsets padding;
   final double? width;
   final double? height;
@@ -54,6 +137,8 @@ class _Chunky extends StatelessWidget {
     final shade = Color.lerp(color, Colors.black, 0.3)!;
     return Pressable(
       onTap: live ? onTap : null,
+      sound: sound,
+      onDisabledTap: onDisabledTap,
       builder: (_, down) => Padding(
         padding: EdgeInsets.only(bottom: this.depth),
         child: AnimatedContainer(
@@ -78,44 +163,6 @@ class _Chunky extends StatelessWidget {
           child: child,
         ),
       ),
-    );
-  }
-}
-
-/// Something that sinks while a finger is on it: it tracks the press and
-/// calls [onTap] when the finger lifts; [builder] draws it pressed or not.
-/// Without [onTap] it never presses.
-class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.onTap, required this.builder});
-
-  final VoidCallback? onTap;
-  final Widget Function(BuildContext context, bool down) builder;
-
-  @override
-  State<Pressable> createState() => _PressableState();
-}
-
-class _PressableState extends State<Pressable> {
-  bool _down = false;
-
-  void _set(bool down) {
-    if (_down != down) setState(() => _down = down);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final onTap = widget.onTap;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: onTap == null ? null : (_) => _set(true),
-      onTapCancel: onTap == null ? null : () => _set(false),
-      onTapUp: onTap == null
-          ? null
-          : (_) {
-              _set(false);
-              onTap();
-            },
-      child: widget.builder(context, onTap != null && _down),
     );
   }
 }
@@ -201,10 +248,18 @@ class ChunkyButton extends StatefulWidget {
     this.enabled = true,
     this.semanticLabel,
     this.busyLabel,
+    this.sound = PressSound.press,
+    this.onDisabledTap,
   });
 
   final String label;
   final IconData? icon;
+
+  /// [PressSound.primary] for the main button of a screen.
+  final PressSound sound;
+
+  /// A tap while it isn't [enabled]: say why nothing happens.
+  final VoidCallback? onDisabledTap;
 
   /// A price after the label, with the coin icon: "BUY (coin) 1,000".
   final int? coins;
@@ -301,6 +356,9 @@ class _ChunkyButtonState extends State<ChunkyButton> {
         color: w.color,
         depth: w.big ? 7 : (w.compact ? 4 : 5),
         enabled: w.enabled,
+        // Busy, a tap does nothing: no click either.
+        sound: _busy ? null : w.sound,
+        onDisabledTap: w.onDisabledTap,
         onTap: tap,
         padding: EdgeInsets.symmetric(
           horizontal: w.big ? 32 : (w.compact ? 14 : 20),
@@ -391,10 +449,18 @@ class _BusyDotsState extends State<BusyDots>
 
 /// A quiet text button, 44 tall and full width: "No thanks", "Not now".
 class QuietButton extends StatelessWidget {
-  const QuietButton({super.key, required this.label, required this.onPressed});
+  const QuietButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.sound = PressSound.press,
+  });
 
   final String label;
   final VoidCallback onPressed;
+
+  /// [PressSound.back] when it dismisses ("Not now").
+  final PressSound sound;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -402,8 +468,8 @@ class QuietButton extends StatelessWidget {
     button: true,
     label: label,
     excludeSemantics: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: Pressable(
+      sound: sound,
       onTap: onPressed,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
@@ -537,11 +603,15 @@ class RoundIconButton extends StatelessWidget {
     this.label,
     this.labelColor = Palette.uiInk,
     this.dot = false,
+    this.sound = PressSound.press,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback onTap;
+
+  /// [PressSound.back] for ✕ and back.
+  final PressSound sound;
   final double size;
   final Color color;
   final String? label;
@@ -556,8 +626,8 @@ class RoundIconButton extends StatelessWidget {
       button: true,
       label: semanticLabel,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: Pressable(
+        sound: sound,
         onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -822,6 +892,8 @@ class SkillButtonState extends State<SkillButton>
       depth: SkillButton._depth,
       flat: w.state != SkillTileState.canBuy,
       borderColor: _flashing ? Palette.uiGold : Palette.uiInk,
+      // Short, the owner says why on the tap (`cant_afford`); no click.
+      sound: w.state == SkillTileState.canBuy ? PressSound.press : null,
       onTap: w.state == SkillTileState.max || !w.enabled ? null : w.onTap,
       enabled: w.state != SkillTileState.max && w.enabled,
       height: SkillButton.height,
@@ -1307,13 +1379,17 @@ class CoinChip extends StatefulWidget {
     this.gainTime = Duration.zero,
     this.ledger,
   }) : plain = false,
-       prefix = '';
+       prefix = '',
+       countSound = false;
 
+  /// With [countSound], a gain that counts up ticks as it counts and ends
+  /// with a cha-ching (the game-over coins).
   const CoinChip.plain({
     super.key,
     required this.coins,
     this.prefix = '+',
     this.gainTime = const Duration(milliseconds: 400),
+    this.countSound = false,
   }) : plain = true,
        spinEvery = 0,
        ledger = null;
@@ -1327,6 +1403,7 @@ class CoinChip extends StatefulWidget {
   final Duration gainTime;
   final bool plain;
   final String prefix;
+  final bool countSound;
 
   /// Where the coins not shown yet are kept, when the screen reserves them
   /// before the chip exists (the game-over balance) or lands them all when
@@ -1374,7 +1451,9 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     ledger._onLand = _onLanded;
-    _count = AnimationController(vsync: this);
+    _count = AnimationController(vsync: this)
+      ..addListener(_onCount)
+      ..addStatusListener(_onCountStatus);
     _bump = AnimationController(vsync: this);
     _spin = AnimationController(
       vsync: this,
@@ -1444,8 +1523,28 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
     setState(() => _countTo(target, countUp, gain: target > _to));
   }
 
+  /// A gain counting up with [CoinChip.countSound]: the number last
+  /// ticked for, or null when not ticking.
+  int? _ticked;
+
+  void _onCount() {
+    final ticked = _ticked;
+    if (ticked == null) return;
+    final shown = _shown;
+    if (shown == ticked) return;
+    _ticked = shown;
+    FeedbackScope.of(context)?.countTick(_count.value);
+  }
+
+  void _onCountStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || _ticked == null) return;
+    _ticked = null;
+    FeedbackScope.of(context)?.play(Sfx.chaChing);
+  }
+
   void _countTo(int target, Duration time, {required bool gain}) {
     final start = _shown;
+    _ticked = gain && widget.countSound ? start : null;
     if (gain) {
       _bumpOnce();
       final every = widget.spinEvery;
@@ -1456,6 +1555,8 @@ class CoinChipState extends State<CoinChip> with TickerProviderStateMixin {
     _from = start;
     _to = target;
     if (time == Duration.zero || reduceMotionOf(context) && !gain) {
+      // At once: no ticks, the cha-ching only.
+      if (_ticked != null) _onCountStatus(AnimationStatus.completed);
       _count.value = 1;
     } else {
       _count
@@ -2243,9 +2344,10 @@ class ChunkyToggle extends StatelessWidget {
 }
 
 /// A settings row with a [ChunkyToggle]; the whole row is the tap target
-/// and one control for the screen reader ("Sound effects, on"). A change
-/// plays `ui_tap` and a haptic (after it is saved, so turning sound effects
-/// on is its own preview).
+/// and one control for the screen reader ("Sound effects, on"). It clicks
+/// on finger down (turning Sound effects on, the feedback service plays
+/// the click as the preview) and a change plays a haptic, after it is
+/// saved, so turning vibration on is its own preview.
 class ToggleRow extends StatelessWidget {
   const ToggleRow({
     super.key,
@@ -2278,8 +2380,7 @@ class ToggleRow extends StatelessWidget {
       label: spoken,
       excludeSemantics: true,
       onTap: () => _toggle(context),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: Pressable(
         onTap: () => _toggle(context),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
@@ -2319,9 +2420,7 @@ class ToggleRow extends StatelessWidget {
 
   void _toggle(BuildContext context) {
     onChanged(!value);
-    FeedbackScope.of(context)
-      ?..play(Sfx.uiTap)
-      ..haptic(haptic);
+    FeedbackScope.of(context)?.haptic(haptic);
   }
 }
 
@@ -2398,8 +2497,7 @@ class SegmentedTabs<T> extends StatelessWidget {
     label: t.spoken,
     excludeSemantics: true,
     onTap: () => onChanged(t.value),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: Pressable(
       onTap: () => onChanged(t.value),
       child: AnimatedContainer(
         duration: Motion.small,
@@ -2435,6 +2533,47 @@ class SegmentedTabs<T> extends StatelessWidget {
 
 // ------------------------------------------------------------- dialogs
 
+/// Sheets, dialogs and panels whoosh in as they open and out as they
+/// close, and a tap on the scrim that closes one plays the back sound.
+mixin SheetSounds<T> on ModalRoute<T> {
+  GameFeedback? get feedback;
+
+  /// A close whoosh waits for the end of this turn: when a route opens in
+  /// the same turn (one screen swapped for another), only its open plays.
+  static Timer? _pendingClose;
+
+  @override
+  TickerFuture didPush() {
+    _pendingClose?.cancel();
+    _pendingClose = null;
+    feedback?.play(Sfx.sheetOpen);
+    return super.didPush();
+  }
+
+  @override
+  bool didPop(T? result) {
+    final feedback = this.feedback;
+    if (feedback != null) {
+      _pendingClose?.cancel();
+      _pendingClose = Timer(Duration.zero, () {
+        _pendingClose = null;
+        feedback.play(Sfx.sheetClose);
+      });
+    }
+    return super.didPop(result);
+  }
+
+  @override
+  Widget buildModalBarrier() {
+    final barrier = super.buildModalBarrier();
+    if (!barrierDismissible) return barrier;
+    return Listener(
+      onPointerDown: (_) => feedback?.play(Sfx.uiBack),
+      child: barrier,
+    );
+  }
+}
+
 /// Opens [builder]'s [AppDialog] over the `scrim` with the shared dialog
 /// motion: in, a scale from 0.85 plus a fade (280 ms `easeOutBack`); out,
 /// a 150 ms fade. With reduce motion both are 150 ms fades.
@@ -2447,19 +2586,24 @@ Future<T?> showAppDialog<T>(
     builder: builder,
     dismissible: dismissible,
     reduce: reduceMotionOf(context),
+    feedback: FeedbackScope.of(context),
   ),
 );
 
-class _AppDialogRoute<T> extends PopupRoute<T> {
+class _AppDialogRoute<T> extends PopupRoute<T> with SheetSounds<T> {
   _AppDialogRoute({
     required this.builder,
     required this.dismissible,
     required this.reduce,
+    required this.feedback,
   });
 
   final WidgetBuilder builder;
   final bool dismissible;
   final bool reduce;
+
+  @override
+  final GameFeedback? feedback;
 
   @override
   Color get barrierColor => Palette.scrim;
@@ -2577,10 +2721,13 @@ const dialogTitleStyle = TextStyle(
 
 /// A screen over the whole game (the shop, TROPHIES, the city map): the
 /// world under the scrim; it rises 24 as it fades in and only fades out.
-class FullScreenRoute<T> extends PageRoute<T> {
-  FullScreenRoute({required this.builder, this.reduce});
+class FullScreenRoute<T> extends PageRoute<T> with SheetSounds<T> {
+  FullScreenRoute({required this.builder, required this.feedback, this.reduce});
 
   final WidgetBuilder builder;
+
+  @override
+  final GameFeedback? feedback;
 
   /// Reduce motion as sampled when it was pushed; null reads it each
   /// frame.
