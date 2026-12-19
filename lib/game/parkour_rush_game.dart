@@ -723,6 +723,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     super.lifecycleStateChange(state);
     inForeground.value = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
+      unawaited(feedback.wake());
       if (status.value == GameStatus.menu) _startIdle();
     } else {
       pauseRun();
@@ -1533,6 +1534,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       return await ads.show();
     } finally {
       feedback.muted = false;
+      // The video's player may have taken the audio session.
+      unawaited(feedback.wake());
       if (status.value == GameStatus.menu) _startIdle();
     }
   }
