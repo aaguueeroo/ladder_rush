@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/components/entity.dart';
 import 'package:ladder_rush/game/components/obstacles.dart';
+import 'package:ladder_rush/game/components/pickups.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/fall_cause.dart';
 import 'package:ladder_rush/game/game_events.dart';
@@ -80,6 +81,35 @@ void main() {
           expect(next - g.height, greaterThanOrEqualTo(3 * kFloorHeight));
         }
       });
+
+      for (final windy in [false, true]) {
+        test('nothing below a gust for its whole warning at top speed, and '
+            'no pot right after it (seed $seed${windy ? ', windy' : ''})', () {
+          final s = Spawner(random: math.Random(seed))
+            ..reset(rules: SpawnRules(gustsFromStart: windy));
+          final events = s.generateUpTo(kUnitsPerMeter * 4000);
+          final hazards = events.where((e) => e.kind != SpawnKind.coin);
+          final gusts = hazards.where((e) => e.kind == SpawnKind.gust);
+          expect(gusts, isNotEmpty);
+          final clear = kGustWarnTime * kMaxClimbSpeed + kFloorHeight * 0.5;
+          for (final g in gusts) {
+            final below = hazards.where(
+              (e) => e.height < g.height && e.height > g.height - clear,
+            );
+            expect(below, isEmpty, reason: 'gust at ${g.height}');
+            final next = hazards
+                .where((e) => e.height > g.height)
+                .fold<SpawnEvent?>(
+                  null,
+                  (m, e) => m == null || e.height < m.height ? e : m,
+                );
+            // A pot's fall reaches below its row: never in the next one.
+            if (next?.kind == SpawnKind.potThrower) {
+              expect(next!.height - g.height, greaterThan(4 * kFloorHeight));
+            }
+          }
+        });
+      }
     }
 
     test('a neon sign leaves the third ladder free, with its coins', () {
@@ -126,6 +156,48 @@ void main() {
   });
 
   group('gust', () {
+    testWidgets('in a real layout at top speed, the gust warns with no '
+        'hazard ahead before its row: holding into the wind never costs a '
+        'dodge', (tester) async {
+      final game = await pumpGame(tester);
+      useSmallPhone(tester);
+      await tester.pump();
+      game.startRun(startMeters: 8000);
+      game.spawner.reset(
+        fromHeight: game.distance,
+        seed: 7,
+        rules: const SpawnRules(gustsFromStart: true),
+      );
+      // No rocket: it would fly through everything.
+      game.spawner.powerUpChance = 0;
+      game.player.boostTime = 0;
+      final checked = <Gust>{};
+      // The climber is invulnerable here: only the layout is under test.
+      for (var i = 0; i < 60 * 120 && checked.length < 5; i++) {
+        game.invulnerableFor = 1;
+        // No coins: they would charge the rocket.
+        for (final c in game.world.children.whereType<Coin>().toList()) {
+          c.removeFromParent();
+        }
+        game.update(1 / 60);
+        for (final g in game.world.children.whereType<Gust>()) {
+          if (g.phase != GustPhase.warning || !checked.add(g)) continue;
+          final ahead = game.world.children.whereType<Hazard>().where(
+            (e) =>
+                e is! Gust &&
+                e.h > game.distance + kFloorHeight / 2 &&
+                e.h < g.rowHeight,
+          );
+          expect(
+            ahead.map((e) => '${e.runtimeType} ${e.h - game.distance}'),
+            isEmpty,
+            reason: 'gust ${g.rowHeight - game.distance} ahead',
+          );
+        }
+      }
+      expect(checked, isNotEmpty);
+    });
+
     Future<(LadderRushGame, Gust)> gustAhead(
       WidgetTester tester, {
       bool fromLeft = true,

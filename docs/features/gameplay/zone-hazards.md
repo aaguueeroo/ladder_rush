@@ -22,6 +22,7 @@ Each altitude zone after STREET brings **one new hazard**, so climbing higher fe
 
 - Fairness rules from the spawner still hold: never all three ladders blocked in a row, and every hazard is warned at least **0.85 s** ahead at top speed.
 - A gust never pushes the climber into a hazard less than 1 floor away (it's skipped then).
+- Nothing needs dodging during a gust's warning: no hazard row in the floors below a gust for its whole warning at top speed (plus a floor), and no flower pot in the row right after it, so holding into the wind never costs the climber a dodge.
 - New hazards count as "dodges" for close calls and missions; new mission types: "Ride out 3 gusts", "Pass 5 neon signs while they're dark".
 - Each hazard has its own fall cause and stats line.
 

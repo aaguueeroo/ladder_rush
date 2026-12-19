@@ -285,6 +285,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   double _dyingTimer = 0;
   double _invulnerable = 0;
+
+  /// Tests: nothing hurts the climber for [seconds].
+  @visibleForTesting
+  set invulnerableFor(double seconds) => _invulnerable = seconds;
   double _shake = 0;
   double _hudClock = 0;
   double _countdownLeft = 0;

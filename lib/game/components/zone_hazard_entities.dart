@@ -195,6 +195,9 @@ class Gust extends Entity with Telegraphed {
   final bool fromLeft;
   final double _rowH;
 
+  /// Where its row was placed (its warning starts below it).
+  double get rowHeight => _rowH;
+
   /// Which way the wind pushes: 1 right, -1 left.
   int get pushDir => fromLeft ? 1 : -1;
 

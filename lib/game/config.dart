@@ -73,6 +73,9 @@ const double kDifficultyMeters = 2000;
 double difficultyFor(double meters) =>
     (meters / kDifficultyMeters).clamp(0.0, 1.0);
 
+/// The climb never goes faster (units per second).
+const double kMaxClimbSpeed = 760;
+
 /// Base climbing speed, units per second.
 double climbSpeedFor(double meters) {
   final d = difficultyFor(meters);
@@ -81,7 +84,7 @@ double climbSpeedFor(double meters) {
   final base = 260 + 380 * eased;
   // Keep a slow creep after max difficulty so it never feels flat.
   final extra = math.max(0.0, meters - kDifficultyMeters) * 0.02;
-  return math.min(base + extra, 760.0);
+  return math.min(base + extra, kMaxClimbSpeed);
 }
 
 /// Rows are generated this many floors above the top of the screen, so a
@@ -334,3 +337,9 @@ const double kNightShiftSkyMeters = 1600;
 
 /// The twist banner waits for the start transition (seconds).
 const double kWeeklyBannerDelay = 0.5;
+
+/// No row in a gust's warning window: the floors kept clear below a gust
+/// row, enough for its whole warning at top speed plus one floor. While
+/// the climber holds into the wind, no dodge must be needed.
+final int kGustClearFloors =
+    (kGustWarnTime * kMaxClimbSpeed / kFloorHeight).ceil() + 1;

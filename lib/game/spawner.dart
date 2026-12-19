@@ -68,6 +68,16 @@ class SpawnEvent {
   /// they start sliding right.
   final bool fromLeft;
 
+  /// The same, [by] units higher.
+  SpawnEvent lifted(double by) => SpawnEvent(
+    kind,
+    lane,
+    height + by,
+    fromLeft: fromLeft,
+    phase: phase,
+    tutorialStep: tutorialStep,
+  );
+
   /// Neon signs: seconds into their lit/dark cycle when placed.
   final double phase;
 
@@ -176,6 +186,8 @@ class Spawner {
         ? double.infinity
         : ((fromHeight / kUnitsPerMeter) ~/ every + 1) * every * kUnitsPerMeter;
     nextRowHeight = fromHeight + kFloorHeight * 5;
+    _lastSpacing = double.infinity;
+    _rowIsGust = false;
     _rowsSinceCalm = 0;
     _rowsSincePowerUp = 0;
     _tutorialRows.clear();
@@ -218,13 +230,39 @@ class Spawner {
       }
       final meters = nextRowHeight / kUnitsPerMeter;
       final d = difficultyFor(meters);
-      final row = _row(nextRowHeight, d);
+      _belowIsGust = _rowIsGust;
+      _rowIsGust = false;
+      var row = _row(nextRowHeight, d);
+      // Decided by the layout's row, before any power-up took its place,
+      // so the power-up luck never moves the building.
+      final gust = _rowIsGust;
+      if (gust) {
+        // Lifted until the floors below it are clear for its warning.
+        final lift = (kGustClearFloors * kFloorHeight - _lastSpacing).clamp(
+          0.0,
+          double.infinity,
+        );
+        if (lift > 0) {
+          row = [for (final e in row) e.lifted(lift)];
+          nextRowHeight += lift;
+        }
+      }
       out.addAll(row);
-      final gust = row.isNotEmpty && row.first.kind == SpawnKind.gust;
-      nextRowHeight += _spacing(d, afterGust: gust);
+      _lastSpacing = _spacing(d, afterGust: gust);
+      nextRowHeight += _lastSpacing;
     }
     return out;
   }
+
+  /// The row being made is a gust's (set by [_zoneHazardRow]).
+  bool _rowIsGust = false;
+
+  /// The row below the one being made was a gust's: no flower pot then,
+  /// whose fall could reach the climber during the gust's warning.
+  bool _belowIsGust = false;
+
+  /// The gap below the row being made.
+  double _lastSpacing = double.infinity;
 
   double _spacing(double d, {required bool afterGust}) {
     // Whole floors, so blockers line up with the facade windows. Never less
@@ -290,7 +328,7 @@ class Spawner {
 
     final roll = _rng.nextDouble();
     // Specials get more common as it gets harder.
-    final potChance = (0.10 + 0.12 * d) * rules.potFactor;
+    final potChance = _belowIsGust ? 0.0 : (0.10 + 0.12 * d) * rules.potFactor;
     final pigeonChance = d < 0.08
         ? 0.0
         : (0.07 + 0.08 * d) * rules.pigeonFactor;
@@ -325,7 +363,10 @@ class Spawner {
       ZoneHazard.cradle => [
         SpawnEvent(kind, lane, rowH, fromLeft: _rng.nextBool()),
       ],
-      ZoneHazard.gust => [SpawnEvent(kind, 1, rowH, fromLeft: _rng.nextBool())],
+      ZoneHazard.gust => () {
+        _rowIsGust = true;
+        return [SpawnEvent(kind, 1, rowH, fromLeft: _rng.nextBool())];
+      }(),
       // Over ladders 0 and 1 or 1 and 2; coins on the free one.
       ZoneHazard.neonSign => () {
         final left = _rng.nextInt(2);
