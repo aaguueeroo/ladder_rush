@@ -3,7 +3,7 @@ enum FallCause {
   shutters('Smacked by open shutters'),
   acUnit('Head-first into an air conditioner'),
   balcony('Crashed into a balcony'),
-  gap('Missed the rungs and slipped'),
+  gap('Ran out of windows and slipped'),
   pot('Bonked by a flower pot'),
   pigeon('Ambushed by a pigeon'),
   cradle('Scooped up by a window cradle'),

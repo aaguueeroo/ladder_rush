@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/game_events.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/zone_hazards.dart';
-import 'package:ladder_rush/ui/slot_toasts.dart';
+import 'package:parkour_rush/game/game_events.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/zone_hazards.dart';
+import 'package:parkour_rush/ui/slot_toasts.dart';
 
 void main() {
   testWidgets('a hint cuts short a toast still sliding in', (tester) async {

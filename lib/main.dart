@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'game/config.dart';
-import 'game/ladder_rush_game.dart';
+import 'game/parkour_rush_game.dart';
 import 'game/palette.dart';
 import 'services/ad_service.dart';
 import 'services/ads_config.dart';
@@ -42,7 +42,7 @@ void main() {
   // finished in an earlier session is never missed.
   unawaited(pack.start());
   runApp(
-    LadderRushApp(
+    ParkourRushApp(
       scores: LocalScoreRepository(),
       progress: progress,
       feedback: FeedbackService(settings: () => progress.value.settings),
@@ -63,7 +63,7 @@ void _runScreenshots() {
     MemoryProgressRepository(ScreenshotDirector.seed(DateTime.now())),
   );
   runApp(
-    LadderRushApp(
+    ParkourRushApp(
       scores: MemoryScoreRepository(best: ScreenshotDirector.seedBest),
       progress: progress,
       feedback: FeedbackService(settings: () => progress.value.settings),
@@ -73,8 +73,8 @@ void _runScreenshots() {
   );
 }
 
-class LadderRushApp extends StatelessWidget {
-  const LadderRushApp({
+class ParkourRushApp extends StatelessWidget {
+  const ParkourRushApp({
     super.key,
     required this.scores,
     required this.progress,
@@ -95,7 +95,7 @@ class LadderRushApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Ladder Rush',
+    title: 'Parkour Rush',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, fontFamily: null),
     // Above the navigator, so dialogs get them too.
@@ -169,7 +169,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  late final LadderRushGame _game = LadderRushGame(
+  late final ParkourRushGame _game = ParkourRushGame(
     scores: widget.scores,
     progress: widget.progress,
     feedback: widget.feedback,
@@ -280,18 +280,18 @@ class _GameScreenState extends State<GameScreen> {
       resizeToAvoidBottomInset: false,
       body: SwipeDetector(
         onSwipe: _onSwipe,
-        child: GameWidget<LadderRushGame>(
+        child: GameWidget<ParkourRushGame>(
           game: _game,
           autofocus: true,
-          initialActiveOverlays: const [LadderRushGame.overlayMenu],
+          initialActiveOverlays: const [ParkourRushGame.overlayMenu],
           overlayBuilderMap: {
             for (final MapEntry(:key, :value) in {
-              LadderRushGame.overlayMenu: MenuOverlay.new,
-              LadderRushGame.overlayHud: HudOverlay.new,
-              LadderRushGame.overlayPause: PauseOverlay.new,
-              LadderRushGame.overlayGameOver: GameOverOverlay.new,
-              LadderRushGame.overlaySecondWind: SecondWindOverlay.new,
-              LadderRushGame.overlayTutorial: TutorialOverlay.new,
+              ParkourRushGame.overlayMenu: MenuOverlay.new,
+              ParkourRushGame.overlayHud: HudOverlay.new,
+              ParkourRushGame.overlayPause: PauseOverlay.new,
+              ParkourRushGame.overlayGameOver: GameOverOverlay.new,
+              ParkourRushGame.overlaySecondWind: SecondWindOverlay.new,
+              ParkourRushGame.overlayTutorial: TutorialOverlay.new,
             }.entries)
               key: (_, g) => _OverlayScope(child: value(game: g)),
           },

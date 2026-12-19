@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../game/components/climber_art.dart';
+import '../game/components/window_art.dart';
 import '../game/config.dart';
 import '../game/palette.dart';
 import '../game/shop.dart';
@@ -101,15 +102,15 @@ class ClimberPainter extends CustomPainter {
 /// still lift the hand past the top for a moment.
 const _climberHeight = 92.0;
 
-/// A short ladder with the climber idling on it: the shop's brick wall
-/// (by default) or the Supporter Pack's `creamDeep` well.
+/// The climber idling in front of one lit climbing window, the raised
+/// hand on the frame's top bar: the shop's brick wall (by default) or the
+/// Supporter Pack's `creamDeep` well.
 class ClimberPreview extends StatefulWidget {
   const ClimberPreview({
     super.key,
     required this.look,
     required this.jumps,
     this.scale = 2.2,
-    this.rungs = 4,
     this.background = Palette.facade,
     this.radius = 24,
     this.border = true,
@@ -124,7 +125,6 @@ class ClimberPreview extends StatefulWidget {
   /// The largest scale; smaller when the box is too short for the climber
   /// (raised hand to boots, with room for the jump).
   final double scale;
-  final int rungs;
   final Color background;
   final double radius;
   final bool border;
@@ -206,7 +206,7 @@ class _ClimberPreviewState extends State<ClimberPreview>
                 box.maxHeight / (_climberHeight * kClimberDrawScale),
               );
               return CustomPaint(
-                painter: _LadderPainter(scale, widget.rungs),
+                painter: _WindowPainter(scale),
                 foregroundPainter: ClimberPainter(
                   widget.look,
                   scale: scale,
@@ -227,36 +227,28 @@ class _ClimberPreviewState extends State<ClimberPreview>
   }
 }
 
-/// Two rails and [rungs] rungs down the middle.
-class _LadderPainter extends CustomPainter {
-  _LadderPainter(this.scale, this.rungs);
+/// The run's climbing window at [scale], lit, without curtains, its
+/// centre [_below] under the climber's.
+class _WindowPainter extends CustomPainter {
+  _WindowPainter(this.scale);
 
   final double scale;
-  final int rungs;
 
-  static final _rail = Paint()
-    ..color = Palette.rail
-    ..strokeWidth = 6;
-  static final _rung = Paint()
-    ..color = Palette.rung
-    ..strokeWidth = 5;
+  static const _below = 6.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final half = kLadderWidth * scale / 2;
-    for (final x in [cx - half, cx + half]) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), _rail);
-    }
-    for (var i = 1; i <= rungs; i++) {
-      final y = size.height * i / (rungs + 1);
-      canvas.drawLine(Offset(cx - half, y), Offset(cx + half, y), _rung);
-    }
+    canvas
+      ..save()
+      ..translate(size.width / 2, size.height / 2 + _below * scale)
+      ..scale(scale);
+    WindowArt.drawGlass(canvas, Offset.zero, lit: true);
+    WindowArt.drawHolds(canvas);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_LadderPainter old) =>
-      old.scale != scale || old.rungs != rungs;
+  bool shouldRepaint(_WindowPainter old) => old.scale != scale;
 }
 
 /// Four four-pointed `coinShine` sparkles around the climber, each

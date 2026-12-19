@@ -6,7 +6,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../game/config.dart';
 import '../game/game_events.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/tutorial.dart';
 import 'design.dart';
@@ -20,7 +20,7 @@ import 'widgets.dart';
 class HudOverlay extends StatefulWidget {
   const HudOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<HudOverlay> createState() => _HudOverlayState();
@@ -38,7 +38,7 @@ class _HudOverlayState extends State<HudOverlay>
     curve: const Interval(1 / 3, 1, curve: Curves.easeOut),
   );
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   final _coinChip = GlobalKey<CoinChipState>();
 
@@ -232,7 +232,7 @@ class _HudOverlayState extends State<HudOverlay>
 /// gold ring glows around it.
 class _BoostMeter extends StatefulWidget {
   const _BoostMeter({required this.game});
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<_BoostMeter> createState() => _BoostMeterState();
@@ -244,7 +244,7 @@ class _BoostMeterState extends State<_BoostMeter>
 
   late final AnimationController _pulse;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {
@@ -415,7 +415,7 @@ class _Wiggle extends Animatable<double> {
 class _ComboChip extends StatefulWidget {
   const _ComboChip({required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<_ComboChip> createState() => _ComboChipState();
@@ -429,7 +429,7 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
   late final AnimationController _pop;
   int _shown = 0;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {
@@ -503,7 +503,7 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
 
 class _PowerUps extends StatelessWidget {
   const _PowerUps({required this.game});
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   Widget build(BuildContext context) {

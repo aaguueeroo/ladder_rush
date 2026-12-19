@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:ladder_rush/services/ad_service.dart';
-import 'package:ladder_rush/services/purchase_service.dart';
+import 'package:parkour_rush/services/ad_service.dart';
+import 'package:parkour_rush/services/purchase_service.dart';
 
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/services/feedback.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/score_repository.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/services/feedback.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
+import 'package:parkour_rush/services/score_repository.dart';
 
 /// The app's in-memory [ScoreRepository], under the tests' name.
 class FakeScoreRepository extends MemoryScoreRepository {

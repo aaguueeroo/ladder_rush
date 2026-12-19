@@ -1,13 +1,13 @@
 ---
 type: index
-project: Ladder Rush
-tags: [index, project/ladder-rush]
+project: Parkour Rush
+tags: [index, project/parkour-rush]
 updated: 2026-12-19
 ---
 
-# Ladder Rush features
+# Parkour Rush features
 
-Every user-facing capability of Ladder Rush, grouped by area. Agents read this file first.
+Every user-facing capability of Parkour Rush, grouped by area. Agents read this file first.
 
 ## gameplay
 

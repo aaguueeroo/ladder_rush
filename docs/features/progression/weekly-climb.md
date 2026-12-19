@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -153,7 +153,7 @@ English only, final. Heights "612m". Coins over 999 take a comma. Twist names ar
 | 2 | Gold Rush | Every coin counts for more: 50% more coins. | 50% more coins | |
 | 3 | Rocket Week | The rocket charges with just 15 coins. | Rocket at 15 coins | |
 | 4 | Pot Luck | More flower pots, and a free helmet every 300m. | Helmets every 300m | |
-| 5 | Night Shift | The night sky from the very first rung. | Night from the start | |
+| 5 | Night Shift | The night sky from the very first floor. | Night from the start | |
 | 6 | Windy Week | Gusts blow from the very first meter. | Gusts from 0m | |
 
 Banner: the name in capitals ("POT LUCK") over the short rule.

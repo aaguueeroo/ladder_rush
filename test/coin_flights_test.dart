@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/ui/format.dart';
-import 'package:ladder_rush/ui/widgets.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/ui/format.dart';
+import 'package:parkour_rush/ui/widgets.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';

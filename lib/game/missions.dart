@@ -19,7 +19,7 @@ class RunStats {
   /// Gusts got through without falling, held or pushed.
   int gustsRidden = 0;
 
-  /// Neon signs passed on their ladder while dark.
+  /// Neon signs passed on their column while dark.
   int neonDarkPassed = 0;
 
   /// Pickups collected (trophies: without a helmet, without a power-up).

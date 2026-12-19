@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/achievements.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/daily_reward.dart';
-import 'package:ladder_rush/game/game_events.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/shop.dart';
-import 'package:ladder_rush/services/online_leaderboard.dart';
-import 'package:ladder_rush/services/platform_achievements.dart';
+import 'package:parkour_rush/game/achievements.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/daily_reward.dart';
+import 'package:parkour_rush/game/game_events.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/shop.dart';
+import 'package:parkour_rush/services/online_leaderboard.dart';
+import 'package:parkour_rush/services/platform_achievements.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';

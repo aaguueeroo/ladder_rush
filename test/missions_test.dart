@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
 
 void main() {
   group('the generator', () {

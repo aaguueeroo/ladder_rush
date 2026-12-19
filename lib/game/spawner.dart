@@ -6,16 +6,16 @@ import 'zone_hazards.dart';
 /// What can be placed on the building. Pure data, no rendering, so the
 /// generation rules can be unit tested.
 enum SpawnKind {
-  /// Wooden shutters swung open across the ladder: switch ladders.
+  /// Wooden shutters swung open across the window: switch columns.
   shutters,
 
-  /// Air-conditioner box bolted over the ladder: switch ladders.
+  /// Air-conditioner box fitted in the window: switch columns.
   acUnit,
 
-  /// Balcony with plants blocking the ladder: switch ladders.
+  /// Balcony with plants blocking the window: switch columns.
   balcony,
 
-  /// Missing rungs: jump (swipe up) or switch ladders.
+  /// Bare wall, no window to hold: jump (swipe up) or switch columns.
   gap,
 
   /// Someone leans out of a window and throws a flower pot down the lane.
@@ -24,19 +24,19 @@ enum SpawnKind {
   /// A pigeon flies across the lanes: duck (swipe down) or dodge.
   pigeon,
 
-  /// A window-washer cradle sliding across the facade: switch ladders.
+  /// A window-washer cradle sliding across the facade: switch columns.
   cradle,
 
-  /// The wind pushes the climber one ladder over, unless they hold on.
+  /// The wind pushes the climber one column over, unless they hold on.
   gust,
 
-  /// A sign over two ladders that hurts only while lit.
+  /// A sign over two columns that hurts only while lit.
   neonSign,
 
-  /// A cable across all three ladders: jump.
+  /// A cable across all three columns: jump.
   powerLine,
 
-  /// Falls down one ladder after a ring warns where: switch ladders.
+  /// Falls down one column after a ring warns where: switch columns.
   spaceJunk,
 
   coin,
@@ -122,8 +122,8 @@ SpawnKind spawnKindOf(ZoneHazard h) => switch (h) {
 /// Generates rows of obstacles and pickups ahead of the player.
 ///
 /// Rules that keep every run fair:
-///  * a row never blocks all three ladders with hard blockers;
-///  * rows are spaced so that switching two ladders is always possible;
+///  * a row never blocks all three columns with hard blockers;
+///  * rows are spaced so that switching two columns is always possible;
 ///  * pot throwers and pigeons get a row of their own;
 ///  * coins never overlap a blocker;
 ///  * zone hazards come only from their zone's start, on a row of their
@@ -230,7 +230,7 @@ class Spawner {
     final out = <SpawnEvent>[];
     while (nextRowHeight < aheadHeight) {
       if (_tutorialRows.isNotEmpty) {
-        out.addAll(_tutorialRows.removeAt(0)(_rowCentre(nextRowHeight)));
+        out.addAll(_tutorialRows.removeAt(0)(rowCentre(nextRowHeight)));
         nextRowHeight += kTutorialRowFloors * kFloorHeight;
         continue;
       }
@@ -272,7 +272,7 @@ class Spawner {
 
   double _spacing(double d, {required bool afterGust}) {
     // Whole floors, so blockers line up with the facade windows. Never less
-    // than two floors: enough time to slide across two ladders at top speed.
+    // than two floors: enough time to slide across two columns at top speed.
     final threeFloorChance = 0.55 * (1 - d);
     final floors = _rng.nextDouble() < threeFloorChance || afterGust ? 3 : 2;
     return floors * kFloorHeight;
@@ -282,7 +282,7 @@ class Spawner {
     _rowsSinceCalm++;
     _rowsSincePowerUp++;
 
-    final rowH = _rowCentre(h);
+    final rowH = rowCentre(h);
 
     // A twist's helmet every few hundred meters.
     if (h >= _nextHelmetHeight) {
@@ -351,7 +351,7 @@ class Spawner {
       return [SpawnEvent(SpawnKind.pigeon, 1, rowH, fromLeft: _rng.nextBool())];
     }
     if (roll < potChance + pigeonChance + gapRowChance) {
-      // A gap across every ladder: you must jump.
+      // Bare wall across every column: you must jump.
       final coinLane = _rng.nextInt(kLaneCount);
       return [
         for (var l = 0; l < kLaneCount; l++) SpawnEvent(SpawnKind.gap, l, rowH),
@@ -373,7 +373,7 @@ class Spawner {
         _rowIsGust = true;
         return [SpawnEvent(kind, 1, rowH, fromLeft: _rng.nextBool())];
       }(),
-      // Over ladders 0 and 1 or 1 and 2; coins on the free one.
+      // Over columns 0 and 1 or 1 and 2; coins on the free one.
       ZoneHazard.neonSign => () {
         final left = _rng.nextInt(2);
         return [
@@ -398,7 +398,7 @@ class Spawner {
   }
 
   List<SpawnEvent> _blockerRow(double rowH, double d) {
-    // How many ladders get a hard blocker: 1 or 2, never 3.
+    // How many columns get a hard blocker: 1 or 2, never 3.
     final twoBlocked = _rng.nextDouble() < 0.25 + 0.5 * d;
     final lanes = [0, 1, 2]..shuffle(_rng);
     final blocked = lanes.take(twoBlocked ? 2 : 1).toList();
@@ -410,7 +410,7 @@ class Spawner {
         SpawnEvent(blockers[_rng.nextInt(blockers.length)], l, rowH),
     ];
 
-    // Sometimes one of the free ladders has missing rungs (jumpable).
+    // Sometimes one of the free columns has bare wall (jumpable).
     if (d > 0.15 && _rng.nextDouble() < 0.3 * d) {
       out.add(SpawnEvent(SpawnKind.gap, free, rowH));
     } else {
@@ -419,8 +419,8 @@ class Spawner {
     return out;
   }
 
-  /// The window centre of the floor at [h].
-  static double _rowCentre(double h) =>
+  /// The window centre of the floor at [h]: where every row sits.
+  static double rowCentre(double h) =>
       (h / kFloorHeight).floor() * kFloorHeight + kFloorHeight / 2;
 
   int _otherLane(int lane) => (lane + 1 + _rng.nextInt(2)) % kLaneCount;
@@ -430,7 +430,7 @@ class Spawner {
       SpawnEvent(SpawnKind.coin, lane, fromH + i * coinSpacing),
   ];
 
-  /// Nine coins over three ladders.
+  /// Nine coins over three columns.
   List<SpawnEvent> _coinArc(double rowH, {int? tutorialStep}) {
     final start = _rng.nextInt(kLaneCount);
     final end = _otherLane(start);

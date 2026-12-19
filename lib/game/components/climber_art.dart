@@ -4,9 +4,30 @@ import 'dart:ui';
 import '../palette.dart';
 import '../shop.dart';
 
-/// Draws a climber in any [ClimberLook], seen from behind on a ladder:
-/// the game's [Player] and the shop's preview use this same art. The
-/// canvas origin is the climber's centre, in design units.
+/// What the climber is doing, for its hands and feet.
+enum ClimberPose {
+  /// Hand over hand up the window frames, alternating with the phase.
+  climb,
+
+  /// A sideways leap to the next column.
+  leap,
+
+  /// In the air, reaching for the next hold.
+  jump,
+
+  /// Pressed flat to the wall.
+  duck,
+
+  /// Knocked off the wall, arms and legs in a star.
+  fall,
+}
+
+/// Draws a climber in any [ClimberLook], seen from behind, flat against
+/// the wall: the game's [Player] and the shop's preview use this same art.
+/// The canvas origin is the climber's centre, in design units.
+///
+/// The poses move only the hands and feet: shoulders stay at (±11, −10)
+/// and hips at (±7, 10), so headgear, stripes and the helmet stay put.
 class ClimberArt {
   // Paints and paths are built once: the climber is drawn every frame.
   final _p = Paint();
@@ -40,25 +61,74 @@ class ClimberArt {
     ..strokeWidth = width
     ..strokeCap = StrokeCap.round;
 
-  /// The climber in [look], ink outline first. [phase] drives the
-  /// climbing arms and legs; [helmet] draws the helmet power-up.
+  // Where the hands (centres) and feet (ends of the legs) are, set by
+  // [_pose] for both passes.
+  double _lhx = 0, _lhy = 0, _rhx = 0, _rhy = 0;
+  double _lfx = 0, _lfy = 0, _rfx = 0, _rfy = 0;
+
+  /// The climber in [look], ink outline first, in [pose]. [phase] drives
+  /// the climbing arms and legs; [leapDir] is the side a leap goes to
+  /// (-1 left, 1 right); [helmet] draws the helmet power-up.
   void draw(
     Canvas canvas,
     ClimberLook look, {
+    ClimberPose pose = ClimberPose.climb,
     double phase = 0,
-    bool ducking = false,
+    int leapDir = 1,
     bool helmet = false,
   }) {
-    final duckK = ducking ? 1.0 : 0.0;
+    _pose(pose, phase, leapDir.toDouble());
     for (final ink in const [true, false]) {
-      _drawPass(
-        canvas,
-        look,
-        phase: phase,
-        duckK: duckK,
-        hasShield: helmet,
-        ink: ink,
-      );
+      _drawPass(canvas, look, hasShield: helmet, ink: ink);
+    }
+  }
+
+  void _set(
+    double lhx,
+    double lhy,
+    double rhx,
+    double rhy,
+    double lfx,
+    double lfy,
+    double rfx,
+    double rfy,
+  ) {
+    _lhx = lhx;
+    _lhy = lhy;
+    _rhx = rhx;
+    _rhy = rhy;
+    _lfx = lfx;
+    _lfy = lfy;
+    _rfx = rfx;
+    _rfy = rfy;
+  }
+
+  /// Places the hands and feet for [pose]; [d] is the leap's side.
+  void _pose(ClimberPose pose, double phase, double d) {
+    switch (pose) {
+      case ClimberPose.climb:
+        // Hands wide on the frame, knees out against the wall.
+        final s = math.sin(phase * math.pi) * 9;
+        _set(-19, -27 + s, 19, -27 - s, -11, 26 - s * 0.6, 11, 26 + s * 0.6);
+      case ClimberPose.leap:
+        // The leading hand and foot on the side it moves to.
+        final lead = d < 0;
+        _set(
+          lead ? -27 : -15,
+          lead ? -20 : -24,
+          lead ? 15 : 27,
+          lead ? -24 : -20,
+          lead ? -13 : -6,
+          lead ? 22 : 29,
+          lead ? 6 : 13,
+          lead ? 29 : 22,
+        );
+      case ClimberPose.jump:
+        _set(-12, -38, 12, -38, -8, 20, 8, 20);
+      case ClimberPose.duck:
+        _set(-22, -16, 22, -16, -12, 24, 12, 24);
+      case ClimberPose.fall:
+        _set(-24, -30, 24, -26, -15, 28, 15, 24);
     }
   }
 
@@ -67,14 +137,9 @@ class ClimberArt {
   void _drawPass(
     Canvas canvas,
     ClimberLook l, {
-    required double phase,
-    required double duckK,
     required bool hasShield,
     required bool ink,
   }) {
-    final s = math.sin(phase * math.pi);
-    final armA = s * 9;
-    final armB = -s * 9;
     final grow = ink ? _outline : 0.0;
     final dotGrow = ink ? 1.5 : 0.0;
     Color c(Color colour) => ink ? Palette.uiInk : colour;
@@ -86,21 +151,18 @@ class ClimberArt {
       ..color = c(l.shirt)
       ..strokeWidth = 7 + grow;
 
-    // Seen from behind, climbing: legs, body, arms reaching up, head.
-    _drawLimb(canvas, -7, 10, -9, 26 + armB * 0.6, _legPaint);
-    _drawLimb(canvas, 7, 10, 9, 26 + armA * 0.6, _legPaint);
+    // Seen from behind: legs, body, arms, head.
+    _drawLimb(canvas, -7, 10, _lfx, _lfy, _legPaint);
+    _drawLimb(canvas, 7, 10, _rfx, _rfy, _legPaint);
     _p.color = c(l.boots);
-    _dot(canvas, -9, 27 + armB * 0.6, 4.5 + dotGrow);
-    _dot(canvas, 9, 27 + armA * 0.6, 4.5 + dotGrow);
+    _dot(canvas, _lfx, _lfy + 1, 4.5 + dotGrow);
+    _dot(canvas, _rfx, _rfy + 1, 4.5 + dotGrow);
 
-    // Arms reaching for rungs.
-    final reach = duckK > 0 ? 6.0 : 0.0;
     if (ink) {
       // Arms and head are outlined first, so the torso's fill sits on top.
-      _drawLimb(canvas, -11, -10, -17, -26 + armA + reach, _armPaint);
-      _drawLimb(canvas, 11, -10, 17, -26 + armB + reach, _armPaint);
-      _dot(canvas, -17, -27 + armA + reach, 4 + dotGrow);
-      _dot(canvas, 17, -27 + armB + reach, 4 + dotGrow);
+      _drawArms(canvas);
+      _dot(canvas, _lhx, _lhy, 4 + dotGrow);
+      _dot(canvas, _rhx, _rhy, 4 + dotGrow);
       canvas.drawRRect(_torsoInk, _p);
       if (hasShield || l.headgear != null) {
         canvas.drawArc(_helmetInk, math.pi, math.pi, true, _p);
@@ -126,11 +188,10 @@ class ClimberArt {
       canvas.drawRect(const Rect.fromLTWH(-11, 6, 22, 3), _p);
     }
 
-    _drawLimb(canvas, -11, -10, -17, -26 + armA + reach, _armPaint);
-    _drawLimb(canvas, 11, -10, 17, -26 + armB + reach, _armPaint);
+    _drawArms(canvas);
     _p.color = l.skin;
-    _dot(canvas, -17, -27 + armA + reach, 4);
-    _dot(canvas, 17, -27 + armB + reach, 4);
+    _dot(canvas, _lhx, _lhy, 4);
+    _dot(canvas, _rhx, _rhy, 4);
 
     // Head: back of the head, then the helmet power-up, or the climber's
     // own headgear, or hair with a highlight.
@@ -156,6 +217,12 @@ class ClimberArt {
       _p.color = Palette.uiCream;
       _dot(canvas, -3, -27, 2);
     }
+  }
+
+  /// Both arms, from the shoulders to just past the hands' centres.
+  void _drawArms(Canvas canvas) {
+    _drawLimb(canvas, -11, -10, _lhx, _lhy + 1, _armPaint);
+    _drawLimb(canvas, 11, -10, _rhx, _rhy + 1, _armPaint);
   }
 
   void _drawLimb(

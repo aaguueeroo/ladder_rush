@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -19,7 +19,7 @@ There are always **3 active missions**, shown with progress bars on the menu, th
 - Pool, with scale `s = 1 + 0.25 × (rank − 1)`, rounded to a nice number and capped at 4× the base:
   - Climb 200 × s m in one run
   - Collect 60 × s coins in one run
-  - Jump 10 × s missing rungs in total
+  - Jump 10 × s gaps (stretches of bare wall) in total
   - Duck 5 × s pigeons in total
   - Dodge 4 × s flower pots in total
   - Get 5 × s close calls in one run
@@ -214,7 +214,7 @@ Rank-up popup. iPhone 18 Pro, iOS simulator.
 ## How to test
 
 - Unit tests: the generator never gives duplicate types, scales and caps correctly; the tracker resets one-run progress and keeps total progress; all 3 done → rank up, coins, 3 new missions.
-- Play: complete "Jump 10 missing rungs" across runs; the toast and the game-over bar show it.
+- Play: complete "Jump 10 gaps in total" across runs; the toast and the game-over bar show it.
 - Design: the full and compact rows in progress and done, at 1.0× and 1.6× text. The toast never covers the climber and doesn't wait for a banner.
 - Design: the rank-up popup's coins fly into a visible coin chip.
 

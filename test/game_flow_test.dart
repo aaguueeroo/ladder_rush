@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
@@ -114,7 +114,7 @@ void main() {
   });
 }
 
-double? _myBestLine(LadderRushGame game) {
+double? _myBestLine(ParkourRushGame game) {
   for (final m in game.markers.current) {
     if (m.isMine) return m.h;
   }

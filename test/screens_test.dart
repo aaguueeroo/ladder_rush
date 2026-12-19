@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:ladder_rush/game/achievements.dart';
-import 'package:ladder_rush/game/config.dart';
+import 'package:parkour_rush/game/achievements.dart';
+import 'package:parkour_rush/game/config.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/shop.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/supporter_pack.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/shop.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
+import 'package:parkour_rush/services/supporter_pack.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
@@ -196,7 +196,7 @@ void main() {
       Trophy.spaceCadet,
       Trophy.bareHands,
       Trophy.pigeonWhisperer,
-      Trophy.ladderRegular,
+      Trophy.wallRegular,
       Trophy.fullCrew,
       Trophy.coinCollector,
     };

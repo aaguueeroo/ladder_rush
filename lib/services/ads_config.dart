@@ -17,10 +17,10 @@ abstract final class AdsConfig {
   /// Testing only: `--dart-define=ADS=true` turns them on with the test IDs.
   static const enabled = bool.fromEnvironment('ADS', defaultValue: false);
 
-  /// AdMob > Apps > Ladder Rush (Android) > Ad units > the rewarded unit.
+  /// AdMob > Apps > Parkour Rush (Android) > Ad units > the rewarded unit.
   static const androidRewardedUnitId = 'ca-app-pub-3940256099942544/5224354917';
 
-  /// AdMob > Apps > Ladder Rush (iOS) > Ad units > the rewarded unit.
+  /// AdMob > Apps > Parkour Rush (iOS) > Ad units > the rewarded unit.
   static const iosRewardedUnitId = 'ca-app-pub-3940256099942544/1712485313';
 
   static String get rewardedUnitId =>

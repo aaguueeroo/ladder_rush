@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -13,7 +13,7 @@ updated: 2026-12-19
 The home screen, over the idle building.
 
 - **Top bar:** coin balance (left), settings gear (right).
-- **Title:** LADDER RUSH, the best-height chip, "Rank N Climber", and "Next zone: SKYLINE · Xm above your best" (while a zone is left).
+- **Title:** PARKOUR RUSH, the best-height chip, "Rank N Climber", and "Next zone: SKYLINE · Xm above your best" (while a zone is left).
 - **The climber stays visible** in the middle (with the selected climber's look); nothing covers it.
 - **Bottom, in thumb reach:** CLIMB! (big), then three square icon buttons: **Shop**, **Missions**, **Scores**. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
 - The old "how to play" strip is gone (the tutorial teaches it).
@@ -171,7 +171,7 @@ Large display text uses `OutlinedText`, with a stroke of about one seventh of th
 SafeArea
 [Top bar, 56 tall: CoinChip (left) ............ RoundIconButton 44, gear "Settings" (right)]
 24
-[OutlinedText "LADDER\nRUSH" 64, stroke 10, scaled down to fit]
+[OutlinedText "PARKOUR\nRUSH" 64, stroke 10, scaled down to fit]
 12
 [Row, centred, 8 gap: StatChip flag "BEST 312m"  ·  StatChip rank badge "Rank 7 Climber"]
 8
@@ -244,7 +244,7 @@ English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` mar
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
-| Title | always | LADDER RUSH (two lines: LADDER / RUSH) | |
+| Title | always | PARKOUR RUSH (two lines: PARKOUR / RUSH) | |
 | BEST chip | best above 0 | BEST {n}m | 12 |
 | Rank chip | always | Rank {n} Climber | 16 |
 | Next-zone pill | a best exists and a zone is left | Next zone: {ZONE}, {n}m above your best (1m above your best) | 44 |

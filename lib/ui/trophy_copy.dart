@@ -32,7 +32,7 @@ import 'format.dart';
     Trophy.pigeonWhisperer => ('Pigeon Whisperer', 'Duck 100 pigeons in total'),
     Trophy.mindTheGap => ('Mind the Gap', 'Jump 250 gaps in total'),
     Trophy.warmingUp => ('Warming Up', 'Play 10 climbs'),
-    Trophy.ladderRegular => ('Ladder Regular', 'Play 100 climbs'),
+    Trophy.wallRegular => ('Wall Regular', 'Play 100 climbs'),
     Trophy.everySingleDay => (
       'Every Single Day',
       'Claim the daily reward 7 days in a row',

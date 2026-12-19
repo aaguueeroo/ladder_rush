@@ -5,7 +5,7 @@ import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
 import '../game/daily_reward.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/ad_service.dart';
 import 'design.dart';
@@ -18,7 +18,7 @@ import 'widgets.dart';
 /// A video (or the Supporter Pack) doubles the reward.
 Future<void> showDailyReward(
   BuildContext context, {
-  required LadderRushGame game,
+  required ParkourRushGame game,
   required GlobalKey<CoinChipState> chip,
 }) async {
   final progress = game.progress;

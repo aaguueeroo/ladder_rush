@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/daily_reward.dart';
-import 'package:ladder_rush/game/game_events.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/spawner.dart';
-import 'package:ladder_rush/game/weekly.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/daily_reward.dart';
+import 'package:parkour_rush/game/game_events.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/spawner.dart';
+import 'package:parkour_rush/game/weekly.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';

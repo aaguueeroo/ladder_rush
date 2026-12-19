@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -14,7 +14,7 @@ The game feels instant and never stutters:
 
 - **Frame rate:** a locked 60 fps, and 120 fps on ProMotion iPhones, with no frame over budget during a run, including boosts, magnets, smashes and many entities on screen.
 - **No per-frame garbage:** steady play allocates nothing per frame in `update`/`render` (no new Paint, Path, Vector2, Offset, List or Random), so there are no GC pauses.
-- **Cheap drawing:** the building facade and ladders cost under ~80 draw calls per frame. The static part of a floor is cached as an image, ladders are a tiled shader, the sky is drawn only where it is visible, and gradients are cached.
+- **Cheap drawing:** the building facade and window holds cost under ~80 draw calls per frame. The static part of a floor is cached as an image, the window holds are a tiled shader, the sky is drawn only where it is visible, and gradients are cached.
 - **Idle costs nothing:** the engine stops on the game-over screen; the menu renders at a reduced rate or only what animates.
 - **Instant start:** no awaits before `runApp`, no white flash. The launch screen is the sky blue `#4FA9E8`, and the native portrait lock is on both platforms. The Game Center / Play Games sign-in waits until the menu is idle.
 - **Responsive input:** a swipe fires within ~22 px of finger travel wherever it starts, including on HUD buttons.

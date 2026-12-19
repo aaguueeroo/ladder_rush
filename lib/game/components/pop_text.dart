@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 
 /// A word in white fill with an ink stroke, laid out once.
@@ -54,7 +54,7 @@ class _Label {
 /// "100m"): they rise 30 units over 600 ms and fade over the last 200 ms.
 /// A new pop replaces the current one. Labels are laid out when a pop
 /// starts and kept for reuse, never per frame.
-class PopText extends Component with HasGameReference<LadderRushGame> {
+class PopText extends Component with HasGameReference<ParkourRushGame> {
   PopText() : super(priority: 8);
 
   static const _life = 0.6;

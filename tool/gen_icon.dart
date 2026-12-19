@@ -13,15 +13,15 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/climber_art.dart';
-import 'package:ladder_rush/game/palette.dart';
-import 'package:ladder_rush/game/shop.dart';
+import 'package:parkour_rush/game/components/climber_art.dart';
+import 'package:parkour_rush/game/palette.dart';
+import 'package:parkour_rush/game/shop.dart';
 
 const _size = 1024;
 const _centre = Offset(512, 512);
 
-/// The climber's scale and body centre: its hands meet the rails and its
-/// boots end where the speed lines start.
+/// The climber's scale and body centre: its hands grip the window frame
+/// and its boots end where the speed lines start.
 const _climberScale = 8.5;
 const _climberAt = Offset(512, 540);
 
@@ -30,33 +30,50 @@ const _climbPhase = 1.5;
 
 /// The Android foreground's scale around the centre (safe circle).
 const _foregroundScale = 0.78;
-const _railX = [312.0, 712.0];
-const _railWidth = 44.0;
-const _rungHeight = 30.0;
 
-/// Rungs every 176 from y 92 (92 … 972 on the full icon), with more
-/// beyond the edges so the scaled-down foreground's ladder still runs off
-/// them.
-final _rungYs = [for (var k = -3; k <= 9; k++) 92.0 + 176 * k];
+/// The wall, running off the top and bottom edges: the building is endless.
+const _wall = Rect.fromLTRB(192, -20, 832, 1044);
+const _wallShade = 32.0;
+const _courseHeight = 6.0;
+const _courseStep = 72.0;
+const _courseStart = 36.0;
+const _cornice = Rect.fromLTRB(192, 24, 832, 64);
+const _corniceShadow = 30.0;
 
-/// The ink under-stroke, wider than each bar.
+/// How far the glass and the frame's side bars run past the bottom edge,
+/// so after the foreground's scale they still run off it.
+const _offEdge = 400.0;
+const _bottom = _size + _offEdge;
+
+/// The lit glass and its mullion cross.
+const _glass = Rect.fromLTRB(352, 200, 672, _bottom);
+const _mullion = Rect.fromLTRB(505, 200, 519, _bottom);
+const _transom = Rect.fromLTRB(352, 620, 672, 634);
+
+/// The holds: the frame's top bar and side bars, and the lintel.
+const _frameTop = Rect.fromLTRB(312, 160, 712, 200);
+const _frameLeft = Rect.fromLTRB(312, 160, 352, _bottom);
+const _frameRight = Rect.fromLTRB(672, 160, 712, _bottom);
+const _lintel = Rect.fromLTRB(292, 116, 732, 160);
+
+/// The in-game under-stroke, solid here: this much larger on every side.
 const _underStroke = 12.0;
 
-/// How far the rails run past the edges, also after the foreground scale.
-const _offEdge = 400.0;
-
-/// The monochrome climber's gap from the ladder.
+/// The monochrome climber's gap from the frame.
 const _monoGap = 16.0;
 
 void main() {
   test('generate the app icon', () async {
     Directory('assets/icon').createSync(recursive: true);
     final full = await _render((c) {
-      _sky(c);
+      _background(c);
       _foreground(c);
     });
     _writeRgb('assets/icon/icon_ios.png', full);
-    await _writePng('assets/icon/icon_background.png', await _render(_sky));
+    await _writePng(
+      'assets/icon/icon_background.png',
+      await _render(_background),
+    );
     await _writePng(
       'assets/icon/icon_foreground.png',
       await _render((c) => _scaled(c, _foreground)),
@@ -80,6 +97,57 @@ void main() {
 }
 
 // ------------------------------------------------------------- layers
+
+/// Layers 1–5: the day sky, two clouds, the wall and its cornice.
+void _background(Canvas c) {
+  _sky(c);
+  final p = Paint()..color = Palette.facade;
+  c.drawRect(_wall, p);
+  p.color = Palette.facadeShade;
+  c
+    ..drawRect(
+      Rect.fromLTRB(
+        _wall.left,
+        _wall.top,
+        _wall.left + _wallShade,
+        _wall.bottom,
+      ),
+      p,
+    )
+    ..drawRect(
+      Rect.fromLTRB(
+        _wall.right - _wallShade,
+        _wall.top,
+        _wall.right,
+        _wall.bottom,
+      ),
+      p,
+    );
+  p.color = Palette.brickLine;
+  for (var y = _courseStart; y < _size; y += _courseStep) {
+    c.drawRect(
+      Rect.fromLTRB(
+        _wall.left + _wallShade,
+        y,
+        _wall.right - _wallShade,
+        y + _courseHeight,
+      ),
+      p,
+    );
+  }
+  p.color = Palette.ledge;
+  c.drawRect(_cornice, p);
+  p.color = Palette.ledgeShadow;
+  c.drawRect(
+    Rect.fromLTRB(
+      _cornice.left,
+      _cornice.bottom,
+      _cornice.right,
+      _cornice.bottom + _corniceShadow,
+    ),
+    p,
+  );
+}
 
 /// Layers 1–3: the day sky and two clouds.
 void _sky(Canvas c) {
@@ -117,11 +185,17 @@ void _cloud(Canvas c, double opacity) {
   c.restore();
 }
 
-/// Layers 4–7: rails, rungs, speed lines and the climber.
+/// Layers 6–9: the lit glass, the holds, speed lines and the climber.
 void _foreground(Canvas c) {
-  _ladder(c, outline: true);
+  final p = Paint()..color = Palette.glassLit;
+  c.drawRect(_glass, p);
+  p.color = Palette.windowFrame;
+  c
+    ..drawRect(_mullion, p)
+    ..drawRect(_transom, p);
+  _holds(c, outline: true);
   final line = Paint()
-    ..color = Palette.uiCream.withValues(alpha: 0.75)
+    ..color = Palette.uiInk.withValues(alpha: 0.35)
     ..strokeWidth = 12
     ..strokeCap = StrokeCap.round;
   c
@@ -131,34 +205,24 @@ void _foreground(Canvas c) {
   _climber(c);
 }
 
-/// Two rails off both edges (the ladder is endless) and six rungs, each
-/// over a solid ink bar [_underStroke] wider; [outline] false draws them
-/// plain white, for the monochrome icon.
-void _ladder(Canvas c, {required bool outline}) {
+/// The window's frame and lintel, each over a solid ink bar
+/// [_underStroke] larger on every side; [outline] false draws them plain
+/// white, for the monochrome icon.
+void _holds(Canvas c, {required bool outline}) {
   final ink = Paint()..color = Palette.uiInk;
   final white = Paint()..color = const Color(0xFFFFFFFF);
-  final rail = outline ? (Paint()..color = Palette.rail) : white;
-  final rung = outline ? (Paint()..color = Palette.rung) : white;
-  Rect railRect(double x, double grow) => Rect.fromLTRB(
-    x - (_railWidth + grow) / 2,
-    -_offEdge,
-    x + (_railWidth + grow) / 2,
-    _size + _offEdge,
-  );
-  Rect rungRect(double y, double grow) => Rect.fromLTRB(
-    _railX.first + _railWidth / 2 - grow / 2,
-    y - (_rungHeight + grow) / 2,
-    _railX.last - _railWidth / 2 + grow / 2,
-    y + (_rungHeight + grow) / 2,
-  );
-  for (final x in _railX) {
-    if (outline) c.drawRect(railRect(x, _underStroke), ink);
-    c.drawRect(railRect(x, 0), rail);
+  final frame = outline ? (Paint()..color = Palette.windowFrame) : white;
+  final lintel = outline ? (Paint()..color = Palette.ledge) : white;
+  if (outline) {
+    for (final r in [_lintel, _frameTop, _frameLeft, _frameRight]) {
+      c.drawRect(r.inflate(_underStroke), ink);
+    }
   }
-  for (final y in _rungYs) {
-    if (outline) c.drawRect(rungRect(y, _underStroke), ink);
-    c.drawRect(rungRect(y, 0), rung);
-  }
+  c
+    ..drawRect(_lintel, lintel)
+    ..drawRect(_frameTop, frame)
+    ..drawRect(_frameLeft, frame)
+    ..drawRect(_frameRight, frame);
 }
 
 final _art = ClimberArt();
@@ -174,12 +238,13 @@ void _climber(Canvas c, {Offset shift = Offset.zero}) {
   c.restore();
 }
 
-/// The foreground as a white silhouette: the ladder solid, the climber
-/// solid with a clear gap around it, no speed lines.
+/// The foreground as a white silhouette: the frame and lintel solid, the
+/// glass empty, the climber solid with a clear gap around it, no speed
+/// lines.
 void _monochrome(Canvas c) {
   final bounds = Rect.fromLTWH(-40, -40, _size + 80, _size + 80);
   c.saveLayer(bounds, Paint());
-  _ladder(c, outline: false);
+  _holds(c, outline: false);
   // The gap: the climber's shape pushed out in every direction, cut away.
   c.saveLayer(bounds, Paint()..blendMode = BlendMode.dstOut);
   for (var r = _monoGap / 2; r <= _monoGap; r += _monoGap / 2) {

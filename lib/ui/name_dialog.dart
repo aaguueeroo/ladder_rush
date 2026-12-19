@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/score_repository.dart';
 import 'widgets.dart';
@@ -11,7 +11,7 @@ import 'widgets.dart';
 /// on-phone entries made under the old name.
 Future<void> showNameDialog(
   BuildContext context,
-  LadderRushGame game, {
+  ParkourRushGame game, {
   required bool fromSettings,
 }) async {
   final stored = game.progress.value.playerName;

@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -183,7 +183,7 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 | Fall row: shutters | | Shutters | 18 |
 | Fall row: AC unit | | Air conditioners | 18 |
 | Fall row: balcony | | Balconies | 18 |
-| Fall row: missing rungs | | Gaps | 18 |
+| Fall row: bare wall (gap) | | Gaps | 18 |
 | Fall row: flower pot | | Flower pots | 18 |
 | Fall row: pigeon | | Pigeons | 18 |
 | Fall row count | | {n} | 6 |

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/config.dart';
 import '../game/fall_cause.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../services/app_info.dart';
@@ -20,7 +20,7 @@ import 'widgets.dart';
 /// The settings sheet from the menu's gear: sound, vibration, motion, the
 /// name, the tutorial and the player's own numbers. Every change is saved
 /// at once.
-Future<void> showSettingsSheet(BuildContext context, LadderRushGame game) =>
+Future<void> showSettingsSheet(BuildContext context, ParkourRushGame game) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -53,7 +53,7 @@ String _fallName(FallCause c) => switch (c) {
 class _SettingsSheet extends StatefulWidget {
   const _SettingsSheet({required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<_SettingsSheet> createState() => _SettingsSheetState();
@@ -66,7 +66,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
   late final Future<int> _best = widget.game.scores.bestScore();
   late final Future<String?> _version = appVersionLabel();
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   Widget build(BuildContext context) {

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../config.dart';
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 import 'entity.dart';
 import 'player.dart';
@@ -49,7 +49,7 @@ class Coin extends Pickup {
   }
 
   @override
-  void collect(LadderRushGame game) {
+  void collect(ParkourRushGame game) {
     _collected = true;
     game.collectCoin();
     game.effects.sparkles(x0, h);
@@ -100,7 +100,7 @@ class PowerUp extends Pickup {
   Color get debrisColor => Palette.uiCream;
 
   @override
-  void collect(LadderRushGame game) {
+  void collect(ParkourRushGame game) {
     game.countPowerUp(kind);
     switch (kind) {
       case PowerUpKind.helmet:

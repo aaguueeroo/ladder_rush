@@ -6,7 +6,7 @@ import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
 import '../game/game_events.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import 'design.dart';
 import 'format.dart';
@@ -44,7 +44,7 @@ typedef CoinsShown = void Function(GameEvent reward, Rect? from);
 class BannerQueue extends StatefulWidget {
   const BannerQueue({super.key, required this.game, this.onCoins});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   /// Zone coins: 500 ms into their banner, once its pop has settled; the
   /// tutorial's: 1,350 ms in, as it fades.
@@ -232,7 +232,7 @@ class _BannerQueueState extends State<BannerQueue>
 class CountdownOverlay extends StatefulWidget {
   const CountdownOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<CountdownOverlay> createState() => _CountdownOverlayState();
@@ -242,7 +242,7 @@ class _CountdownOverlayState extends State<CountdownOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _beat;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {

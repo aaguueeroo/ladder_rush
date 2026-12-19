@@ -10,8 +10,8 @@ store listings exist:
 
 | Platform | Current ID | Where it is set |
 |---|---|---|
-| iOS bundle ID | `es.aaguueeroo.ladderRush` | Xcode > Runner > Signing & Capabilities |
-| Android package | `es.aaguueeroo.ladder_rush` | `android/app/build.gradle.kts` (`applicationId`) |
+| iOS bundle ID | `es.aaguueeroo.parkourRush` | Xcode > Runner > Signing & Capabilities |
+| Android package | `es.aaguueeroo.parkour_rush` | `android/app/build.gradle.kts` (`applicationId`) |
 
 To use another ID (for example your company's domain), change it first.
 
@@ -30,7 +30,7 @@ To use another ID (for example your company's domain), change it first.
    | Field | Value |
    |---|---|
    | Reference name | Highest climb |
-   | Leaderboard ID | `ladder_rush.highest_climb` |
+   | Leaderboard ID | `parkour_rush.highest_climb` |
    | Score format type | Integer |
    | Score submission type | Best score |
    | Sort order | High to low |
@@ -40,7 +40,7 @@ To use another ID (for example your company's domain), change it first.
 
 4. Put the leaderboard ID in `lib/services/game_services_config.dart`:
    ```dart
-   static const iosLeaderboardId = 'ladder_rush.highest_climb';
+   static const iosLeaderboardId = 'parkour_rush.highest_climb';
    ```
 5. On the version page, under **Game Center**, add the leaderboard. Without
    this step it doesn't go live with the release.

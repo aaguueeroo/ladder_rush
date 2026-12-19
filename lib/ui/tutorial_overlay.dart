@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../game/config.dart';
 import '../game/game_events.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/tutorial.dart';
 import 'design.dart';
@@ -16,7 +16,7 @@ import 'widgets.dart';
 class TutorialOverlay extends StatefulWidget {
   const TutorialOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<TutorialOverlay> createState() => _TutorialOverlayState();
@@ -28,7 +28,7 @@ class _TutorialOverlayState extends State<TutorialOverlay> {
   /// Every dot turns green before the overlay fades at the end.
   bool _finished = false;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {
@@ -139,18 +139,21 @@ class _SkipPill extends StatelessWidget {
 
 /// The prompt on screen and for the screen reader, per step.
 const _prompts = {
-  TutorialStep.switchLadders: (
-    'Swipe ← or → to switch ladders',
-    'Swipe left or right to switch ladders',
+  TutorialStep.switchLanes: (
+    'Swipe ← or → to leap across',
+    'Swipe left or right to leap across',
   ),
-  TutorialStep.jumpGap: ('Swipe ↑ to jump the gap', 'Swipe up to jump the gap'),
+  TutorialStep.jumpGap: (
+    'No windows? Swipe ↑ to jump',
+    'No windows? Swipe up to jump',
+  ),
   TutorialStep.duckPigeon: (
     'Swipe ↓ to duck the pigeon',
     'Swipe down to duck the pigeon',
   ),
   TutorialStep.dodgePot: (
-    'A flower pot is coming. Switch ladders',
-    'A flower pot is coming. Switch ladders',
+    'A flower pot is coming. Leap aside',
+    'A flower pot is coming. Leap aside',
   ),
   TutorialStep.coins: (
     'Grab coins to charge your rocket',
@@ -159,7 +162,7 @@ const _prompts = {
 };
 
 IconData? _iconOf(TutorialStep s) => switch (s) {
-  TutorialStep.switchLadders => Icons.swap_horiz_rounded,
+  TutorialStep.switchLanes => Icons.swap_horiz_rounded,
   TutorialStep.jumpGap => Icons.north_rounded,
   TutorialStep.duckPigeon => Icons.south_rounded,
   TutorialStep.dodgePot => Icons.warning_rounded,
@@ -175,7 +178,7 @@ class _PromptCard extends StatefulWidget {
     required this.finished,
   });
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final TutorialPrompt? prompt;
   final bool finished;
 
@@ -401,7 +404,7 @@ class _Dots extends StatelessWidget {
 class _GhostHand extends StatefulWidget {
   const _GhostHand({required this.game, required this.prompt});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final TutorialPrompt? prompt;
 
   @override

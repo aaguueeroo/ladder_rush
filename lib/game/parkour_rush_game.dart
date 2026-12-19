@@ -167,8 +167,8 @@ class SecondWindOffer {
   int? get toBest => best > meters ? best - meters : null;
 }
 
-class LadderRushGame extends FlameGame with KeyboardEvents {
-  LadderRushGame({
+class ParkourRushGame extends FlameGame with KeyboardEvents {
+  ParkourRushGame({
     required this.scores,
     required this.progress,
     required this.feedback,
@@ -1076,7 +1076,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     switch (hazard.dodge) {
       case Dodge.lane:
         if (hazard.coversLane(player.lane)) {
-          // Under a dark neon sign on its ladder: counted once passed.
+          // Under a dark neon sign on its column: counted once passed.
           if (hazard is NeonSign && !hazard.isLit) hazard.passingDark = true;
           return;
         }
@@ -1158,7 +1158,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     return true;
   }
 
-  /// The end of a gust's warning: it pushes the climber one ladder, unless
+  /// The end of a gust's warning: it pushes the climber one column, unless
   /// held (STEADY!), at the downwind edge, or the push is no longer safe
   /// because the climber moved: then they lean by themselves.
   void gustBlows(Gust gust) {
@@ -1185,7 +1185,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     player.stopLeaning();
   }
 
-  /// No hazard on ladder [lane] within [kGustSafeFloors] floors of the
+  /// No hazard on column [lane] within [kGustSafeFloors] floors of the
   /// height [at]; nothing falling down it from above either.
   bool _pushIsSafe(int lane, double at) {
     const safe = kGustSafeFloors * kFloorHeight;
@@ -1631,7 +1631,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     if (rowH != null) {
       final e = _tutorialEntity[step.index]!;
       switch (step) {
-        case TutorialStep.switchLadders:
+        case TutorialStep.switchLanes:
         case TutorialStep.jumpGap:
           above = e.h - distance;
           passed = above < -kFloorHeight / 2;

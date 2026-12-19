@@ -4,7 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../config.dart';
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 
 class HeightMarker {
@@ -17,7 +17,7 @@ class HeightMarker {
 /// Lines painted across the building at your best height and at the
 /// leaderboard heights, so you see the record coming and know when you
 /// beat it.
-class HeightMarkers extends Component with HasGameReference<LadderRushGame> {
+class HeightMarkers extends Component with HasGameReference<ParkourRushGame> {
   HeightMarkers() : super(priority: 4);
 
   final _markers = <_Marker>[];

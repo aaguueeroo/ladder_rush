@@ -1,4 +1,4 @@
-# Ladder Rush: art asset spec
+# Parkour Rush: art asset spec
 
 Everything in the game is currently drawn in code, so it runs without image
 files. This file lists every image that can replace that code art, with a
@@ -19,8 +19,9 @@ prompt to paste into an image generator. Drop finished files into
 - **Framing:** the object fills the canvas with **4–6 px of empty padding**
   on each side. Nothing gets cut off at the edges.
 - **Facing:** the camera looks straight at the building wall (flat front
-  view, no perspective). The climber is **seen from behind**, climbing up
-  and away from the camera.
+  view, no perspective). The climber is **seen from behind**, climbing the
+  wall itself, hand over hand up its windows. There are **no ladders**
+  anywhere in the game.
 - **Light:** soft light from the **top left**, with one shadow direction for
   everything (shadow falls to the bottom right).
 - **Consistency:** make every asset in the same session or with the same
@@ -45,12 +46,12 @@ background.
 |---|---|
 | Outline / ink | `#1E2140` |
 | Brick wall | `#C9694C`, shade `#B25B41` |
-| Ledges and window frames | `#EAD9BF`, `#F3E9D7` |
+| Ledges, lintels and sills (climbing holds) | `#EAD9BF` |
+| Window frames (climbing holds) | `#F3E9D7` |
 | Dark glass | `#2F4858`, reflection `#89C2E0` |
 | Lit window | `#FFD86B` |
-| Ladder | rails `#D99A1E`, rungs `#F2C14E` |
 | Climber | shirt `#FF5A36`, overalls `#2E6FD8` / `#2257AE`, skin `#F5C29A`, hair and boots `#3B2A20` |
-| Helmet, warnings | `#FFD23F` |
+| Helmet, warnings, bare-wall tape | `#FFD23F` |
 | Green (shutters, plants) | `#3E8E6E`, `#4CAF50`, `#2E7D32` |
 | Terracotta pot | `#D9734E`, rim `#B85A3A` |
 | Coin | `#FFC83D`, edge `#E09B12`, shine `#FFF1B8` |
@@ -69,17 +70,20 @@ animation does not jitter.
 | File | Size (px) | What |
 |---|---|---|
 | `player_climb_1.png` … `player_climb_4.png` | 144 × 216 | 4-frame climbing loop |
-| `player_jump.png` | 144 × 216 | leaping up the ladder |
-| `player_duck.png` | 144 × 140 | flattened against the ladder |
+| `player_leap.png` | 144 × 216 | leaping sideways to the next column of windows (drawn leaping right; the game mirrors it for left) |
+| `player_jump.png` | 144 × 216 | leaping up the wall |
+| `player_duck.png` | 144 × 140 | pressed flat against the wall |
 | `player_fall.png` | 180 × 180 | knocked off, falling |
 | `player_helmet.png` | 72 × 48 | helmet only, laid over the head when shielded |
 | `jetpack.png` | 108 × 96 | jetpack only, laid on the back during the boost |
 
 **Prompt: climbing loop (`player_climb_1`–`4`)**
 ```
-[MASTER STYLE] A small cheerful window-washer character seen from directly
-behind, climbing a vertical ladder up a wall (the ladder itself is NOT drawn,
-only the character). Red-orange t-shirt (#FF5A36), blue work overalls
+[MASTER STYLE] A small cheerful free-runner character seen from directly
+behind, climbing straight up the face of a building hand over hand, gripping
+window frames and ledges (the wall and the windows are NOT drawn, only the
+character). Hands a little wider than the shoulders, knees out, boots
+pressing on the wall. Red-orange t-shirt (#FF5A36), blue work overalls
 (#2E6FD8) with straps, short dark brown hair (#3B2A20), dark brown boots,
 skin #F5C29A. Chunky, round proportions: big head, short limbs. Draw 4
 animation frames of a climbing cycle, side by side in one row, evenly spaced,
@@ -92,24 +96,34 @@ Hands reach above the head toward the top of the frame, boots at the bottom.
 ```
 Cut the row into 4 separate files, each 144 × 216 px.
 
+**Prompt: leap (`player_leap`)**
+```
+[MASTER STYLE] The same character from behind, leaping sideways to the
+right along a building wall: right arm stretched out to the right reaching
+for the next window, left hand just letting go, body tilted slightly to the
+right, right foot forward, left foot kicked off behind.
+```
+
 **Prompt: jump (`player_jump`)**
 ```
-[MASTER STYLE] The same window-washer character from behind, mid-leap upward
-on a ladder: both arms stretched straight up, legs tucked, body slightly
-stretched, a few short white speed lines below the boots.
+[MASTER STYLE] The same character from behind, mid-leap straight up a
+building wall: both arms stretched straight up reaching for the next ledge,
+legs tucked, body slightly stretched, a few short white speed lines below
+the boots.
 ```
 
 **Prompt: duck (`player_duck`)**
 ```
-[MASTER STYLE] The same window-washer character from behind, crouched and
-pressed flat against a ladder to dodge something: head pulled down between
-the shoulders, elbows and knees bent tight, squashed and wide.
+[MASTER STYLE] The same character from behind, pressed flat against a
+building wall to dodge something: head pulled down between the shoulders,
+elbows bent out to the sides with the palms flat on the wall at shoulder
+height, knees bent tight, squashed and wide.
 ```
 
 **Prompt: fall (`player_fall`)**
 ```
-[MASTER STYLE] The same window-washer character seen from behind, knocked off
-a ladder and falling backward, arms and legs flailing in a star shape, three
+[MASTER STYLE] The same character seen from behind, knocked off the wall
+and falling backward, arms and legs flailing in a star shape, three
 small cartoon stars circling the head.
 ```
 
@@ -138,10 +152,10 @@ a thin strip of sky on each side).
 |---|---|---|
 | `facade_floor.png` | 1116 × 450 | one floor of bare brick wall, **opaque**, tiles seamlessly top-to-bottom |
 | `shopfront.png` | 1116 × 450 | ground floor: awning, door, shop windows, **opaque** |
-| `window_dark.png` | 228 × 288 | closed window, unlit |
-| `window_lit_pink.png`, `window_lit_green.png`, `window_lit_purple.png` | 228 × 288 | lit window with curtains of that colour |
-| `window_open.png` | 228 × 288 | open window, dark empty room inside (for the pot thrower) |
-| `flower_box.png` | 210 × 60 | window flower box |
+| `window_dark.png` | 156 × 264 | the glass of a closed window, unlit, with its mullion cross (no frame: the frame is `window_holds.png`) |
+| `window_lit_pink.png`, `window_lit_green.png`, `window_lit_purple.png` | 156 × 264 | the glass of a lit window with curtains of that colour |
+| `window_open.png` | 156 × 264 | the glass of an open window, dark empty room inside (for the pot thrower) |
+| `flower_box.png` | 144 × 66 | window flower box, standing on the sill |
 | `floor_sign.png` | 150 × 66 | small navy plaque, no text (the game writes the height on it) |
 
 **Prompt: facade floor (`facade_floor`)**
@@ -169,9 +183,10 @@ the top.
 
 **Prompt: windows (`window_dark`, `window_lit_*`, `window_open`)**
 ```
-[MASTER STYLE] A single tall apartment window, flat front view: a cream
-frame (#F3E9D7), a cross-shaped mullion dividing it into four panes, a
-cream sill at the bottom.
+[MASTER STYLE] The glass of a single tall, narrow apartment window, flat
+front view, filling the canvas edge to edge, with NO outer frame and NO
+sill (they are a separate image): a thin cream (#F3E9D7) cross-shaped
+mullion dividing it into four panes.
 Variant A (window_dark): dark blue-grey glass (#2F4858) with one diagonal
 light reflection streak in the top-left pane.
 Variant B (window_lit_pink / green / purple): warm yellow lit glass
@@ -196,34 +211,46 @@ pink flowers. Object only.
 
 ---
 
-## 4. Ladders
+## 4. Climbing windows and bare wall
+
+The climber climbs the windows themselves: three columns of windows, one
+window per column per floor. Each window's **holds** (the lintel above it,
+its frame and its sill) are one image drawn over the glass, so they stay
+bright at night. A **bare wall** is a floor where one column's window is
+missing: plain wall, taped off with yellow warning tape, cracked.
 
 | File | Size (px) | What |
 |---|---|---|
-| `ladder_segment.png` | 222 × 78 | one rung plus two rail pieces, tiles seamlessly top-to-bottom |
-| `ladder_bracket.png` | 36 × 18 | small grey wall bracket |
-| `ladder_broken_top.png` | 222 × 72 | rails snapped off, bent outward, with one dangling rung |
-| `ladder_broken_bottom.png` | 222 × 72 | rails snapped off from below, bent outward |
+| `window_holds.png` | 204 × 342 | lintel (top), frame 192 × 300 with a see-through centre where the glass goes, sill (bottom), each with a thin dark under-edge; transparent around and inside |
+| `bare_wall_tape.png` | 216 × 216 | two strips of yellow warning tape crossed in an X, corner to corner |
+| `bare_wall_cracks.png` | 216 × 348 | thin dark cracks in plaster, transparent, laid over the plain wall where the window would be |
 
-**Prompt: ladder segment**
+**Prompt: window holds (`window_holds`)**
 ```
-[MASTER STYLE] A short vertical section of a yellow metal fire-escape
-ladder, flat front view: two vertical rails (#D99A1E) at the far left and
-right, one horizontal rung (#F2C14E) across the middle, a soft dark shadow
-offset slightly to the bottom right. The rails touch the top and bottom
-edges so the piece tiles vertically without a seam.
-```
-
-**Prompt: broken ladder ends**
-```
-[MASTER STYLE] The end of a broken yellow metal ladder, flat front view: two
-rails (#D99A1E) snapped off and bent outward at jagged angles, with one
-loose rung (#F2C14E) hanging diagonally from one side. Variant 1: the break
-faces down (rails come in from the top). Variant 2: the break faces up
-(rails come in from the bottom).
+[MASTER STYLE] The stone surround of one tall narrow apartment window, flat
+front view, with NO glass (the centre is empty and transparent): a cream
+stone lintel (#EAD9BF) across the top, slightly wider than the window; a
+cream window frame (#F3E9D7) of even, chunky bars around a tall narrow
+opening; a cream stone sill (#EAD9BF) across the bottom, as wide as the
+lintel, with a small soft shadow under it. Every piece has a thin navy
+under-edge so it reads as something solid to grab.
 ```
 
----
+**Prompt: bare-wall tape (`bare_wall_tape`)**
+```
+[MASTER STYLE] Two strips of bright yellow (#FFD23F) warning tape crossed
+in a big X, corner to corner, each strip with a few short navy bars across
+it, flat front view, with a hard dark drop shadow to the bottom right.
+Object only.
+```
+
+**Prompt: bare-wall cracks (`bare_wall_cracks`)**
+```
+[MASTER STYLE, but no outline] Three thin dark navy cracks in a plaster
+wall, branching once or twice: one from the top left corner, one from the
+bottom right corner, one short one at the top right, the middle left empty.
+Only the cracks, on a transparent background.
+```
 
 ## 5. Obstacles
 
@@ -231,18 +258,19 @@ Anchor: the centre of the image is the centre of the obstacle.
 
 | File | Size (px) | What | How to get past it |
 |---|---|---|---|
-| `obstacle_shutters.png` | 384 × 300 | lit window with both green shutters swung wide open | change ladder |
-| `obstacle_ac.png` | 192 × 156 | air conditioner box (fan drawn separately) | change ladder |
+| `obstacle_shutters.png` | 384 × 300 | lit window with both green shutters swung wide open | change column |
+| `obstacle_ac.png` | 192 × 156 | air conditioner box (fan drawn separately) | change column |
 | `obstacle_ac_fan.png` | 102 × 102 | 3-blade fan, spun by the game | — |
-| `obstacle_balcony.png` | 276 × 180 | small iron balcony with three potted plants | change ladder |
+| `obstacle_balcony.png` | 276 × 180 | small iron balcony with three potted plants | change column |
 | `neighbor_1.png`, `neighbor_2.png` | 120 × 150 | grumpy neighbour leaning out, frame 1 calm, frame 2 arms up | — |
-| `flower_pot.png` | 96 × 120 | falling terracotta pot with a plant | change ladder |
+| `flower_pot.png` | 96 × 120 | falling terracotta pot with a plant | change column |
 | `pigeon_1.png` … `pigeon_3.png` | 168 × 108 | pigeon flapping, 3 frames, facing **right** | duck |
 | `warning.png` | 96 × 84 | yellow warning triangle with an exclamation mark | — |
 
 **Prompt: open shutters**
 ```
-[MASTER STYLE] An apartment window seen from the front, warm yellow lit
+[MASTER STYLE] A tall narrow apartment window seen from the front, with a
+cream frame, lintel and sill like every climbing window, warm yellow lit
 inside, with two wooden louvred shutters (#3E8E6E with darker slats
 #2F6E55) swung fully open flat against the wall on the left and right, so
 the whole thing is very wide. Cream sill at the bottom.
@@ -360,27 +388,31 @@ make it look more finished:
 
 | File | Size (px) | What |
 |---|---|---|
-| `logo.png` | 1050 × 600 | "LADDER RUSH" title logo |
+| `logo.png` | 1050 × 600 | "PARKOUR RUSH" title logo |
 | `app_icon.png` | 1024 × 1024 | app icon, **opaque**, no rounded corners (the stores add them) |
 | `icon_coin.png`, `icon_shield.png`, `icon_magnet.png`, `icon_rocket.png` | 96 × 96 | small HUD icons |
 
 **Prompt: logo**
 ```
-[MASTER STYLE] The game title "LADDER RUSH" in two stacked lines, chunky
+[MASTER STYLE] The game title "PARKOUR RUSH" in two stacked lines, chunky
 rounded heavy sans-serif letters, white fill with a thick navy (#1E2140)
-outline and a darker navy drop shadow straight down. A small yellow ladder
-leans across the letter "A" of LADDER, and a red-orange (#FF5A36) speed
-streak sweeps behind RUSH. Spell the words exactly: L-A-D-D-E-R R-U-S-H.
+outline and a darker navy drop shadow straight down. The word PARKOUR sits
+on a cream stone window ledge (#EAD9BF) like a climber's hold, and a
+red-orange (#FF5A36) speed streak sweeps behind RUSH. Spell the words
+exactly: P-A-R-K-O-U-R R-U-S-H.
 ```
 Image generators often misspell words. If the letters come out wrong, ask
 for the logo without text and the title stays as live text in the app.
 
 **Prompt: app icon**
 ```
-[MASTER STYLE, but opaque] A square app icon: the window-washer character
-seen from behind, climbing a yellow ladder up a red brick building toward a
-bright blue sky at the top, a flower pot falling from a window above,
-dynamic upward feel. Bold, readable at small sizes, no text.
+[MASTER STYLE, but opaque] A square app icon: a tall red brick building
+wall in the middle with bright blue sky on both sides, one big warm-lit
+window with a cream frame and a cream stone lintel above it, and the
+free-runner character seen from behind in front of the window, one hand
+gripping the top of the frame, the other on its side, a few short speed
+lines under the boots, dynamic upward feel. No ladder. Bold, readable at
+small sizes, no text.
 ```
 
 **Prompt: HUD icons**
@@ -398,5 +430,7 @@ shield, a red horseshoe magnet, a white rocket with a flame.
 - [ ] Transparent background where required, no white halo.
 - [ ] Exact pixel size.
 - [ ] Animation frames: same canvas size, body in the same position.
-- [ ] Tiles (`facade_floor`, `ladder_segment`) tile without a seam.
+- [ ] The tile (`facade_floor`) tiles without a seam.
+- [ ] `window_holds` lines up with the `window_*` glass: the glass fits
+  exactly in the frame's opening when both are centred.
 - [ ] Put everything in `assets/images/`.

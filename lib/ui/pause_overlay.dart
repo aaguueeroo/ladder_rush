@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../services/feedback.dart';
 import 'design.dart';
@@ -13,7 +13,7 @@ import 'widgets.dart';
 class PauseOverlay extends StatefulWidget {
   const PauseOverlay({super.key, required this.game});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
 
   @override
   State<PauseOverlay> createState() => _PauseOverlayState();
@@ -25,7 +25,7 @@ class _PauseOverlayState extends State<PauseOverlay>
     ..forward();
   bool _leaving = false;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void dispose() {

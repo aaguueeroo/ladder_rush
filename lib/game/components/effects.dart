@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-import '../ladder_rush_game.dart';
+import '../parkour_rush_game.dart';
 import '../palette.dart';
 
 enum _Kind { puff, sparkle, ring }
@@ -23,10 +23,10 @@ class _Fx {
   bool alive = false;
 }
 
-/// The small game-feel effects: dust puffs on a lane change, coin
+/// The small game-feel effects: chalk puffs on a lane change, coin
 /// sparkles, the ring when a helmet breaks, and the rocket's speed lines.
 /// Everything lives in fixed pools: nothing is allocated while playing.
-class Effects extends Component with HasGameReference<LadderRushGame> {
+class Effects extends Component with HasGameReference<ParkourRushGame> {
   Effects() : super(priority: 7);
 
   final _pool = List.generate(48, (_) => _Fx(), growable: false);
@@ -46,11 +46,16 @@ class Effects extends Component with HasGameReference<LadderRushGame> {
   static const _sparkleTime = 0.25;
   static const _ringTime = 0.3;
 
-  /// Two cream puffs at the ladder just left.
+  /// Two cream chalk puffs where the hands let go of the column centred
+  /// at [x], the climber's centre at height [h].
   void puff(double x, double h) {
-    _spawn(_Kind.puff, x - 8, h - 22, -20, 0, _puffTime);
-    _spawn(_Kind.puff, x + 8, h - 26, 20, 0, _puffTime);
+    _spawn(_Kind.puff, x - _handX, h + _handH, -20, 0, _puffTime);
+    _spawn(_Kind.puff, x + _handX, h + _handH, 20, 0, _puffTime);
   }
+
+  /// The hands, from the climber's centre: across, and up.
+  static const _handX = 14.0;
+  static const _handH = 31.0;
 
   /// Four sparkles flying out of a coin.
   void sparkles(double x, double h) {
@@ -177,7 +182,7 @@ class Effects extends Component with HasGameReference<LadderRushGame> {
 }
 
 /// A full-screen white flash, over everything in the world.
-class ScreenFlash extends Component with HasGameReference<LadderRushGame> {
+class ScreenFlash extends Component with HasGameReference<ParkourRushGame> {
   ScreenFlash() : super(priority: 100);
 
   double _left = 0;

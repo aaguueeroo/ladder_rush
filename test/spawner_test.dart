@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/spawner.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/spawner.dart';
 
 void main() {
   group('Spawner', () {
     for (final seed in [1, 2, 3, 42, 1234]) {
-      test('never blocks all three ladders (seed $seed)', () {
+      test('never blocks all three columns (seed $seed)', () {
         final spawner = Spawner(random: math.Random(seed));
         final events = spawner.generateUpTo(kUnitsPerMeter * 5000);
         final byRow = <double, Set<int>>{};

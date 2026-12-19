@@ -9,7 +9,7 @@ import '../game/components/obstacles.dart';
 import '../game/components/pickups.dart';
 import '../game/config.dart';
 import '../game/daily_reward.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/missions.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
@@ -75,7 +75,7 @@ class ScreenshotDirector {
 
   /// Runs every scene once. The shop goes first: it shows the seeded
   /// coins, which the climbs after it change.
-  Future<void> run(BuildContext context, LadderRushGame game) async {
+  Future<void> run(BuildContext context, ParkourRushGame game) async {
     await game.progress.ready;
     // The first frames of a debug build are slow: let the menu settle.
     await _wait(3000);
@@ -104,7 +104,7 @@ class ScreenshotDirector {
       Future<void>.delayed(Duration(milliseconds: ms));
 
   /// A climb at [meters] with only what the scene places in it.
-  static void _climbAt(LadderRushGame game, int meters, String look) {
+  static void _climbAt(ParkourRushGame game, int meters, String look) {
     game.startRun(startMeters: meters);
     game.spawner.nextRowHeight = double.infinity;
     for (final e in game.world.children.query<Entity>()) {
@@ -114,19 +114,21 @@ class ScreenshotDirector {
   }
 
   /// The menu steps aside under the shop, as when SHOP is tapped.
-  Future<void> _shop(BuildContext context, LadderRushGame game) async {
-    game.overlays.remove(LadderRushGame.overlayMenu);
+  Future<void> _shop(BuildContext context, ParkourRushGame game) async {
+    game.overlays.remove(ParkourRushGame.overlayMenu);
     unawaited(showShop(context, game, showcase: true));
     await _wait(2000);
   }
 
-  Future<void> _laneChange(LadderRushGame game) async {
+  Future<void> _laneChange(ParkourRushGame game) async {
     _climbAt(game, 231, kDefaultClimberId);
     final h = game.distance;
     for (var i = 0; i < 5; i++) {
       game.world.add(Coin(2, h + kFloorHeight * 0.9 + i * 45));
     }
-    game.world.add(Blocker(SpawnKind.shutters, 1, h + kFloorHeight * 2.4));
+    game.world.add(
+      Blocker(SpawnKind.shutters, 1, Spawner.rowCentre(h + kFloorHeight * 2.4)),
+    );
     game.coins.value = 48;
     await _wait(500);
     game.moveRight();
@@ -137,7 +139,7 @@ class ScreenshotDirector {
   /// The neighbour winds up far above the screen (the red column is the
   /// warning on screen); for the picture the window is brought down into
   /// view as the climber steps out of the column.
-  Future<void> _closeCall(LadderRushGame game) async {
+  Future<void> _closeCall(ParkourRushGame game) async {
     _climbAt(game, 520, kDefaultClimberId);
     game.coins.value = 112;
     final thrower = PotThrower(1, game.distance + kFloorHeight * 14);
@@ -146,7 +148,7 @@ class ScreenshotDirector {
       await _wait(20);
     }
     await _wait(250);
-    thrower.h = game.distance + kFloorHeight * 2.5;
+    thrower.h = Spawner.rowCentre(game.distance + kFloorHeight * 2.5);
     game.moveLeft();
     game.combo.value = 3;
     game.pops.show('CLOSE CALL!', sub: '×3');
@@ -154,7 +156,7 @@ class ScreenshotDirector {
     game.pauseEngine();
   }
 
-  Future<void> _stratosphere(LadderRushGame game) async {
+  Future<void> _stratosphere(ParkourRushGame game) async {
     _climbAt(game, 2594, 'astronaut');
     // Already above the best: the zone banner is the moment, not the
     // NEW BEST! pop.
@@ -163,7 +165,7 @@ class ScreenshotDirector {
     for (var i = 0; i < 100 && game.climbedMeters < 2600; i++) {
       await _wait(30);
     }
-    // The zone's own hazard on the next ladder: space junk half-way down,
+    // The zone's own hazard on the next column: space junk half-way down,
     // its ring growing where it will land.
     // Timed in the game's own clock, so the banner and the junk meet the
     // same way on every device.
@@ -178,7 +180,7 @@ class ScreenshotDirector {
     game.pauseEngine();
   }
 
-  Future<void> _rocket(LadderRushGame game) async {
+  Future<void> _rocket(ParkourRushGame game) async {
     _climbAt(game, 1050, 'firefighter');
     game.coins.value = 205;
     game.startBoost();
@@ -191,7 +193,7 @@ class ScreenshotDirector {
   /// Starts above the seeded best and falls a few meters higher. The coins
   /// are spent first, so no Second Wind is offered (and no video is ever
   /// ready in this mode, so there is no ×2 either).
-  Future<void> _newBest(LadderRushGame game) async {
+  Future<void> _newBest(ParkourRushGame game) async {
     game.progress.spend(game.progress.value.coins);
     _climbAt(game, 1270, kDefaultClimberId);
     for (var i = 0; i < 200 && game.climbedMeters < 1284; i++) {

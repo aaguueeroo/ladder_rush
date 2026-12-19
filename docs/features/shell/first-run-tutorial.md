@@ -1,7 +1,7 @@
 ---
 type: feature
-project: Ladder Rush
-tags: [feature, project/ladder-rush]
+project: Parkour Rush
+tags: [feature, project/parkour-rush]
 status: shipped
 updated: 2026-12-19
 ---
@@ -13,11 +13,11 @@ updated: 2026-12-19
 The first run on a fresh install teaches the four moves inside the real game, without a separate screen.
 
 - Runs when the tutorial isn't done yet, or after "Replay tutorial" in [[settings-and-sound]].
-- The spawner first queues five fixed rows, **4 floors apart**, with the climber starting on the middle ladder:
-  1. shutters on the middle ladder: "Swipe ← or → to change ladder"
-  2. missing rungs on all three ladders: "Swipe ↑ to jump"
+- The spawner first queues five fixed rows, **4 floors apart**, with the climber starting on the middle column:
+  1. shutters on the middle column: "Swipe ← or → to leap across"
+  2. bare wall on all three columns: "No windows? Swipe ↑ to jump"
   3. a pigeon: "Swipe ↓ to duck"
-  4. a pot thrower above the climber's current ladder: "Look up! Move away"
+  4. a pot thrower above the climber's current column: "Look up! Move away"
   5. a 9-coin arc: "Coins charge your rocket"
   Then normal generation continues from there.
 - **Slow motion:** when a tutorial hazard is less than **1.3 floors** above the climber and the needed move hasn't happened, the game eases to **0.2×** speed over 0.15 s and the prompt pulses. After the right move it returns to 1× over 0.25 s.
@@ -79,7 +79,7 @@ The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_o
   - it fades in (100 ms);
   - it moves 90 pt in the swipe's direction (500 ms `easeInOut`), leaving a trail of cream dots (6 pt, every 12 pt, fading out over 300 ms);
   - it holds for 150 ms, fades out (150 ms), waits 300 ms and repeats.
-- **Rows 1 and 4** (either side works): it alternates left and right, aiming at a ladder that is free.
+- **Rows 1 and 4** (either side works): it alternates left and right, aiming at a column that is free.
 - **Reduce motion:** the hand still moves, because it is the instruction, but without a trail.
 
 **Skip pill**
@@ -114,16 +114,16 @@ English only. The arrows on screen are shorter than words; the screen reader get
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
-| Row 1 prompt | shutters coming | Swipe ← or → to switch ladders | 40 |
-| Row 2 prompt | gaps on all three ladders | Swipe ↑ to jump the gap | 40 |
+| Row 1 prompt | shutters coming | Swipe ← or → to leap across | 40 |
+| Row 2 prompt | bare wall on all three columns | No windows? Swipe ↑ to jump | 40 |
 | Row 3 prompt | pigeon coming | Swipe ↓ to duck the pigeon | 40 |
-| Row 4 prompt | pot thrower above | A flower pot is coming. Switch ladders | 40 |
+| Row 4 prompt | pot thrower above | A flower pot is coming. Leap aside | 40 |
 | Row 5 prompt | coin arc | Grab coins to charge your rocket | 40 |
 | Correct move | 0.5 s after the right move | Nice! | 10 |
-| Screen reader: row 1 | live region | Swipe left or right to switch ladders | |
-| Screen reader: row 2 | live region | Swipe up to jump the gap | |
+| Screen reader: row 1 | live region | Swipe left or right to leap across | |
+| Screen reader: row 2 | live region | No windows? Swipe up to jump | |
 | Screen reader: row 3 | live region | Swipe down to duck the pigeon | |
-| Screen reader: row 4 | live region | A flower pot is coming. Switch ladders | |
+| Screen reader: row 4 | live region | A flower pot is coming. Leap aside | |
 | Screen reader: row 5 | live region | Grab coins to charge your rocket | |
 | Screen reader: correct move | live region | Nice! | |
 | Screen reader: progress dots | | Step {n} of 5 | |
@@ -142,7 +142,7 @@ English only. The arrows on screen are shorter than words; the screen reader get
 
 ## Screens
 
-![First prompt: swipe to switch ladders](screens/first-run-tutorial-first-prompt.png)
+![First prompt: swipe to leap across](screens/first-run-tutorial-first-prompt.png)
 
 First prompt with the progress dots and the Skip pill. iPhone 18 Pro, iOS simulator.
 
@@ -161,5 +161,5 @@ First prompt with the progress dots and the Skip pill. iPhone 18 Pro, iOS simula
 - Slow motion is one `timeScale` on the game that scales the gameplay `dt` (distance, falling pots, pigeons, timers), never the UI.
 - Slow motion, hit-stop and the death slow motion combine in one `TimeWarp` (`lib/game/time_warp.dart`); real-time timers (death delay, countdown, banners) never slow down.
 - The state machine is pure (`lib/game/tutorial.dart`). The prompt is a `ValueNotifier<TutorialPrompt?>` (`game.tutorialPrompt`: step and phase, not a string), so the copy stays in the UI (`lib/ui/tutorial_overlay.dart`) and the "Nice!" state is a phase. `game.tutorialMistakes` bumps on a wrong move or a hit (shake the card); `game.skipTutorial()` ends it; the end is a `TutorialFinished` event on `game.events`.
-- The tutorial pot thrower follows the climber's ladder until it throws, so a move before the pot is in the air can't skip the lesson.
+- The tutorial pot thrower follows the climber's column until it throws, so a move before the pot is in the air can't skip the lesson.
 - Missions and close calls start counting when the tutorial ends, not during it.

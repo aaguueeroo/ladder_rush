@@ -1,8 +1,8 @@
-# Ladder Rush
+# Parkour Rush
 
 An endless vertical runner for iOS and Android, built with Flutter and Flame.
-Climb an infinite building up three ladders, dodge whatever the neighbours
-throw at you, and beat your best height.
+Climb an infinite building hand over hand, up three columns of windows,
+dodge whatever the neighbours throw at you, and beat your best height.
 
 > Built with 1 prompt using Claude Opus 5.5 in the Claude app.
 
@@ -21,8 +21,8 @@ works because it builds only the active architecture.
 
 | Input | Action |
 |---|---|
-| Swipe left / right | change ladder |
-| Swipe up | jump: clears missing rungs |
+| Swipe left / right | leap to the next window column |
+| Swipe up | jump: clears a gap of bare wall |
 | Swipe down | duck: pigeons fly over you |
 | Arrow keys / WASD / Space / P | the same, on simulator or desktop |
 
@@ -32,13 +32,13 @@ works because it builds only the active architecture.
   creeping up. The sky turns from day to sunset to night to space as you
   climb.
 - **Obstacles:**
-  - open shutters, AC units and balconies block a ladder, so change ladder;
-  - missing rungs: jump;
+  - open shutters, AC units and balconies block a column, so leap across;
+  - bare wall (no windows to hold): jump it, or leap across;
   - a neighbour leans out, a warning flashes, then a flower pot drops down
-    that ladder;
-  - a pigeon flies across all three ladders at head height: duck.
-- **Fair generation:** a row never blocks all three ladders, and rows are
-  always far enough apart to cross two ladders (see `test/spawner_test.dart`).
+    that column;
+  - a pigeon flies across all three columns at head height: duck.
+- **Fair generation:** a row never blocks all three columns, and rows are
+  always far enough apart to cross two columns (see `test/spawner_test.dart`).
 - **Pickups:**
   - coins; every 25 collected outside a boost fire a rocket boost (the count
     carries across misses and resets each run);
@@ -57,7 +57,7 @@ works because it builds only the active architecture.
 lib/
   main.dart                    app, overlays
   game/
-    ladder_rush_game.dart      game loop, state, collisions, scoring
+    parkour_rush_game.dart      game loop, state, collisions, scoring
     config.dart                every tuning number
     spawner.dart               obstacle and pickup generation (pure Dart)
     palette.dart               every colour
@@ -79,7 +79,7 @@ Neither the file nor the keystore is ever committed (both are gitignored).
    outside the repo (losing it means you can't publish updates):
 
    ```bash
-   keytool -genkey -v -keystore ~/keys/ladder_rush_upload.jks \
+   keytool -genkey -v -keystore ~/keys/parkour_rush_upload.jks \
      -keyalg RSA -keysize 2048 -validity 10000 -alias upload
    ```
 
@@ -89,7 +89,7 @@ Neither the file nor the keystore is ever committed (both are gitignored).
    storePassword=<keystore password>
    keyPassword=<key password>
    keyAlias=upload
-   storeFile=/Users/<you>/keys/ladder_rush_upload.jks
+   storeFile=/Users/<you>/keys/parkour_rush_upload.jks
    ```
 
 3. `flutter build appbundle --release` now signs with it.

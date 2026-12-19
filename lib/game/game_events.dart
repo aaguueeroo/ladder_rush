@@ -6,7 +6,7 @@ import 'weekly.dart';
 import 'zone_hazards.dart';
 
 /// Moments of a run the UI shows as banners, toasts or announcements.
-/// The game emits them on [LadderRushGame.events]; the in-world pops,
+/// The game emits them on [ParkourRushGame.events]; the in-world pops,
 /// sounds and haptics are already handled by the game.
 sealed class GameEvent {
   const GameEvent();

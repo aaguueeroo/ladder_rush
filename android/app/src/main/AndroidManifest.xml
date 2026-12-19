@@ -8,7 +8,7 @@
         android:name="com.google.android.gms.permission.AD_ID"
         tools:node="remove" />
     <application
-        android:label="Ladder Rush"
+        android:label="Parkour Rush"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data

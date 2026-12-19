@@ -6,7 +6,7 @@ import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
 import '../game/game_events.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import 'design.dart';
 import 'hazard_copy.dart';
@@ -40,7 +40,7 @@ class _SlotItem {
 class SlotToasts extends StatefulWidget {
   const SlotToasts({super.key, required this.events, this.onCoins});
 
-  /// The climb's events ([LadderRushGame.events]).
+  /// The climb's events ([ParkourRushGame.events]).
   final Stream<GameEvent> events;
 
   /// A trophy's or weekly goal's coins, once its toast is fully in.

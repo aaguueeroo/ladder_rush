@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
-import '../game/ladder_rush_game.dart';
+import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
@@ -23,7 +23,7 @@ import 'widgets.dart';
 /// every card shows whole (store screenshots).
 Future<void> showShop(
   BuildContext context,
-  LadderRushGame game, {
+  ParkourRushGame game, {
   bool showcase = false,
 }) {
   game.progress.markUnlocksSeen();
@@ -33,7 +33,7 @@ Future<void> showShop(
 class _ShopRoute extends PageRoute<void> {
   _ShopRoute(this.game, {required this.showcase});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final bool showcase;
 
   @override
@@ -85,7 +85,7 @@ enum _Tab { upgrades, climbers }
 class _ShopScreen extends StatefulWidget {
   const _ShopScreen({required this.game, required this.showcase});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final bool showcase;
 
   @override
@@ -96,7 +96,7 @@ class _ShopScreenState extends State<_ShopScreen> {
   final _chip = GlobalKey<CoinChipState>();
   late var _tab = widget.showcase ? _Tab.climbers : _Tab.upgrades;
 
-  LadderRushGame get game => widget.game;
+  ParkourRushGame get game => widget.game;
 
   @override
   void initState() {
@@ -271,7 +271,7 @@ class _TrackInfo {
 class _UpgradesTab extends StatelessWidget {
   const _UpgradesTab({super.key, required this.game, required this.progress});
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final Progress progress;
 
   @override
@@ -312,7 +312,7 @@ class _UpgradeCard extends StatefulWidget {
     required this.reserveCaption,
   });
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final UpgradeTrack track;
   final Progress progress;
 
@@ -542,7 +542,7 @@ class _ClimbersTab extends StatefulWidget {
     this.showcase = false,
   });
 
-  final LadderRushGame game;
+  final ParkourRushGame game;
   final Progress progress;
   final GlobalKey<CoinChipState> chip;
 

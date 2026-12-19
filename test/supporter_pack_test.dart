@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/shop.dart';
-import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/purchase_service.dart';
-import 'package:ladder_rush/services/supporter_pack.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/shop.dart';
+import 'package:parkour_rush/services/progress_repository.dart';
+import 'package:parkour_rush/services/purchase_service.dart';
+import 'package:parkour_rush/services/supporter_pack.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
@@ -156,7 +156,7 @@ void main() {
       await wait(tester);
       await tapLabel(tester, r'Buy the Supporter Pack for $3.99');
       await wait(tester, 1500);
-      expect(find.text('Thanks for supporting Ladder Rush!'), findsOneWidget);
+      expect(find.text('Thanks for supporting Parkour Rush!'), findsOneWidget);
       await tapLabel(tester, "Let's climb, close");
       await wait(tester);
 
@@ -231,7 +231,7 @@ void main() {
       await pumpApp(tester, progress: progress, pack: pack);
       store.completePending();
       await wait(tester);
-      expect(find.text('Thanks for supporting Ladder Rush!'), findsOneWidget);
+      expect(find.text('Thanks for supporting Parkour Rush!'), findsOneWidget);
       expect(pack.celebrationDue.value, isFalse);
     });
   });

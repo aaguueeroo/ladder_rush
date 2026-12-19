@@ -1,14 +1,15 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/obstacles.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/game_events.dart';
-import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/missions.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/game/spawner.dart';
-import 'package:ladder_rush/game/tutorial.dart';
-import 'package:ladder_rush/services/feedback.dart';
+import 'package:parkour_rush/game/components/obstacles.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/fall_cause.dart';
+import 'package:parkour_rush/game/game_events.dart';
+import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/game/spawner.dart';
+import 'package:parkour_rush/game/tutorial.dart';
+import 'package:parkour_rush/services/feedback.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
@@ -30,11 +31,11 @@ void main() {
   });
 
   group('close calls', () {
-    /// Puts a blocker on the climber's ladder [seconds] away, then
-    /// switches ladders [dodgeBefore] seconds before it arrives.
+    /// Puts a blocker on the climber's column [seconds] away, then
+    /// switches columns [dodgeBefore] seconds before it arrives.
     Future<void> dodge(
       WidgetTester tester,
-      LadderRushGame game,
+      ParkourRushGame game,
       double dodgeBefore, {
       required int dir,
     }) async {
@@ -82,6 +83,41 @@ void main() {
       expect(game.coins.value, 6);
       expect(game.combo.value, 2);
     });
+  });
+
+  testWidgets('bare wall: a jump or another column clears it, staying on '
+      'it slips', (tester) async {
+    final game = await pumpGame(tester);
+    game.startRun();
+    await emptyWorld(tester, game);
+
+    /// Bare wall a floor above the climber, on [lane]; plays until it is
+    /// behind them (or the climb ends), calling [dodge] just before.
+    Future<void> pass(int lane, void Function() dodge) async {
+      final gap = Gap(lane, game.distance + kFloorHeight);
+      game.world.add(gap);
+      await tester.pump();
+      await advanceUntil(tester, game, () => gap.h - game.distance < 70);
+      dodge();
+      await advanceUntil(
+        tester,
+        game,
+        () =>
+            gap.h < game.distance - kFloorHeight ||
+            game.status.value != GameStatus.playing,
+      );
+    }
+
+    await pass(game.player.lane, game.jump);
+    expect(game.status.value, GameStatus.playing);
+    await advance(tester, game, kJumpTime);
+    await pass(game.player.lane, game.moveRight);
+    expect(game.status.value, GameStatus.playing);
+
+    await pass(game.player.lane, () {});
+    expect(game.status.value, GameStatus.dying);
+    await advance(tester, game, 1.5);
+    expect(game.lastResult!.cause, FallCause.gap);
   });
 
   testWidgets('Second Wind: pay 200, 3-2-1, the way is clear, and the next '
@@ -259,7 +295,7 @@ void main() {
   });
 
   group('pigeons', () {
-    test('reach each ladder when players learned to expect it', () {
+    test('reach each column when players learned to expect it', () {
       final arrivals = [
         for (var l = 0; l < kLaneCount; l++)
           kPigeonWarnTime +
@@ -276,7 +312,7 @@ void main() {
 
     /// A pigeon about to show at the top of the screen; plays until
     /// [duckWhen] says to duck, then until it reaches the climber.
-    Future<LadderRushGame> meetPigeon(
+    Future<ParkourRushGame> meetPigeon(
       WidgetTester tester, {
       required bool fromLeft,
       required bool Function(Pigeon) duckWhen,
@@ -312,8 +348,9 @@ void main() {
         expect(game.status.value, GameStatus.playing);
         expect(game.stats.pigeonsDucked, 1);
         // A warning sound as it appears, then "duck now" once, with the sign.
-        final sounds = (game.feedback as FakeFeedback).sounds
-            .where((s) => s == Sfx.pigeonWarn || s == Sfx.duckNow);
+        final sounds = (game.feedback as FakeFeedback).sounds.where(
+          (s) => s == Sfx.pigeonWarn || s == Sfx.duckNow,
+        );
         expect(sounds, [Sfx.pigeonWarn, Sfx.duckNow]);
 
         game = await meetPigeon(
@@ -330,7 +367,7 @@ void main() {
     /// that appeared.
     Future<Set<Pigeon>> duckAtEachSign(
       WidgetTester tester,
-      LadderRushGame game,
+      ParkourRushGame game,
       Pigeon first,
       Pigeon second, {
       required double secondAfter,
@@ -361,7 +398,7 @@ void main() {
       await emptyWorld(tester, game);
       game.moveLeft();
       await advance(tester, game, 0.2);
-      // The far one from the right reaches the left ladder 1.99 s after
+      // The far one from the right reaches the left column 1.99 s after
       // it shows; the near one from the left, shown 0.6 s later, 0.15 s
       // before it: one duck can't cover both.
       final right = Pigeon(game.topHeight + 5, fromLeft: false);
@@ -382,7 +419,7 @@ void main() {
       final game = await pumpGame(tester);
       game.startRun();
       await emptyWorld(tester, game);
-      // Both reach the middle ladder at the same moment.
+      // Both reach the middle column at the same moment.
       final right = Pigeon(game.topHeight + 5, fromLeft: false);
       final left = Pigeon(game.topHeight + 5, fromLeft: true);
       final signs = await duckAtEachSign(

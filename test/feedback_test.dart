@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/config.dart';
-import 'package:ladder_rush/game/progress.dart';
-import 'package:ladder_rush/services/feedback.dart';
+import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/progress.dart';
+import 'package:parkour_rush/services/feedback.dart';
 
 import 'helpers/fakes.dart';
 
