@@ -56,7 +56,17 @@ void main() {
         ..closeCalls = 9
         ..maxCombo = kMaxCombo
         ..helmetsPicked = 1;
-      final met = trophiesMet(p, TrophyFacts.of(p, best: 600, run: run));
+      List<Trophy> metInClimb(RunStats run) {
+        final open = ClimbTrophies(p, best: 600);
+        return [
+          for (var t = open.takeMet(run); t != null; t = open.takeMet(run)) t,
+        ];
+      }
+
+      final met = [
+        ...trophiesMet(p, TrophyFacts.of(p, best: 600)),
+        ...metInClimb(run),
+      ];
       expect(
         met.toSet(),
         Trophy.values.toSet().difference({
@@ -72,14 +82,12 @@ void main() {
       // Without power-ups: 1,000 m only counts with none picked up.
       expect(met, contains(Trophy.bareHands));
       run.powerUpsPicked = 1;
-      expect(
-        trophiesMet(p, TrophyFacts.of(p, run: run)),
-        isNot(contains(Trophy.bareHands)),
-      );
+      expect(metInClimb(run), isNot(contains(Trophy.bareHands)));
     });
 
     test('one-climb goals have no progress; totals and zones do', () {
       const facts = TrophyFacts(best: 612, bestZone: 2, pigeonsDucked: 37);
+      expect(Trophy.livingDangerously.measure.valueIn(facts), 0);
       expect(Trophy.livingDangerously.progressIn(facts), isNull);
       expect(Trophy.bareHands.progressIn(facts), isNull);
       expect(Trophy.kilometreClub.progressIn(facts), (value: 612, goal: 1000));

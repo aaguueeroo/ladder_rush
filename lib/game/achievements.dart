@@ -8,16 +8,13 @@ import 'shop.dart';
 /// The four groups of the TROPHIES screen, in its order.
 enum TrophyGroup { height, zones, skill, dedication }
 
-/// What the trophies are judged on: lifetime numbers from the progress,
-/// the best height from the scores, and the climb under way, if any.
+/// What the trophies are judged on outside a climb: lifetime numbers from
+/// the progress and the best height from the scores. A climb adds its own
+/// on top ([ClimbTrophies]).
 class TrophyFacts {
   const TrophyFacts({
     this.best = 0,
     this.bestZone = -1,
-    this.closeCalls = 0,
-    this.maxCombo = 0,
-    this.metersWithoutHelmet = 0,
-    this.metersWithoutPowerUp = 0,
     this.pigeonsDucked = 0,
     this.gapsJumped = 0,
     this.climbs = 0,
@@ -28,29 +25,14 @@ class TrophyFacts {
     this.maxUpgrade = 0,
   });
 
-  /// The facts of [p] with the best height [best] and, mid-climb, [run].
-  /// Its pigeons and gaps not banked yet ([unbanked], all of them by
-  /// default) are added to the lifetime ones.
-  factory TrophyFacts.of(
-    Progress p, {
-    int best = 0,
-    RunStats? run,
-    ({int pigeons, int gaps})? unbanked,
-  }) {
+  /// The facts of [p] with the best height [best].
+  factory TrophyFacts.of(Progress p, {int best = 0}) {
     final s = p.stats;
-    final meters = run?.meters ?? 0;
-    final fresh =
-        unbanked ??
-        (pigeons: run?.pigeonsDucked ?? 0, gaps: run?.gapsJumped ?? 0);
     return TrophyFacts(
-      best: math.max(best, meters),
-      bestZone: math.max(s.bestZone, run?.zoneIndex ?? -1),
-      closeCalls: run?.closeCalls ?? 0,
-      maxCombo: run?.maxCombo ?? 0,
-      metersWithoutHelmet: run != null && run.helmetsPicked == 0 ? meters : 0,
-      metersWithoutPowerUp: run != null && run.powerUpsPicked == 0 ? meters : 0,
-      pigeonsDucked: s.pigeonsDucked + fresh.pigeons,
-      gapsJumped: s.gapsJumped + fresh.gaps,
+      best: best,
+      bestZone: s.bestZone,
+      pigeonsDucked: s.pigeonsDucked,
+      gapsJumped: s.gapsJumped,
       climbs: s.climbs,
       streak: p.daily.day,
       rank: p.rank,
@@ -64,10 +46,6 @@ class TrophyFacts {
 
   final int best;
   final int bestZone;
-  final int closeCalls;
-  final int maxCombo;
-  final int metersWithoutHelmet;
-  final int metersWithoutPowerUp;
   final int pigeonsDucked;
   final int gapsJumped;
   final int climbs;
@@ -103,14 +81,18 @@ enum TrophyMeasure {
       this == withoutHelmet ||
       this == withoutPowerUp;
 
-  /// Only known from a climb's own numbers: a past one can't be judged.
+  /// A climb can move it: checked as the climb goes.
+  bool get countsInClimb => switch (this) {
+    best || zone || pigeons || gaps => true,
+    _ => oneClimb,
+  };
+
+  /// Its value outside a climb. One-climb goals: 0 (a past climb can't be
+  /// judged).
   int valueIn(TrophyFacts f) => switch (this) {
+    closeCalls || combo || withoutHelmet || withoutPowerUp => 0,
     best => f.best,
     zone => f.bestZone,
-    closeCalls => f.closeCalls,
-    combo => f.maxCombo,
-    withoutHelmet => f.metersWithoutHelmet,
-    withoutPowerUp => f.metersWithoutPowerUp,
     pigeons => f.pigeonsDucked,
     gaps => f.gapsJumped,
     climbs => f.climbs,
@@ -119,6 +101,20 @@ enum TrophyMeasure {
     coinClimbers => f.coinClimbers,
     coinsEarned => f.coinsEarned,
     maxUpgrade => f.maxUpgrade,
+  };
+
+  /// Its value mid-climb: [base], the facts when the climb started, plus
+  /// the climb's own numbers [run] (banked mid-climb or not).
+  int valueDuring(TrophyFacts base, RunStats run) => switch (this) {
+    best => math.max(base.best, run.meters),
+    zone => math.max(base.bestZone, run.zoneIndex),
+    closeCalls => run.closeCalls,
+    combo => run.maxCombo,
+    withoutHelmet => run.helmetsPicked == 0 ? run.meters : 0,
+    withoutPowerUp => run.powerUpsPicked == 0 ? run.meters : 0,
+    pigeons => base.pigeonsDucked + run.pigeonsDucked,
+    gaps => base.gapsJumped + run.gapsJumped,
+    _ => valueIn(base),
   };
 }
 
@@ -182,6 +178,31 @@ enum Trophy {
   double shareIn(TrophyFacts f) {
     final p = progressIn(f);
     return p == null ? 0 : p.value / p.goal;
+  }
+}
+
+/// The trophies a climb can still earn. The lifetime facts are taken once,
+/// when it starts, so the check after every meter builds nothing; the
+/// lifetime-only goals are judged by the progress store when it changes.
+class ClimbTrophies {
+  ClimbTrophies(Progress p, {required int best})
+    : _base = TrophyFacts.of(p, best: best),
+      _open = [
+        for (final t in Trophy.values)
+          if (t.measure.countsInClimb && !p.trophies.containsKey(t)) t,
+      ];
+
+  final TrophyFacts _base;
+  final List<Trophy> _open;
+
+  /// The first trophy, in list order, that [run] now meets, taken off the
+  /// list; null when there is none.
+  Trophy? takeMet(RunStats run) {
+    for (var i = 0; i < _open.length; i++) {
+      final t = _open[i];
+      if (t.measure.valueDuring(_base, run) >= t.goal) return _open.removeAt(i);
+    }
+    return null;
   }
 }
 

@@ -327,6 +327,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   final _weeklyGoals = <int>{};
   bool _weeklyBannerDue = false;
   int _bankedPigeons = 0;
+
+  /// The trophies this climb can still earn (null before the first climb).
+  ClimbTrophies? _climbTrophies;
   int _bankedGaps = 0;
   int _lastMilestone = 0;
   bool _usedSecondWind = false;
@@ -540,6 +543,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       ..addAll(w?.goals ?? const {});
     _weeklyBannerDue = w != null;
     _bankedPigeons = _bankedGaps = 0;
+    _climbTrophies = ClimbTrophies(p, best: best);
     _usedSecondWind = false;
     _secondWindEarned = false;
     _coinsDoubled = false;
@@ -1243,23 +1247,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// Trophies this climb earned: unlocked in the store at once (never
   /// paid twice), their coins added to the climb's, a toast each.
   void _checkTrophies() {
-    if (inTutorial || !progress.isLoaded) return;
-    final p = progress.value;
-    if (p.trophies.length == Trophy.values.length) return;
-    final met = trophiesMet(
-      p,
-      TrophyFacts.of(
-        p,
-        best: best,
-        run: stats,
-        unbanked: (
-          pigeons: stats.pigeonsDucked - _bankedPigeons,
-          gaps: stats.gapsJumped - _bankedGaps,
-        ),
-      ),
-    );
-    for (var i = 0; i < met.length; i++) {
-      final t = met[i];
+    final open = _climbTrophies;
+    if (open == null || inTutorial) return;
+    for (var t = open.takeMet(stats); t != null; t = open.takeMet(stats)) {
       if (!progress.unlockTrophy(t)) continue;
       _trophyCoins += t.coins;
       _addCoins(t.coins);
