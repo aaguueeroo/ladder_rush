@@ -12,11 +12,47 @@ updated: 2026-12-19
 
 **Audio engine:** `flutter_soloud` (pinned exact version) mixes everything natively, with an iOS **ambient** audio session set through `audio_session`: the silent switch mutes the game and other apps' music keeps playing. Android: no audio focus, so other apps' music keeps playing too. `flame_audio` is gone. Three buses, each with its own volume: **music**, **sfx** (gameplay) and **ui**, into a master limiter at −1 dBFS. After a rewarded video and on every return to the foreground, the session is set active again and the audio device restarted if it stopped, so sound never goes silent for good.
 
-**Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Sounds: `coin`, `swipe`, `jump`, `duck`, `helmet_get`, `helmet_break`, `magnet`, `rocket_start`, `close_call`, `pigeon_warn` (wing flutter and a low coo-coo), `duck_now` (the pigeon's duck sign), `pot_warn`, `crash`, `new_best`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `ui_tap`, `countdown`, `gust`, `buzz`, `crackle`, `trophy`.
-- Every play can set its own pitch (playback speed), volume and pan; sounds the player hears hundreds of times can vary a little each time.
+**Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Every play can set its own pitch (playback speed), volume and pan.
 - Coin pitch chain: each coin within **0.6 s** of the previous plays one semitone higher, up to +12, then stays there; a gap resets it. One `coin` file, pitched at play time.
-- Short, soft, cartoon sounds; nothing louder than the crash.
+- Short, soft, cartoon sounds; nothing louder than the crash. Failure always sounds playful, never like a fail buzzer.
 - **Music:** none yet; the music bus and the Music setting exist for [[music]].
+
+Mix rules for every sound effect:
+- Authored to peak −3 dBFS, then a per-sound gain relative to the coin (0 dB): movement −6 dB, UI −8 dB, warnings +2 dB, crash +3 dB (still the loudest). Balanced by loudness (RMS over the sound), not by peak.
+- High-passed at 180 Hz; anything that needs weight gets harmonics above 300 Hz so a phone speaker plays it. No pure sines for short cues: add a 2nd/3rd harmonic.
+- 5 ms attack minimum, release to zero (no clicks).
+
+Variation (sounds heard hundreds of times: leap, grab, jump, duck, climb taps, coin is excluded because of its chain): 3 rendered variants each, never the same variant twice in a row, plus random pitch ±5% and volume ±1.5 dB at play time.
+
+| Sound | What it is |
+|---|---|
+| `leap` (replaces `swipe`) | band-pass noise whoosh 1.2→2 kHz, 110 ms; varied |
+| `grab` (new) | on landing a leap or jump: 20 ms noise LP 3 kHz + a 250/500 Hz thump; varied |
+| `climb_tap` (new) | very quiet hand-on-sill pats (−24 dB vs coin), one per hand-over-hand cycle, so speed is heard; varied; off during rocket |
+| `jump` | triangle 400→900 Hz "hup", 150 ms, plus a small whoosh, then `grab`; varied |
+| `duck` | whoosh 700→350 Hz plus a cloth rustle; nothing below 300 Hz; varied |
+| `coin` | same two notes, sine plus a soft 3rd harmonic instead of the soft square; the chain's top stays at or under C7 |
+| `crash` | cartoon bonk: wood-block (inharmonic partials 400/1080 Hz, pitch dropping) + thud at 150/300 Hz + short noise; then `fall_whistle` |
+| `fall_whistle` (new) | slide whistle 1200→300 Hz over the slow motion, playful, never a fail buzzer |
+| `helmet_break` | plastic crack (noise HP 2 kHz, partials 1 : 2.76 : 5.4) then a rising "saved!" blip |
+| `rocket_start`, `rocket_loop` (new), `rocket_end` (new) | loop: noise band 400 Hz–3 kHz with 18 Hz flutter, seamless, pitch following the climb speed; end: a "pfft" |
+| `magnet`, `magnet_loop` (new), `magnet_end` (new) | loop: soft tremolo hum with harmonics, seamless |
+| `powerup_ending` (new) | 3 rising beeps 1.5 s before any power-up ends (rocket, magnet; helmet has no timer) |
+| `countdown`, `go` (new) | 3, 2, 1 on G5 blips (with harmonics); GO on C6 plus a whoosh |
+| `ui_press` (replaces `ui_tap`) | on finger down for every ChunkyButton, RoundIconButton, toggle and tappable row: 2 ms click + sine 1.2 kHz→800 Hz with a 2nd harmonic, 35 ms |
+| `ui_primary` (new) | the main button of a screen (PLAY, RETRY, RESUME, CLAIM): `ui_press` plus a rising second note |
+| `ui_back` (new) | close, back, ✕, scrim tap: the press falling |
+| `sheet_open`, `sheet_close` (new) | band-pass whoosh rising / falling, 180 ms: sheets, dialogs, panels sliding in and out |
+| `count_tick` (new) | coin count-ups (game over, rewards): at most 30 per second, pitch rising with progress |
+| `cha_ching` (new) | end of a count-up |
+| `reward` (new) | daily reward claim, rank up, Supporter Pack: noise riser into a sparkle arpeggio of the hook (G A C D C) |
+| `trophy` | retuned to a real interval (a perfect fourth above `mission`) |
+| `cant_afford` (new) | soft muted "boop-boop", a major 2nd down; never a buzzer |
+| `second_wind_tick` (new) | the Second Wind countdown's tick each second (replaces reusing `countdown`) |
+
+Voice priority: danger, reward, movement, ambience; when too many voices play, movement sounds are dropped first.
+
+Unchanged: `close_call`, `pigeon_warn`, `duck_now`, `pot_warn`, `gust`, `buzz`, `crackle`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `new_best`, `helmet_get` get only the mix rules (loudness, high-pass, harmonics). The danger warnings are redesigned later.
 
 **Feedback service** (`lib/services/feedback.dart`): every sound and haptic in the game goes through it and obeys the settings. Haptic levels: light (coin, at most one per 80 ms; swipe; milestone), medium (power-up, zone, mission), heavy (crash, shield break). A swipe against the building edge gives a tiny shake, no haptic.
 
@@ -112,7 +148,7 @@ AppDialog
 
 **Interactions**
 - A toggle saves the moment it changes.
-- Turning Sound effects on plays `ui_tap` as a preview; turning Music off fades the music out over 300 ms, on fades it in. Turning Haptics on plays one medium haptic.
+- Turning Sound effects on plays `ui_press` as a preview; turning Music off fades the music out over 300 ms, on fades it in. Turning Haptics on plays one medium haptic.
 - Reduce motion applies when this toggle **or** the system setting is on. The toggle shows only the player's own setting.
 
 **States**
@@ -219,6 +255,11 @@ Pause screen. iPhone 17 Pro Max, iOS simulator.
 - With the iPhone silent switch on, no game sound; music from another app keeps playing.
 - After a rewarded video (`--dart-define=ADS=true`), after backgrounding and returning, and after a phone call or Siri, sounds still play.
 - Quick coin chains rise smoothly and none is dropped.
+- Every button, round icon button, toggle and tappable row clicks on finger down; the main button of a screen has the two-note click; ✕, back and scrim taps fall; sheets and dialogs whoosh in and out.
+- Leaps, jumps and ducks never sound the same twice in a row; a landing grabs; at top speed the climbing pats are heard faster, quietly.
+- Rocket and magnet hum while active, beep three times 1.5 s before they end, and end with a "pfft".
+- 3, 2, 1 then GO; Second Wind ticks once a second; game-over coins tick up and end in a cha-ching; a too-expensive shop item boops softly.
+- A crash is a cartoon bonk and a slide whistle, still the loudest sound; on a phone speaker nothing important is only bass.
 - Change the name: the on-phone leaderboard shows the new name for past entries.
 - Design: RESUME and QUIT are the same width. QUIT asks first, and KEEP CLIMBING comes first.
 - Design: the settings sheet closes by dragging, by the scrim and by ✕. Every whole row toggles. At 1.6× text the labels wrap and the toggles keep their size.
