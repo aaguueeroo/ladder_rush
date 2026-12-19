@@ -36,6 +36,16 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   /// Seconds of the blink after a Second Wind.
   double reviveTime = 0;
 
+  /// Seconds to leap one column over (Agility), set for each climb.
+  double leapTime = kLaneSwitchTime;
+
+  /// Over a long gap: the jump stays at the top of its arc.
+  bool holdJump = false;
+
+  /// Out of grip: hanging by one hand.
+  bool _hanging = false;
+  double _hangTime = 0;
+
   bool _dead = false;
 
   /// On the rooftop: the pull-up (jump pose), then the cheer.
@@ -48,7 +58,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   double _lean = 0;
 
   /// Seconds to slide one column over: a swipe, or a gust's slower push.
-  double _slideTime = kLaneSwitchTime;
+  late double _slideTime = leapTime;
 
   /// The leap pose shows until [_leapUntil] ([ParkourRushGame.elapsed]),
   /// toward [_leapDir]: the slide, then [_leapHold] more on the new column.
@@ -91,8 +101,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     _deadSpin = 0;
     _lean = 0;
     _wind = _windTarget = 0;
-    _slideTime = kLaneSwitchTime;
+    _slideTime = leapTime;
     _leapUntil = double.negativeInfinity;
+    holdJump = _hanging = false;
   }
 
   /// Leaps one column over. False against the building edge.
@@ -106,7 +117,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     lane = next;
     lastLaneChangeAt = game.elapsed;
     _lean = dir.toDouble();
-    _slideTime = kLaneSwitchTime;
+    _slideTime = leapTime;
     _leap(dir);
     return true;
   }
@@ -145,6 +156,20 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     lastDuckAt = game.elapsed;
   }
 
+  /// Agility's dodge: ducks by itself at the last moment, without ending a
+  /// jump and without counting as the player's duck.
+  void dodgeDuck() => duckTime = kDuckTime;
+
+  /// Out of grip: one hand on the hold, the rest dangling.
+  void hang() {
+    _hanging = true;
+    _hangTime = 0;
+    jumpTime = duckTime = 0;
+    holdJump = false;
+    laneVisual = lane.toDouble();
+    _leapUntil = double.negativeInfinity;
+  }
+
   /// The roof is reached: hands up on its edge, on the column it is on.
   void arrive() {
     _arriving = true;
@@ -161,6 +186,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   }
 
   void die() {
+    _hanging = holdJump = false;
     _dead = true;
     _deadTime = 0;
     _deadSpin = (game.random.nextBool() ? 1 : -1) * 5.0;
@@ -168,7 +194,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
 
   /// Back on the wall after a Second Wind, blinking for [blinkTime].
   void revive(double blinkTime) {
-    _dead = false;
+    _dead = _hanging = holdJump = false;
     _deadTime = 0;
     jumpTime = duckTime = 0;
     laneVisual = lane.toDouble();
@@ -181,11 +207,15 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     final step = dt / _slideTime;
     if ((laneVisual - lane).abs() <= step) {
       laneVisual = lane.toDouble();
-      _slideTime = kLaneSwitchTime;
+      _slideTime = leapTime;
     } else {
       laneVisual += (lane > laneVisual ? 1 : -1) * step;
     }
-    if (jumpTime > 0) jumpTime = math.max(0, jumpTime - dt);
+    if (jumpTime > 0) {
+      // Held at the top of the arc over a long gap.
+      final floor = holdJump ? kJumpTime / 2 : 0.0;
+      jumpTime = math.max(math.min(jumpTime, floor), jumpTime - dt);
+    }
     if (duckTime > 0) duckTime = math.max(0, duckTime - dt);
     if (boostTime > 0) boostTime = math.max(0, boostTime - dt);
     if (magnetTime > 0) magnetTime = math.max(0, magnetTime - dt);
@@ -210,6 +240,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
           : math.max(_windTarget, _wind - rate);
     }
     if (_dead) _deadTime += dt;
+    if (_hanging) _hangTime += dt;
     if (_squashLeft > 0) _squashLeft = math.max(0, _squashLeft - dt);
     position.setValues(centerX, game.playerScreenY);
   }
@@ -220,6 +251,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     if (_dead) return ClimberPose.fall;
     if (_cheering) return ClimberPose.cheer;
     if (_arriving) return ClimberPose.jump;
+    if (_hanging) return ClimberPose.hang;
     if (game.elapsed < _leapUntil) return ClimberPose.leap;
     if (jumpTime > 0) return ClimberPose.jump;
     if (duckTime > 0) return ClimberPose.duck;
@@ -267,6 +299,11 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     }
     canvas.translate(0, -18 * jumpK);
     canvas.rotate(_lean * 0.18);
+    if (_hanging) {
+      // One swing of ±6° over the slip.
+      final t = (_hangTime / kGripSlipTime).clamp(0.0, 1.0);
+      canvas.rotate(_hangSwing * math.sin(t * 2 * math.pi) * (1 - t));
+    }
     if (_wind != 0) {
       // Leaning into a gust: 14° and a slight squash, motion lines on the
       // downwind side; with reduce motion a 6° tilt only.
@@ -300,6 +337,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
       phase: _climbPhase,
       leapDir: _leapDir,
       helmet: hasShield,
+      handShake: _handShake,
     );
     if (blink) canvas.restore();
     if (hasShield) _drawShield(canvas, Palette.shieldRing);
@@ -347,6 +385,13 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     }
     return path..close();
   }();
+
+  static const _hangSwing = 6 * math.pi / 180;
+
+  /// Low grip: the hands shake ±1.5 at 12 Hz; not with reduce motion.
+  double get _handShake => game.gripLow && !_dead && !game.reduceMotion
+      ? 1.5 * math.sin(game.elapsed * 12 * 2 * math.pi)
+      : 0;
 
   static const _windTilt = 14 * math.pi / 180;
   static const _windTiltReduced = 6 * math.pi / 180;

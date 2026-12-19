@@ -23,6 +23,10 @@ enum ClimberPose {
 
   /// On a rooftop, both hands up.
   cheer,
+
+  /// Out of grip: one hand up on the hold, the other arm and both legs
+  /// dangling.
+  hang,
 }
 
 /// Draws a climber in any [ClimberLook], seen from behind, flat against
@@ -71,7 +75,8 @@ class ClimberArt {
 
   /// The climber in [look], ink outline first, in [pose]. [phase] drives
   /// the climbing arms and legs; [leapDir] is the side a leap goes to
-  /// (-1 left, 1 right); [helmet] draws the helmet power-up.
+  /// (-1 left, 1 right); [helmet] draws the helmet power-up; [handShake]
+  /// moves both hands sideways (a tired grip).
   void draw(
     Canvas canvas,
     ClimberLook look, {
@@ -79,8 +84,11 @@ class ClimberArt {
     double phase = 0,
     int leapDir = 1,
     bool helmet = false,
+    double handShake = 0,
   }) {
     _pose(pose, phase, leapDir.toDouble());
+    _lhx += handShake;
+    _rhx += handShake;
     for (final ink in const [true, false]) {
       _drawPass(canvas, look, hasShield: helmet, ink: ink);
     }
@@ -134,6 +142,8 @@ class ClimberArt {
         _set(-24, -30, 24, -26, -15, 28, 15, 24);
       case ClimberPose.cheer:
         _set(-18, -40, 18, -40, -9, 28, 9, 28);
+      case ClimberPose.hang:
+        _set(-10, -40, 14, 4, -6, 30, 6, 30);
     }
   }
 

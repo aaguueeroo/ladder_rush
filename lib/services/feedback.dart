@@ -38,7 +38,13 @@ enum Sfx {
   crackle('crackle'),
 
   /// The mission sound 1.2 times higher.
-  trophy('trophy');
+  trophy('trophy'),
+
+  /// The grip drops below 20%.
+  tired('tired'),
+
+  /// Agility ducks a pigeon by itself: a soft swipe.
+  swipeSoft('swipe_soft');
 
   const Sfx(this.file);
 

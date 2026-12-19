@@ -17,6 +17,7 @@ sealed class GameEvent {
     MilestoneReached(:final coins) ||
     RoofReached(:final coins) ||
     CloseCallMade(:final coins) ||
+    BigJumpMade(:final coins) ||
     TutorialFinished(:final coins) => coins,
     TrophyUnlocked(:final trophy) => trophy.coins,
     WeeklyGoalReached(:final goal) => goal.coins,
@@ -24,6 +25,7 @@ sealed class GameEvent {
     RocketFired() ||
     MissionCompleted() ||
     HazardHintShown() ||
+    GripLow() ||
     WeeklyStarted() => 0,
   };
 }
@@ -72,6 +74,23 @@ class CloseCallMade extends GameEvent {
 
   /// Where the pop's "+{coins}" appeared, in the game's screen coordinates.
   final Offset at;
+}
+
+/// Landed after clearing a long gap: BIG JUMP! and its [coins] (with a
+/// close call's when the take-off was late).
+class BigJumpMade extends GameEvent {
+  const BigJumpMade(this.coins, this.at);
+
+  final int coins;
+
+  /// Where the pop's "+{coins}" appeared, in the game's screen coordinates.
+  final Offset at;
+}
+
+/// The grip dropped below `kGripLowShare` (once per climb, again after a
+/// Second Wind): the screen reader says "Grip low".
+class GripLow extends GameEvent {
+  const GripLow();
 }
 
 /// A mission finished mid-climb ("Mission complete!").

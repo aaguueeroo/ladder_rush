@@ -23,6 +23,7 @@ class FacadeArt {
     this.lit,
     this.flowerBox,
     this.bareWall,
+    this.brokenLedge,
     this.streaks,
     this.railing,
     this.holds,
@@ -79,6 +80,14 @@ class FacadeArt {
           (c) => _drawBareWall(c, style, l),
         ),
     ];
+    final brokenLedge = [
+      for (var l = 0; l < kLaneCount; l++)
+        FacadeSprite.record(
+          scale,
+          _brokenLedgeRect(l),
+          (c) => _drawBrokenLedge(c, style, l),
+        ),
+    ];
     final streaks = [
       if (style.streaks)
         for (final span in _sideSpans)
@@ -95,6 +104,7 @@ class FacadeArt {
       lit,
       flowerBox,
       bareWall,
+      brokenLedge,
       streaks,
       railing,
       HoldsTile(scale, accent: style.accent),
@@ -120,6 +130,10 @@ class FacadeArt {
 
   /// Per column, the plain wall where a window is left out (bare wall).
   final List<FacadeSprite> bareWall;
+
+  /// Per column, the floor's ledge broken over a long gap: the wall goes on
+  /// through it, between two jagged ends.
+  final List<FacadeSprite> brokenLedge;
 
   /// Per side span, a reflection streak (glass walls); empty otherwise.
   final List<FacadeSprite> streaks;
@@ -270,6 +284,49 @@ class FacadeArt {
     c.drawRect(r, _p);
     _drawPattern(c, s, r);
     c.restore();
+  }
+
+  /// The missing piece of a floor's ledge over [lane], with its shadow.
+  static Rect _brokenLedgeRect(int lane) => Rect.fromLTRB(
+    laneX(lane.toDouble()) - _brokenLedgeWidth / 2 - 2,
+    _bottom - 9,
+    laneX(lane.toDouble()) + _brokenLedgeWidth / 2 + 2,
+    _bottom + _shadowDepth,
+  );
+
+  static const _brokenLedgeWidth = 68.0;
+  static final _jagged = Paint()
+    ..color = Palette.uiInk.withAlpha(140)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2
+    ..strokeJoin = StrokeJoin.round;
+
+  /// The wall where the ledge over [lane] would be, its pattern running on,
+  /// and a zigzag of three teeth at each broken end.
+  static void _drawBrokenLedge(Canvas c, FacadeStyle s, int lane) {
+    final x = laneX(lane.toDouble());
+    const half = _brokenLedgeWidth / 2;
+    final gap = Rect.fromLTRB(
+      x - half,
+      _bottom - 9,
+      x + half,
+      _bottom + _shadowDepth,
+    );
+    c
+      ..save()
+      ..clipRect(gap);
+    _p.color = s.colors.facade;
+    c.drawRect(gap, _p);
+    _drawPattern(c, s, gap);
+    c.restore();
+    for (final (end, dir) in [(x - half, 1.0), (x + half, -1.0)]) {
+      final teeth = Path()..moveTo(end, gap.top);
+      final step = gap.height / 6;
+      for (var i = 1; i <= 6; i++) {
+        teeth.lineTo(end + (i.isOdd ? 2.5 * dir : 0), gap.top + step * i);
+      }
+      c.drawPath(teeth, _jagged);
+    }
   }
 
   static void _drawLedge(Canvas c, FacadeStyle s) {
@@ -470,7 +527,13 @@ class FacadeArt {
   void dispose() {
     floor.dispose();
     ground.dispose();
-    for (final s in [...lit, ...flowerBox, ...bareWall, ...streaks]) {
+    for (final s in [
+      ...lit,
+      ...flowerBox,
+      ...bareWall,
+      ...brokenLedge,
+      ...streaks,
+    ]) {
       s.dispose();
     }
     railing?.dispose();

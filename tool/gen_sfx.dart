@@ -39,6 +39,13 @@ void main() {
     'crackle': _noise(0.05, from: 0.9, to: 0.5, peak: 0.2),
     'trophy': _arpeggio([659.3 * 1.2, 880.0 * 1.2], 0.1, peak: 0.5),
     'duck_now': _duckNow(),
+    // Building skills: the grip running low, Agility's dodge (a softer
+    // swipe).
+    'tired': [
+      ..._sweep(420, 300, 0.14, peak: 0.3, wave: _triangle),
+      ..._sweep(340, 220, 0.2, peak: 0.3, wave: _triangle),
+    ],
+    'swipe_soft': _noise(0.12, from: 0.05, to: 0.35, peak: 0.1),
   };
   // The coin rises one semitone per coin in a quick chain.
   for (var step = 0; step <= 12; step++) {

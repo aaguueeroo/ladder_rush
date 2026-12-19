@@ -154,6 +154,8 @@ class _BannerQueueState extends State<BannerQueue>
         weeklyBannerSpoken(twist),
       ),
       CloseCallMade() ||
+      BigJumpMade() ||
+      GripLow() ||
       MissionCompleted() ||
       HazardHintShown() ||
       TrophyUnlocked() ||
