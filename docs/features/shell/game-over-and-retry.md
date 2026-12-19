@@ -21,8 +21,8 @@ From death to running again takes **one tap**.
 
 ## Design
 
-- **Weekly climb** ([[weekly-climb]]): the weekly strip after a weekly climb, the breakdown part "{n} weekly", and PLAY AGAIN keeps the weekly mode.
-- **Achievements** ([[achievements]]): the breakdown part "{n} trophies"; trophy coins are never doubled.
+- **Weekly climb** ([[weekly-climb]]): the weekly strip after a weekly climb, the breakdown part "{n} from weekly goals", and PLAY AGAIN keeps the weekly mode.
+- **Achievements** ([[achievements]]): the breakdown part "{n} from trophies"; trophy coins are never doubled.
 - **Zone hazards** ([[zone-hazards]]): five more fall causes.
 
 > Part 2 changes this screen: the ×2 coins button after the count-up, and supporters' automatic double with the gold badge, are designed in [[rewarded-ads]].

@@ -537,8 +537,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
       if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
       if (r.missionCoins > 0) '${formatCount(r.missionCoins)} missions',
-      if (r.weeklyCoins > 0) '${formatCount(r.weeklyCoins)} weekly',
-      if (r.trophyCoins > 0) '${formatCount(r.trophyCoins)} trophies',
+      if (r.weeklyCoins > 0) '${formatCount(r.weeklyCoins)} from weekly goals',
+      if (r.trophyCoins > 0) '${formatCount(r.trophyCoins)} from trophies',
       if (_double == _Double.video) '${formatCount(r.doubleableCoins)} doubled',
       if (_double == _Double.supporter)
         '${formatCount(r.doubleableCoins)} supporter bonus',

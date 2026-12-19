@@ -100,7 +100,7 @@ AppDialog
 
 - **Start banner** (the twist intro in play): after the start transition, through the `BannerQueue` ([[climbing-run]]): the twist name in OutlinedText 40 in its tint (cream for Night Shift and Windy Week, whose tints are too dark or too light to read over the sky), and under it the short rule (20, cream). 1.8 s. Reduce motion: the banners' fade.
 - **HUD chip:** in the left column, under the BEST chip, 8 gap: a `StatChip` with the twist icon 18 and "WEEKLY" (13 w900). The combo chip moves under it while the combo shows. It reminds the player which climb this is, and that its height counts for the weekly best.
-- **Weekly goal reached mid-climb:** a toast in the mission toast slot (shared queue: hints, then toasts): the ink pill with a 24 flag tile in `#4FA9E8` (or the weekly badge for 1,000m), "Weekly goal!" (15 w900 cream) over "{n}m · +{coins}" or "{n}m · badge earned" (13 w700 cream 85%). `mission` and a medium haptic. Coins go to the climb's coins; the breakdown shows them as "{n} weekly".
+- **Weekly goal reached mid-climb:** a toast in the mission toast slot (shared queue: hints, then toasts): the ink pill with a 24 flag tile in `#4FA9E8` (or the weekly badge for 1,000m), "Weekly goal!" (15 w900 cream) over "{n}m · +{coins}" or "{n}m · badge earned" (13 w700 cream 85%). `mission` and a medium haptic. Coins go to the climb's coins; the breakdown shows them as "{n} from weekly goals".
 - **Everything else** (missions, stats, normal best, Second Wind, ads) works as in a normal climb.
 
 ### Game over after a weekly climb
@@ -137,7 +137,7 @@ The last group of the TROPHIES screen ([[achievements]]): "WEEKLY BADGES", with 
 
 - **Menu** ([[menu]]): the WEEKLY tile first in the square-button row, and the row's gap from 16 to 12.
 - **HUD** ([[climbing-run]]): the WEEKLY chip in a weekly climb; the start banner.
-- **Game over** ([[game-over-and-retry]]): the weekly strip; PLAY AGAIN keeps the weekly mode; the breakdown part "{n} weekly".
+- **Game over** ([[game-over-and-retry]]): the weekly strip; PLAY AGAIN keeps the weekly mode; the breakdown part "{n} from weekly goals".
 - **Mission toast slot** ([[missions-and-rank]]): weekly goal toasts share its queue.
 - **TROPHIES** ([[achievements]]): the WEEKLY BADGES group.
 
@@ -207,7 +207,7 @@ Banner: the name in capitals ("POT LUCK") over the short rule.
 | Strip label | after a weekly climb | Weekly best | 14 |
 | New weekly best chip | beaten this climb | NEW WEEKLY BEST! | 18 |
 | Goal chips | | 300m / 600m / 1,000m | 7 |
-| Breakdown part | weekly goal coins above 0 | {n} weekly | |
+| Breakdown part | weekly goal coins above 0 | {n} from weekly goals | |
 | Screen reader: summary addition | | Weekly best, {n} meters. / New weekly best! — then: {n} of 3 weekly goals. | |
 
 ### Weekly badges (TROPHIES)

@@ -49,7 +49,7 @@ The same tints as the mission categories ([[missions-and-rank]]), so "blue flag 
 - **Where and motion:** the mission toast's slot and motion ([[missions-and-rank]]): 60 under the HUD's top row, slide down 16 and fade in 200 ms, hold 1.6 s, fade out 200 ms. It shares that slot's queue (hint pills from [[zone-hazards]] first, then toasts in order).
 - **Look:** the same ink pill, with the 24 medallion in colour instead of the check tile; then "Trophy unlocked!" (15 w900 cream) over "{name} · +{coins}" (13 w700 cream 85%, with a `CoinIcon` 13).
 - **Sound and haptic:** `mission` at a higher pitch (1.2×) and a medium haptic.
-- **Coins:** added to the climb's coins at once; the game-over breakdown shows them as "{n} trophies".
+- **Coins:** added to the climb's coins at once; the game-over breakdown shows them as "{n} from trophies".
 - **Unlocked outside a climb** (a rank-up on game over, the daily streak, a purchase in the shop): the same pill as a `Toast` at the bottom, 24 above the safe area, over whatever is on screen; coins go straight to the balance with the coin chip's bump.
 
 ### Where TROPHIES is entered
@@ -176,7 +176,7 @@ Game Center and Play Games show their own banners when an achievement is reporte
 - **Scores dialog** ([[leaderboards]]): the trophies row above the bottom buttons; the list area's fixed height stays.
 - **Settings stats** ([[settings-and-sound]]): the trophies row at the end.
 - **Menu** ([[menu]]): the SCORES dot can mean "new trophy".
-- **Game over** ([[game-over-and-retry]]): the breakdown part "{n} trophies".
+- **Game over** ([[game-over-and-retry]]): the breakdown part "{n} from trophies".
 - **Mission toast slot** ([[missions-and-rank]]): trophy toasts share its queue.
 
 ## Copy
@@ -220,7 +220,7 @@ Limits: name 22, goal 60 (3 lines on the card). "After Dark", not "Night Owl", b
 |:--|:--|:--|:--|
 | Toast, line 1 | a trophy unlocks | Trophy unlocked! | 20 |
 | Toast, line 2 | | {name} · +{coins} | 36 |
-| Breakdown part (game over) | trophy coins above 0 | {n} trophies | |
+| Breakdown part (game over) | trophy coins above 0 | {n} from trophies | |
 | Entry row | Scores dialog, Settings | Trophies | 14 |
 | Entry row count | | {unlocked} / 24 (weekly badges aren't counted: there is no total) | 7 |
 | Screen reader: toast | | Trophy unlocked! {name}, {coins} coins | |

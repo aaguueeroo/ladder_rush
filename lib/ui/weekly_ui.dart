@@ -745,13 +745,23 @@ class _WeeklyStripState extends State<WeeklyStrip> {
               children: [
                 TwistGlyph(r.twist, size: 20, color: Palette.uiInk),
                 const SizedBox(width: 6),
+                // One line: next to the NEW WEEKLY BEST! chip the label
+                // scales down rather than wrap.
                 const Expanded(
-                  child: Text(
-                    'Weekly best',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: Palette.uiInk,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(end: 8),
+                      child: Text(
+                        'Weekly best',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Palette.uiInk,
+                        ),
+                      ),
                     ),
                   ),
                 ),
