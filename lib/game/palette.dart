@@ -3,8 +3,12 @@ import 'dart:ui';
 /// One place for every colour in the game, so the art can be restyled
 /// (or swapped for sprites) without hunting through components.
 abstract final class Palette {
+  /// Top of the day sky. Also the launch screen colour on iOS and Android
+  /// (LaunchScreen.storyboard, launch_background.xml): keep them in sync.
+  static const skyDayTop = Color(0xFF4FA9E8);
+
   // Sky by altitude band: [top, bottom].
-  static const skyDay = [Color(0xFF4FA9E8), Color(0xFFBEE6FF)];
+  static const skyDay = [skyDayTop, Color(0xFFBEE6FF)];
   static const skySunset = [Color(0xFFFF7A59), Color(0xFFFFD27F)];
   static const skyNight = [Color(0xFF0B1238), Color(0xFF2A2F6B)];
   static const skySpace = [Color(0xFF02010A), Color(0xFF140A2E)];
@@ -36,6 +40,9 @@ abstract final class Palette {
   static const rail = Color(0xFFD99A1E);
   static const rung = Color(0xFFF2C14E);
   static const railShadow = Color(0x40000000);
+  static const bracket = Color(0xFF6D6D6D);
+  static const drainpipe = Color(0xFF8D8D8D);
+  static const nightTint = Color(0xFF0A0E32);
 
   // Obstacles.
   static const shutter = Color(0xFF3E8E6E);
@@ -52,6 +59,11 @@ abstract final class Palette {
   static const pigeon = Color(0xFF8D96A8);
   static const pigeonNeck = Color(0xFF6FB59A);
   static const warning = Color(0xFFFFD23F);
+  static const gapStripe = Color(0xD9FFD23F);
+  static const acDrip = Color(0xAA6EC6FF);
+  static const potThrowerRoom = Color(0xFF1B2733);
+  static const potThrowerHair = Color(0xFF9E9E9E);
+  static const pigeonWing = Color(0xFF6C7486);
   static const danger = Color(0xFFE53935);
 
   // Player.
@@ -63,6 +75,8 @@ abstract final class Palette {
   static const hair = Color(0xFF3B2A20);
   static const helmet = Color(0xFFFFD23F);
   static const shield = Color(0x6649C6FF);
+  static const shieldRing = Color(0xAA9BE7FF);
+  static const shadow = Color(0x33000000);
   static const flame = Color(0xFFFF9F1C);
   static const flameCore = Color(0xFFFFF3B0);
 
@@ -79,4 +93,22 @@ abstract final class Palette {
   static const uiAccent = Color(0xFFFF5A36);
   static const uiGold = Color(0xFFFFC83D);
   static const uiCream = Color(0xFFFFF4E0);
+}
+
+/// Every alpha step of one colour, built once, so fades animated every
+/// frame (glows, twinkles, debris) never allocate a new [Color].
+class AlphaRamp {
+  AlphaRamp._(Color color)
+    : _steps = List.generate(256, (a) => color.withAlpha(a), growable: false);
+
+  static final _cache = <Color, AlphaRamp>{};
+
+  /// The shared ramp for [color] (alpha of [color] itself is ignored).
+  factory AlphaRamp.of(Color color) =>
+      _cache.putIfAbsent(color, () => AlphaRamp._(color));
+
+  final List<Color> _steps;
+
+  /// [color] with the given opacity, 0 to 1.
+  Color at(double opacity) => _steps[(opacity.clamp(0.0, 1.0) * 255).round()];
 }
