@@ -34,6 +34,20 @@ Future<void> _fallIntoSecondWind(
 
 void main() {
   group('Second Wind', () {
+    testWidgets('an earned video is kept even if No thanks is tapped before '
+        'the climb continues', (tester) async {
+      final ads = FakeRewardedAds();
+      final progress = fakeProgress(settledProgress(coins: 120));
+      final game = await pumpApp(tester, progress: progress, ads: ads);
+      await _fallIntoSecondWind(tester, game);
+      await tapLabel(tester, 'Continue with a video');
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('No thanks'));
+      await wait(tester, 1500);
+      expect(game.status.value, isNot(GameStatus.gameOver));
+      expect(game.status.value, isNot(GameStatus.secondWind));
+    });
+
     testWidgets('with too few coins and a video ready the dialog shows, and '
         'the video continues the climb without spending coins', (tester) async {
       final ads = FakeRewardedAds();
@@ -225,6 +239,21 @@ void main() {
       await wait(tester, 2000);
       expect(progress.value.coins, kDailyRewards.first * 2);
       expect(progress.dailyOffer, isNull);
+    });
+
+    testWidgets('an earned video counts even if the popup is closed at '
+        'once', (tester) async {
+      final progress = fakeProgress(const Progress(tutorialDone: true));
+      await pumpApp(tester, progress: progress, ads: FakeRewardedAds());
+      await wait(tester, 1000);
+      await tapLabel(
+        tester,
+        'Claim ${kDailyRewards.first * 2} coins with a video',
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(const Offset(8, 8));
+      await wait(tester, 2000);
+      expect(progress.value.coins, kDailyRewards.first * 2);
     });
 
     testWidgets('a supporter sees one gold CLAIM ×2, and the scrim claims ×2 '

@@ -150,8 +150,11 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
     _ring.stop();
     final result = await game.watchSecondWindVideo();
     if (!mounted) return result;
+    // Earned: the ring and No thanks stay blocked until the continue the
+    // button plays out, so the reward can't be thrown away.
+    if (result == VideoResult.earned) return result;
     setState(() => _videoOpen = false);
-    if (result != VideoResult.earned) _syncRing();
+    _syncRing();
     return result;
   }
 

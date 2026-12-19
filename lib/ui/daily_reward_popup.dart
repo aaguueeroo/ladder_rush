@@ -123,10 +123,14 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
     });
   }
 
+  /// An earned video counts at once: however the popup closes from here
+  /// (scrim, back), it claims ×2.
   Future<VideoResult> _watch() async {
     setState(() => _videoOpen = true);
     try {
-      return await widget.watch();
+      final result = await widget.watch();
+      if (result == VideoResult.earned) _times = 2;
+      return result;
     } finally {
       if (mounted) setState(() => _videoOpen = false);
     }

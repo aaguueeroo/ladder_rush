@@ -606,7 +606,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
     final previewHeight = (size.height * 0.26).clamp(150.0, 260.0);
     final freeAtZone = c.freeAtZone;
     final pack = widget.game.pack;
-    final showPack = pack != null && !p.supporter && !kScreenshots;
+    final showPack = pack != null && !p.supporter;
     final note = !p.owns(c.id) && c.supporterOnly
         ? 'Only in the Supporter Pack'
         : freeAtZone != null && !p.owns(c.id)
