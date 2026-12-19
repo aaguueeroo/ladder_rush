@@ -5,40 +5,61 @@ import 'package:flutter/semantics.dart';
 
 import '../game/config.dart';
 import '../game/daily_reward.dart';
+import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
-import '../services/progress_repository.dart';
+import '../services/ad_service.dart';
 import 'design.dart';
 import 'format.dart';
+import 'reward_button.dart';
 import 'widgets.dart';
 
 /// The 7-day streak calendar. CLAIM, a tap on the scrim and back all claim,
 /// so nothing is ever lost; the coins fly from today's tile into [chip].
+/// A video (or the Supporter Pack) doubles the reward.
 Future<void> showDailyReward(
   BuildContext context, {
-  required ProgressStore progress,
+  required LadderRushGame game,
   required GlobalKey<CoinChipState> chip,
 }) async {
+  final progress = game.progress;
   final offer = progress.dailyOffer;
   if (offer == null) return;
+  final supporter = progress.value.supporter;
   await showAppDialog<void>(
     context,
     builder: (_) => _DailyRewardPopup(
       offer: offer,
-      onClaim: (from) => CoinFly.toChip(
+      supporter: supporter,
+      video: !supporter && game.ads.ready.value,
+      watch: game.watchVideo,
+      onClaim: (from, times) => CoinFly.toChip(
         context,
         from: from,
         chip: chip,
-        commit: progress.claimDaily,
+        commit: () => progress.claimDaily(times: times),
       ),
     ),
   );
 }
 
 class _DailyRewardPopup extends StatefulWidget {
-  const _DailyRewardPopup({required this.offer, required this.onClaim});
+  const _DailyRewardPopup({
+    required this.offer,
+    required this.supporter,
+    required this.video,
+    required this.watch,
+    required this.onClaim,
+  });
 
   final DailyOffer offer;
-  final void Function(Rect? from) onClaim;
+
+  /// The one gold CLAIM ×2 replaces CLAIM; every way out claims ×2.
+  final bool supporter;
+
+  /// A video was ready when the popup opened.
+  final bool video;
+  final Future<VideoResult> Function() watch;
+  final void Function(Rect? from, int times) onClaim;
 
   @override
   State<_DailyRewardPopup> createState() => _DailyRewardPopupState();
@@ -54,6 +75,15 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
   bool _claimed = false;
   bool _committed = false;
   Timer? _close;
+
+  /// 2 once the video is earned (or always for a supporter).
+  late int _times = widget.supporter ? 2 : 1;
+
+  /// Today's tile shows the doubled amount.
+  bool _doubledShown = false;
+
+  /// The video is opening or playing: CLAIM, the scrim and back wait.
+  bool _videoOpen = false;
 
   DailyOffer get offer => widget.offer;
 
@@ -82,20 +112,41 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
   void _commit() {
     if (_committed) return;
     _committed = true;
-    widget.onClaim(rectOf(_today));
+    widget.onClaim(rectOf(_today), _times);
   }
 
   void _onClaimPressed() {
-    if (_claimed) return;
+    if (_claimed || _videoOpen) return;
     setState(() => _claimed = true);
     _close = Timer(_closeDelay, () {
       if (mounted) Navigator.of(context).pop();
     });
   }
 
+  Future<VideoResult> _watch() async {
+    setState(() => _videoOpen = true);
+    try {
+      return await widget.watch();
+    } finally {
+      if (mounted) setState(() => _videoOpen = false);
+    }
+  }
+
+  /// Today's tile pops to the doubled amount, then the normal claim runs.
+  void _claimDouble() {
+    setState(() {
+      _times = 2;
+      _doubledShown = true;
+    });
+    _close = Timer(_popTime, _onClaimPressed);
+  }
+
+  static const _popTime = Duration(milliseconds: 300);
+
   @override
   Widget build(BuildContext context) {
     final day = offer.day;
+    final doubleCoins = offer.coins * 2;
     final tomorrow = day == kDailyRewards.length
         ? 'Come back tomorrow for ${kDailyRewards.first} more and a new week.'
         : 'Come back tomorrow for ${formatCount(offer.tomorrowCoins)} more. '
@@ -103,6 +154,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
     Widget tile(int d) => _DayTile(
       key: d == day ? _today : null,
       day: d,
+      doubled: d == day && _doubledShown,
       state: d < day || (d == day && _claimed)
           ? _TileState.claimed
           : d == day
@@ -110,6 +162,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
           : _TileState.coming,
     );
     return PopScope(
+      canPop: !_videoOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _commit();
       },
@@ -155,12 +208,32 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
             ],
           ),
           const SizedBox(height: 20),
-          ChunkyButton(
-            label: 'CLAIM',
-            semanticLabel: 'Claim ${coinsSpoken(offer.coins)}',
-            big: true,
-            onPressed: _onClaimPressed,
-          ),
+          if (widget.supporter)
+            RewardButton(
+              label: 'CLAIM ×2',
+              spoken: 'Claim ${formatCount(doubleCoins)} coins',
+              free: true,
+              big: true,
+              allowed: () => !_claimed,
+              onEarned: _claimDouble,
+            )
+          else ...[
+            ChunkyButton(
+              label: 'CLAIM',
+              semanticLabel: 'Claim ${coinsSpoken(offer.coins)}',
+              big: true,
+              onPressed: _onClaimPressed,
+            ),
+            if (widget.video)
+              RewardButton(
+                label: 'CLAIM ×2',
+                spoken: 'Claim ${formatCount(doubleCoins)} coins with a video',
+                gap: 12,
+                allowed: () => !_claimed,
+                watch: _watch,
+                onEarned: _claimDouble,
+              ),
+          ],
           const SizedBox(height: 8),
           Text(
             tomorrow,
@@ -180,12 +253,20 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
 enum _TileState { claimed, today, coming }
 
 class _DayTile extends StatelessWidget {
-  const _DayTile({super.key, required this.day, required this.state});
+  const _DayTile({
+    super.key,
+    required this.day,
+    required this.state,
+    this.doubled = false,
+  });
 
   final int day;
   final _TileState state;
 
-  int get coins => kDailyRewards[day - 1];
+  /// Today's amount, doubled by the video or the Supporter Pack.
+  final bool doubled;
+
+  int get coins => kDailyRewards[day - 1] * (doubled ? 2 : 1);
 
   bool get _isLast => day == kDailyRewards.length;
 
@@ -221,12 +302,19 @@ class _DayTile extends StatelessWidget {
             const SizedBox(height: 4),
             _CoinPile(count: pile, sparkles: _isLast && !claimed),
             const SizedBox(height: 4),
-            Text(
-              '+${formatCount(coins)}',
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                color: Palette.uiInk,
+            TweenAnimationBuilder<double>(
+              key: ValueKey(doubled),
+              tween: Tween(begin: doubled && !reduce ? 1.3 : 1, end: 1),
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.elasticOut,
+              builder: (_, s, child) => Transform.scale(scale: s, child: child),
+              child: Text(
+                '+${formatCount(coins)}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Palette.uiInk,
+                ),
               ),
             ),
           ],

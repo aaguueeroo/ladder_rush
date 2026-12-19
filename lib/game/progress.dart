@@ -146,6 +146,8 @@ class Progress {
     this.stats = const PlayStats(),
     this.newUnlocks = const [],
     this.shopSeenCoins = 0,
+    this.supporter = false,
+    this.supporterCoinsGiven = false,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -172,6 +174,13 @@ class Progress {
   /// The balance when the shop was last opened, for the SHOP dot.
   final int shopSeenCoins;
 
+  /// Owns the Supporter Pack: every video reward is given without a video.
+  final bool supporter;
+
+  /// The pack's coins were given on this install, so a restore never
+  /// gives them twice.
+  final bool supporterCoinsGiven;
+
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
   RunTuning get tuning => RunTuning.forLevels(upgrades);
@@ -185,7 +194,7 @@ class Progress {
   Iterable<int> get _prices => [
     for (final t in UpgradeTrack.values) ?upgradeCost(upgradeLevel(t)),
     for (final c in kClimbers)
-      if (!owns(c.id)) c.price,
+      if (!owns(c.id) && !c.supporterOnly) c.price,
   ];
 
   /// The SHOP dot: a climber was unlocked for free, or something became
@@ -217,6 +226,8 @@ class Progress {
     PlayStats? stats,
     List<String>? newUnlocks,
     int? shopSeenCoins,
+    bool? supporter,
+    bool? supporterCoinsGiven,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -231,6 +242,8 @@ class Progress {
     stats: stats ?? this.stats,
     newUnlocks: newUnlocks ?? this.newUnlocks,
     shopSeenCoins: shopSeenCoins ?? this.shopSeenCoins,
+    supporter: supporter ?? this.supporter,
+    supporterCoinsGiven: supporterCoinsGiven ?? this.supporterCoinsGiven,
   );
 
   // ------------------------------------------------------------- rules
@@ -252,7 +265,7 @@ class Progress {
   /// Buys and selects [climberId], or null when owned or too expensive.
   Progress? buyClimber(String climberId) {
     final c = climberById(climberId);
-    if (c.id != climberId || owns(climberId)) return null;
+    if (c.id != climberId || c.supporterOnly || owns(climberId)) return null;
     return spend(c.price)?.copyWith(
       ownedClimbers: {...ownedClimbers, climberId},
       selectedClimber: climberId,
@@ -309,15 +322,27 @@ class Progress {
   /// Today's daily reward at [now], or null when already claimed.
   DailyOffer? dailyOffer(DateTime now) => dailyOfferFor(daily, now);
 
-  /// Claims today's reward, or null when there is none.
-  Progress? claimDaily(DateTime now) {
+  /// Claims today's reward [times] over (2 with a video or the Supporter
+  /// Pack), or null when there is none.
+  Progress? claimDaily(DateTime now, {int times = 1}) {
     final offer = dailyOffer(now);
     if (offer == null) return null;
     return copyWith(
-      coins: coins + offer.coins,
+      coins: coins + offer.coins * times,
       daily: claimDailyReward(offer, now),
     );
   }
+
+  /// The Supporter Pack: ad-free rewards and the Gold Climber, and its
+  /// coins unless this install already got them. [select] puts the Gold
+  /// Climber on (a purchase, not a restore).
+  Progress grantSupporter({required bool select}) => copyWith(
+    supporter: true,
+    supporterCoinsGiven: true,
+    coins: coins + (supporterCoinsGiven ? 0 : kSupporterCoins),
+    ownedClimbers: {...ownedClimbers, kGoldClimberId},
+    selectedClimber: select ? kGoldClimberId : null,
+  );
 
   // -------------------------------------------------------------- JSON
 
@@ -336,6 +361,8 @@ class Progress {
     'stats': stats.toJson(),
     'newUnlocks': newUnlocks,
     'shopSeenCoins': shopSeenCoins,
+    'supporter': supporter,
+    'supporterCoinsGiven': supporterCoinsGiven,
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -380,6 +407,8 @@ class Progress {
           if (id is String) id,
       ],
       shopSeenCoins: math.max(0, jsonInt(j['shopSeenCoins']) ?? 0),
+      supporter: jsonBool(j['supporter']) ?? false,
+      supporterCoinsGiven: jsonBool(j['supporterCoinsGiven']) ?? false,
     );
   }
 }

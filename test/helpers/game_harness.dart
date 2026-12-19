@@ -12,6 +12,7 @@ import 'package:ladder_rush/services/feedback.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
 import 'package:ladder_rush/services/score_repository.dart';
 import 'package:ladder_rush/game/spawner.dart';
+import 'package:ladder_rush/services/ad_service.dart';
 
 import 'fakes.dart';
 
@@ -28,6 +29,7 @@ Future<LadderRushGame> pumpGame(
   ScoreRepository? scores,
   ProgressStore? progress,
   GameFeedback? feedback,
+  RewardedAds? ads,
 }) async {
   // A portrait phone (iPhone 15 Pro), so what's on screen and how early
   // hazards show match play.
@@ -39,6 +41,7 @@ Future<LadderRushGame> pumpGame(
     scores: scores ?? FakeScoreRepository(),
     progress: progress ?? fakeProgress(),
     feedback: feedback ?? FakeFeedback(),
+    ads: ads,
     random: math.Random(1),
   );
   await tester.pumpWidget(

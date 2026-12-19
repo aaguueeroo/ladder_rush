@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:ladder_rush/services/ad_service.dart';
+import 'package:ladder_rush/services/purchase_service.dart';
+
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/services/feedback.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
@@ -72,6 +76,9 @@ class FakeFeedback implements GameFeedback {
 
   @override
   Future<void> preload() async {}
+
+  @override
+  bool muted = false;
 }
 
 /// Records the files a [FeedbackService] plays.
@@ -83,4 +90,112 @@ class FakeSoundPlayer implements SoundPlayer {
 
   @override
   void play(String file) => played.add(file);
+}
+
+/// Rewarded videos on demand: [ready] says whether one is loaded, [result]
+/// is how every video ends, and [hold], when set, keeps the video "on
+/// screen" until it completes.
+class FakeRewardedAds implements RewardedAds {
+  FakeRewardedAds({bool ready = true, this.result = VideoResult.earned})
+    : _ready = ValueNotifier(ready);
+
+  final ValueNotifier<bool> _ready;
+  VideoResult result;
+  Completer<VideoResult>? hold;
+  int shown = 0;
+
+  /// Called as each video starts, to check what the game did meanwhile.
+  void Function()? onShow;
+  final privacy = ValueNotifier(false);
+  int privacyOpened = 0;
+  final consent = Completer<void>();
+
+  set isReady(bool v) => _ready.value = v;
+
+  @override
+  ValueListenable<bool> get ready => _ready;
+  @override
+  ValueListenable<bool> get privacyOptionsRequired => privacy;
+  @override
+  Future<void> start() async {
+    if (!consent.isCompleted) consent.complete();
+  }
+
+  @override
+  Future<void> get consentSettled => Future.value();
+  @override
+  Future<VideoResult> show() async {
+    shown++;
+    onShow?.call();
+    return hold?.future ?? result;
+  }
+
+  @override
+  Future<bool> showPrivacyOptions() async {
+    privacyOpened++;
+    return true;
+  }
+}
+
+/// A store selling the Supporter Pack: [nextBuy] is how a BUY ends, and
+/// [hold], when set, keeps the store's sheet up until it completes.
+class FakePurchases implements Purchases {
+  FakePurchases({
+    PackListing listing = const PackListing(
+      status: PackStatus.available,
+      price: r'$3.99',
+    ),
+    this.nextBuy = BuyResult.purchased,
+    this.owned = false,
+  }) : _listing = ValueNotifier(listing);
+
+  final ValueNotifier<PackListing> _listing;
+  BuyResult nextBuy;
+  Completer<BuyResult>? hold;
+
+  /// The store has the pack on this account, for a restore.
+  bool owned;
+  bool restoreFails = false;
+  void Function(PackGrant)? _onGrant;
+  int refreshes = 0;
+
+  set listingValue(PackListing v) => _listing.value = v;
+
+  @override
+  ValueListenable<PackListing> get listing => _listing;
+
+  @override
+  Future<void> start({required void Function(PackGrant) onGrant}) async =>
+      _onGrant = onGrant;
+
+  @override
+  Future<void> refresh() async => refreshes++;
+
+  @override
+  Future<BuyResult> buy() async {
+    final r = await (hold?.future ?? Future.value(nextBuy));
+    if (r == BuyResult.purchased) {
+      owned = true;
+      _onGrant?.call(PackGrant.bought);
+    }
+    if (r == BuyResult.pending) {
+      _listing.value = _listing.value.copyWith(pending: true);
+    }
+    return r;
+  }
+
+  /// The pending purchase went through (the player paid later).
+  void completePending() {
+    owned = true;
+    _listing.value = _listing.value.copyWith(pending: false);
+    _onGrant?.call(PackGrant.completedLater);
+  }
+
+  @override
+  Future<RestoreResult> restore() async {
+    if (restoreFails) return RestoreResult.failed;
+    if (!owned) return RestoreResult.nothing;
+    _onGrant?.call(PackGrant.restored);
+    return RestoreResult.restored;
+  }
 }

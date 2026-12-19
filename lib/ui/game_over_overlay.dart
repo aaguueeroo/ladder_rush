@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../game/ladder_rush_game.dart';
 import '../game/missions.dart';
 import '../game/palette.dart';
+import '../services/ad_service.dart';
 import '../services/feedback.dart';
 import 'design.dart';
 import 'format.dart';
 import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'name_dialog.dart';
+import 'reward_button.dart';
 import 'widgets.dart';
 
 /// From the fall to climbing again in one tap: how far, what was gained,
@@ -34,6 +37,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   static const _nameDelay = Duration(milliseconds: 800);
   static const _metersPerTick = 50;
   static const _maxTicks = 12;
+  static const _doubleCoinSounds = 6;
 
   late final RunResult r = widget.game.lastResult!;
   late final _score = AnimationController(
@@ -54,8 +58,28 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   int _ticks = 0;
   bool _celebrated = false;
-  int _coinsShown = 0;
   late List<Mission> _missionsShown = r.missionsBefore;
+
+  /// What the coins row shows: the climb's coins once counted, doubled by
+  /// the ×2, plus the rank-up's once they have flown in.
+  bool _coinsCounted = false;
+  bool _missionCoinsIn = false;
+  _Double _double = _Double.none;
+  int get _coinsShown =>
+      (_coinsCounted ? r.coins * (_double.doubled ? 2 : 1) : 0) +
+      (_missionCoinsIn ? r.missionCoins : 0);
+
+  /// Sampled once, when the screen opens: a supporter's automatic ×2, or
+  /// a video that was ready then.
+  late final bool _supporter = game.progress.value.supporter;
+  late final bool _offerDouble =
+      game.canDoubleCoins && (_supporter || game.ads.ready.value);
+
+  /// The ×2 button is on screen (after the coins count up).
+  bool _doubleShown = false;
+
+  /// A video is up: nothing else takes a tap.
+  bool _videoOpen = false;
 
   /// A rank-up popup or the name dialog is open, or the rank-up is still
   /// to be shown: PLAY AGAIN waits for it.
@@ -120,7 +144,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   /// After the score: the coins count up, then each mission bar moves.
   void _afterScore() {
     if (_newBest && !_celebrated) _celebrate();
-    setState(() => _coinsShown = r.coins);
+    setState(() => _coinsCounted = true);
+    _after(_coinTime, _showDouble);
     for (var i = 0; i < r.missions.length; i++) {
       _after(_coinTime + _missionGap * i, () => _revealMission(i));
     }
@@ -148,10 +173,49 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     _score.value = 1;
     setState(() {
       _celebrated = _newBest;
-      _coinsShown = r.coins;
+      _coinsCounted = true;
       _missionsShown = r.missions;
     });
+    _showDouble();
     _after(Motion.barFill, _maybeRankUp);
+  }
+
+  /// The ×2 joins the coins row: a Video button, or for a supporter the
+  /// gold badge and the doubling at once.
+  void _showDouble() {
+    if (!_offerDouble || _doubleShown) return;
+    setState(() => _doubleShown = true);
+    if (_supporter) _doubleNow();
+  }
+
+  Future<VideoResult> _watchDouble() async {
+    setState(() => _videoOpen = true);
+    final result = await game.doubleLastCoins();
+    if (mounted) setState(() => _videoOpen = false);
+    return result;
+  }
+
+  /// The supporter's automatic ×2.
+  Future<void> _doubleNow() async {
+    if (await game.doubleLastCoins() == VideoResult.earned && mounted) {
+      _countDouble(_Double.supporter);
+    }
+  }
+
+  /// The count goes from +46 to +92 with the coin chain and a haptic.
+  void _countDouble(_Double how) {
+    setState(() => _double = how);
+    game.feedback.haptic(HapticLevel.medium);
+    for (var i = 0; i < _doubleCoinSounds; i++) {
+      _after(Motion.countUp * (i / _doubleCoinSounds), game.feedback.coin);
+    }
+    if (how == _Double.video) {
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Coins doubled. ${formatCount(_coinsShown)} coins.',
+        Directionality.of(context),
+      );
+    }
   }
 
   Future<void> _maybeRankUp() async {
@@ -171,7 +235,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         from: from,
         chip: _coinsRow,
         commit: () {
-          setState(() => _coinsShown = r.totalCoins);
+          setState(() => _missionCoinsIn = true);
           return r.missionCoins;
         },
       ),
@@ -193,7 +257,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   bool get _guarded => !_armed;
 
   void _leave(VoidCallback action) {
-    if (_guarded || _leaving || _dialogOpen) return;
+    if (_guarded || _leaving || _dialogOpen || _videoOpen) return;
     if (r.rankUp != null && !_rankUpShown) {
       // The rank-up shows before the next climb.
       _skip();
@@ -204,7 +268,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   }
 
   Future<void> _openScores() async {
-    if (_guarded || _dialogOpen) return;
+    if (_guarded || _dialogOpen || _videoOpen) return;
     final rank = await game.lastRunRank();
     if (!mounted) return;
     await showLeaderboard(context, game, highlightRank: rank);
@@ -216,9 +280,16 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         : _newBest
         ? 'New best!'
         : '${r.previousBest - r.meters} meters to your best.';
-    final coins = r.totalCoins == 0
+    final total = r.totalCoins + (_double.doubled ? r.coins : 0);
+    final coins = total == 0
         ? 'No coins this time.'
-        : '${coinsSpoken(r.totalCoins)}.';
+        : switch (_double) {
+            _Double.none => '${coinsSpoken(total)}.',
+            _Double.video => '${formatCount(total)} coins, doubled.',
+            _Double.supporter =>
+              '${formatCount(total)} coins, doubled with your supporter '
+                  'bonus.',
+          };
     return 'Game over. ${r.cause.message}. ${r.meters} meters. $status $coins';
   }
 
@@ -283,11 +354,17 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               if (_hasBest) ...[const SizedBox(height: 12), _bestBar()],
               const SizedBox(height: 8),
               _status(),
-              const SizedBox(height: 16),
-              _coins(),
             ],
           ),
         ),
+      ),
+      const SizedBox(height: 16),
+      // The summary above reads the coins; only the ×2 button is its own
+      // control.
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _skip,
+        child: _coins(),
       ),
       const SizedBox(height: 16),
       MissionsWell(missions: _missionsShown),
@@ -417,10 +494,12 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   Widget _coins() {
     if (r.totalCoins == 0) {
-      return Text(
-        'No coins this time',
-        style: bodyTextStyle.copyWith(
-          color: Palette.uiInk.withValues(alpha: 0.6),
+      return ExcludeSemantics(
+        child: Text(
+          'No coins this time',
+          style: bodyTextStyle.copyWith(
+            color: Palette.uiInk.withValues(alpha: 0.6),
+          ),
         ),
       );
     }
@@ -429,29 +508,129 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       if (r.closeCallCoins > 0) '${formatCount(r.closeCallCoins)} close calls',
       if (r.zoneCoins > 0) '${formatCount(r.zoneCoins)} zones',
       if (r.missionCoins > 0) '${formatCount(r.missionCoins)} missions',
+      if (_double == _Double.video) '${formatCount(r.coins)} doubled',
+      if (_double == _Double.supporter)
+        '${formatCount(r.coins)} supporter bonus',
     ];
-    final onlyPicked = parts.length == 1 && r.coinsPicked > 0;
+    final onlyPicked =
+        parts.length == 1 && r.coinsPicked > 0 && !_double.doubled;
     return Column(
       children: [
-        // Part 2: the "×2" ad button goes at the end of this row.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [CoinChip.plain(key: _coinsRow, coins: _coinsShown)],
+        // Wraps the ×2 under the count only if the row can't fit it.
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              ExcludeSemantics(
+                child: CoinChip.plain(
+                  key: _coinsRow,
+                  coins: _coinsShown,
+                  gainTime: _double.doubled ? Motion.countUp : _coinTime,
+                ),
+              ),
+              if (_doubleShown) _doubleSlot(),
+            ],
+          ),
         ),
         if (!onlyPicked) ...[
           const SizedBox(height: 4),
-          Text(
-            parts.join(', '),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Palette.uiInk.withValues(alpha: 0.6),
+          ExcludeSemantics(
+            child: Text(
+              parts.join(', '),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Palette.uiInk.withValues(alpha: 0.6),
+              ),
             ),
           ),
         ],
       ],
     );
   }
+
+  /// The Video button, then the badge once doubled; a supporter's badge
+  /// stamps in.
+  Widget _doubleSlot() {
+    final reduce = reduceMotionOf(context);
+    if (_double.doubled || _supporter) {
+      final badge = _DoubleBadge(supporter: _supporter);
+      if (!_supporter) return badge;
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: reduce ? 1 : 1.4, end: 1),
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.elasticOut,
+        builder: (_, s, child) => Transform.scale(scale: s, child: child),
+        child: badge,
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.small,
+      builder: (_, o, child) => Opacity(opacity: o, child: child),
+      child: RewardButton(
+        label: '×2',
+        spoken: 'Double your coins with a video',
+        compact: true,
+        allowed: () => !_dialogOpen && !_leaving,
+        watch: _watchDouble,
+        onEarned: () => _countDouble(_Double.video),
+      ),
+    );
+  }
+}
+
+enum _Double {
+  none,
+  video,
+  supporter;
+
+  bool get doubled => this != none;
+}
+
+/// "×2" in a pill: a `success` one with a check after a video, a gold one
+/// with a star for a supporter.
+class _DoubleBadge extends StatelessWidget {
+  const _DoubleBadge({required this.supporter});
+
+  final bool supporter;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: supporter ? Palette.uiGold : Palette.success,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Palette.uiInk, width: 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            supporter ? Icons.star_rounded : Icons.check_rounded,
+            size: 16,
+            color: Palette.uiInk,
+          ),
+          const SizedBox(width: 2),
+          const Text(
+            '×2',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: Palette.uiInk,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

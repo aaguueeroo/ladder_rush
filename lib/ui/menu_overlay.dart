@@ -88,6 +88,8 @@ class _MenuOverlayState extends State<MenuOverlay>
   Future<void> _settled() async {
     if (!mounted || game.status.value != GameStatus.menu) return;
     await game.progress.ready;
+    // Google's consent form comes first: no popup opens over it.
+    await game.ads.consentSettled;
     if (!mounted) return;
     final p = game.progress.value;
     for (final id in p.newUnlocks) {
@@ -104,7 +106,7 @@ class _MenuOverlayState extends State<MenuOverlay>
           game.progress.dailyOffer == null) {
         return;
       }
-      showDailyReward(context, progress: game.progress, chip: _coinChip);
+      showDailyReward(context, game: game, chip: _coinChip);
     });
   }
 

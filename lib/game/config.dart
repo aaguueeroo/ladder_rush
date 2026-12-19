@@ -275,3 +275,11 @@ const int kTutorialCoins = 50;
 /// Debug builds start every climb this high (meters), for checking zones
 /// and top speed: `flutter run --dart-define=START_METERS=390`.
 const int kDebugStartMeters = int.fromEnvironment('START_METERS');
+
+// ------------------------------------------------------- monetization
+
+/// The game-over ×2 needs a climb that earned at least this many coins.
+const int kDoubleCoinsMinCoins = 10;
+
+/// Coins the Supporter Pack gives, once per install.
+const int kSupporterCoins = 2000;

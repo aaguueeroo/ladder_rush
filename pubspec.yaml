@@ -36,6 +36,9 @@ dependencies:
   games_services: ^5.4.2
   flame_audio: ^2.12.2
   package_info_plus: ^10.2.2
+  google_mobile_ads: ^9.3.0
+  in_app_purchase: ^3.3.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -47,6 +50,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.9.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
