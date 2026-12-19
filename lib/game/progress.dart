@@ -1,0 +1,385 @@
+import 'dart:math' as math;
+
+import 'config.dart';
+import 'json_read.dart';
+import 'daily_reward.dart';
+import 'fall_cause.dart';
+import 'missions.dart';
+import 'shop.dart';
+
+/// The player's switches. Saved the moment they change.
+class GameSettings {
+  const GameSettings({
+    this.sound = true,
+    this.haptics = true,
+    this.reduceMotion = false,
+  });
+
+  final bool sound;
+  final bool haptics;
+
+  /// The player's own toggle; the system setting applies as well.
+  final bool reduceMotion;
+
+  GameSettings copyWith({bool? sound, bool? haptics, bool? reduceMotion}) =>
+      GameSettings(
+        sound: sound ?? this.sound,
+        haptics: haptics ?? this.haptics,
+        reduceMotion: reduceMotion ?? this.reduceMotion,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'sound': sound,
+    'haptics': haptics,
+    'reduceMotion': reduceMotion,
+  };
+
+  factory GameSettings.fromJson(Map<String, dynamic> j) => GameSettings(
+    sound: jsonBool(j['sound']) ?? true,
+    haptics: jsonBool(j['haptics']) ?? true,
+    reduceMotion: jsonBool(j['reduceMotion']) ?? false,
+  );
+}
+
+/// Lifetime numbers for the settings sheet. The best height lives with
+/// the scores ([ScoreRepository.bestScore]).
+class PlayStats {
+  const PlayStats({
+    this.climbs = 0,
+    this.secondsPlayed = 0,
+    this.bestZone = -1,
+    this.coinsEarned = 0,
+    this.falls = const {},
+  });
+
+  /// Finished climbs (a climb quit from pause doesn't count).
+  final int climbs;
+  final int secondsPlayed;
+
+  /// Highest zone ever reached, an index in [kZones]; -1 before any climb.
+  final int bestZone;
+  final int coinsEarned;
+  final Map<FallCause, int> falls;
+
+  PlayStats copyWith({
+    int? climbs,
+    int? secondsPlayed,
+    int? bestZone,
+    int? coinsEarned,
+    Map<FallCause, int>? falls,
+  }) => PlayStats(
+    climbs: climbs ?? this.climbs,
+    secondsPlayed: secondsPlayed ?? this.secondsPlayed,
+    bestZone: bestZone ?? this.bestZone,
+    coinsEarned: coinsEarned ?? this.coinsEarned,
+    falls: falls ?? this.falls,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'climbs': climbs,
+    'secondsPlayed': secondsPlayed,
+    'bestZone': bestZone,
+    'coinsEarned': coinsEarned,
+    'falls': {for (final e in falls.entries) e.key.name: e.value},
+  };
+
+  factory PlayStats.fromJson(Map<String, dynamic> j) {
+    final causes = FallCause.values.asNameMap();
+    final falls = <FallCause, int>{};
+    final raw = j['falls'];
+    if (raw is Map) {
+      for (final e in raw.entries) {
+        final cause = causes[e.key];
+        final n = jsonInt(e.value);
+        if (cause != null && n != null) falls[cause] = n;
+      }
+    }
+    return PlayStats(
+      climbs: jsonInt(j['climbs']) ?? 0,
+      secondsPlayed: jsonInt(j['secondsPlayed']) ?? 0,
+      bestZone: jsonInt(j['bestZone']) ?? -1,
+      coinsEarned: jsonInt(j['coinsEarned']) ?? 0,
+      falls: falls,
+    );
+  }
+}
+
+/// How a climb ended, for [Progress.withRun].
+class RunRecord {
+  const RunRecord({
+    required this.stats,
+    required this.coins,
+    required this.seconds,
+    required this.missions,
+    this.cause,
+  });
+
+  final RunStats stats;
+
+  /// Coins to bank (after any Second Wind cost taken from them).
+  final int coins;
+  final double seconds;
+
+  /// The missions as the climb left them ([MissionTracker.onRunEnd]).
+  final List<Mission>? missions;
+
+  /// Null when the climb was quit from pause.
+  final FallCause? cause;
+}
+
+/// Everything the player has earned and chosen, saved as one JSON blob.
+///
+/// Immutable: every change returns a new [Progress], and the business
+/// rules (prices, rank-ups, the daily streak) live here, in plain Dart.
+class Progress {
+  const Progress({
+    this.coins = 0,
+    this.upgrades = const {},
+    this.ownedClimbers = const {kDefaultClimberId},
+    this.selectedClimber = kDefaultClimberId,
+    this.rank = 1,
+    this.missions = const [],
+    this.daily = const DailyState(),
+    this.settings = const GameSettings(),
+    this.tutorialDone = false,
+    this.playerName,
+    this.stats = const PlayStats(),
+    this.newUnlocks = const [],
+    this.shopSeenCoins = 0,
+  });
+
+  /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
+  static const version = 1;
+
+  final int coins;
+  final Map<UpgradeTrack, int> upgrades;
+  final Set<String> ownedClimbers;
+  final String selectedClimber;
+  final int rank;
+  final List<Mission> missions;
+  final DailyState daily;
+  final GameSettings settings;
+  final bool tutorialDone;
+
+  /// The leaderboard name; null until the player gives one.
+  final String? playerName;
+  final PlayStats stats;
+
+  /// Climbers unlocked for free and not announced yet ("Astronaut
+  /// unlocked!" on the next menu).
+  final List<String> newUnlocks;
+
+  /// The balance when the shop was last opened, for the SHOP dot.
+  final int shopSeenCoins;
+
+  int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
+
+  RunTuning get tuning => RunTuning.forLevels(upgrades);
+
+  Climber get climber => climberById(selectedClimber);
+
+  bool owns(String climberId) => ownedClimbers.contains(climberId);
+
+  /// The prices of everything still for sale: each track's next level and
+  /// each climber not owned.
+  Iterable<int> get _prices => [
+    for (final t in UpgradeTrack.values) ?upgradeCost(upgradeLevel(t)),
+    for (final c in kClimbers)
+      if (!owns(c.id)) c.price,
+  ];
+
+  /// The SHOP dot: a climber was unlocked for free, or something became
+  /// affordable since the shop was last opened.
+  bool get shopHasNews =>
+      newUnlocks.isNotEmpty ||
+      _prices.any((price) => price <= coins && price > shopSeenCoins);
+
+  /// The shop was opened: its news are seen.
+  Progress? seeShop() => newUnlocks.isEmpty && shopSeenCoins == coins
+      ? null
+      : copyWith(newUnlocks: const [], shopSeenCoins: coins);
+
+  /// All three missions done: a rank-up is waiting.
+  bool get rankUpReady =>
+      missions.length == kMissionCount && missions.every((m) => m.isDone);
+
+  Progress copyWith({
+    int? coins,
+    Map<UpgradeTrack, int>? upgrades,
+    Set<String>? ownedClimbers,
+    String? selectedClimber,
+    int? rank,
+    List<Mission>? missions,
+    DailyState? daily,
+    GameSettings? settings,
+    bool? tutorialDone,
+    String? playerName,
+    PlayStats? stats,
+    List<String>? newUnlocks,
+    int? shopSeenCoins,
+  }) => Progress(
+    coins: coins ?? this.coins,
+    upgrades: upgrades ?? this.upgrades,
+    ownedClimbers: ownedClimbers ?? this.ownedClimbers,
+    selectedClimber: selectedClimber ?? this.selectedClimber,
+    rank: rank ?? this.rank,
+    missions: missions ?? this.missions,
+    daily: daily ?? this.daily,
+    settings: settings ?? this.settings,
+    tutorialDone: tutorialDone ?? this.tutorialDone,
+    playerName: playerName ?? this.playerName,
+    stats: stats ?? this.stats,
+    newUnlocks: newUnlocks ?? this.newUnlocks,
+    shopSeenCoins: shopSeenCoins ?? this.shopSeenCoins,
+  );
+
+  // ------------------------------------------------------------- rules
+
+  /// [amount] coins fewer, or null when there aren't enough.
+  Progress? spend(int amount) {
+    if (amount < 0 || amount > coins) return null;
+    return copyWith(coins: coins - amount);
+  }
+
+  /// One level more on [track], or null when maxed out or too expensive.
+  Progress? buyUpgrade(UpgradeTrack track) {
+    final level = upgradeLevel(track);
+    final cost = upgradeCost(level);
+    if (cost == null) return null;
+    return spend(cost)?.copyWith(upgrades: {...upgrades, track: level + 1});
+  }
+
+  /// Buys and selects [climberId], or null when owned or too expensive.
+  Progress? buyClimber(String climberId) {
+    final c = climberById(climberId);
+    if (c.id != climberId || owns(climberId)) return null;
+    return spend(c.price)?.copyWith(
+      ownedClimbers: {...ownedClimbers, climberId},
+      selectedClimber: climberId,
+    );
+  }
+
+  /// Selects an owned climber, or null when it isn't owned.
+  Progress? selectClimber(String climberId) =>
+      owns(climberId) ? copyWith(selectedClimber: climberId) : null;
+
+  /// Banks a climb: coins, missions, stats and free unlocks.
+  Progress withRun(RunRecord run) {
+    final zone = math.max(stats.bestZone, run.stats.zoneIndex);
+    final cause = run.cause;
+    final unlocked = [
+      for (final c in kClimbers)
+        if (c.freeAtZone != null && zone >= c.freeAtZone! && !owns(c.id)) c.id,
+    ];
+    return copyWith(
+      coins: coins + run.coins,
+      missions: run.missions,
+      ownedClimbers: unlocked.isEmpty ? null : {...ownedClimbers, ...unlocked},
+      newUnlocks: unlocked.isEmpty ? null : [...newUnlocks, ...unlocked],
+      stats: stats.copyWith(
+        climbs: stats.climbs + (cause == null ? 0 : 1),
+        secondsPlayed: stats.secondsPlayed + run.seconds.round(),
+        bestZone: zone,
+        coinsEarned: stats.coinsEarned + math.max(0, run.coins),
+        falls: cause == null
+            ? null
+            : {...stats.falls, cause: (stats.falls[cause] ?? 0) + 1},
+      ),
+    );
+  }
+
+  /// The rank-up reward and three new missions, or null when the missions
+  /// aren't all done.
+  (Progress, RankUp)? rankUp(MissionGenerator generator) {
+    if (!rankUpReady) return null;
+    final reward = RankUp(rank + 1);
+    return (
+      copyWith(
+        rank: reward.newRank,
+        coins: coins + reward.coins,
+        missions: generator.newSet(
+          rank: reward.newRank,
+          bestZone: stats.bestZone,
+        ),
+      ),
+      reward,
+    );
+  }
+
+  /// Today's daily reward at [now], or null when already claimed.
+  DailyOffer? dailyOffer(DateTime now) => dailyOfferFor(daily, now);
+
+  /// Claims today's reward, or null when there is none.
+  Progress? claimDaily(DateTime now) {
+    final offer = dailyOffer(now);
+    if (offer == null) return null;
+    return copyWith(
+      coins: coins + offer.coins,
+      daily: claimDailyReward(offer, now),
+    );
+  }
+
+  // -------------------------------------------------------------- JSON
+
+  Map<String, dynamic> toJson() => {
+    'version': version,
+    'coins': coins,
+    'upgrades': {for (final e in upgrades.entries) e.key.name: e.value},
+    'ownedClimbers': ownedClimbers.toList(),
+    'selectedClimber': selectedClimber,
+    'rank': rank,
+    'missions': [for (final m in missions) m.toJson()],
+    'daily': daily.toJson(),
+    'settings': settings.toJson(),
+    'tutorialDone': tutorialDone,
+    'playerName': playerName,
+    'stats': stats.toJson(),
+    'newUnlocks': newUnlocks,
+    'shopSeenCoins': shopSeenCoins,
+  };
+
+  /// Reads a saved blob field by field, so one bad field never loses the
+  /// rest; unknown upgrades, climbers and missions are skipped.
+  factory Progress.fromJson(Map<String, dynamic> j) {
+    Map<String, dynamic> obj(String key) =>
+        j[key] is Map ? Map<String, dynamic>.from(j[key] as Map) : const {};
+    List<dynamic> list(String key) =>
+        j[key] is List ? j[key] as List : const [];
+
+    final tracks = UpgradeTrack.values.asNameMap();
+    final upgrades = <UpgradeTrack, int>{
+      for (final e in obj('upgrades').entries)
+        if (tracks[e.key] != null && jsonInt(e.value) != null)
+          tracks[e.key]!: jsonInt(e.value)!.clamp(0, kMaxUpgradeLevel),
+    };
+    final owned = {
+      kDefaultClimberId,
+      for (final id in list('ownedClimbers'))
+        if (id is String && climberById(id).id == id) id,
+    };
+    final selected = j['selectedClimber'];
+    return Progress(
+      coins: math.max(0, jsonInt(j['coins']) ?? 0),
+      upgrades: upgrades,
+      ownedClimbers: owned,
+      selectedClimber: selected is String && owned.contains(selected)
+          ? selected
+          : kDefaultClimberId,
+      rank: math.max(1, jsonInt(j['rank']) ?? 1),
+      missions: [
+        for (final m in list('missions'))
+          if (m is Map) ?Mission.fromJson(Map<String, dynamic>.from(m)),
+      ],
+      daily: DailyState.fromJson(obj('daily')),
+      settings: GameSettings.fromJson(obj('settings')),
+      tutorialDone: jsonBool(j['tutorialDone']) ?? false,
+      playerName: jsonString(j['playerName']),
+      stats: PlayStats.fromJson(obj('stats')),
+      newUnlocks: [
+        for (final id in list('newUnlocks'))
+          if (id is String) id,
+      ],
+      shopSeenCoins: math.max(0, jsonInt(j['shopSeenCoins']) ?? 0),
+    );
+  }
+}

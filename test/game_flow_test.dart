@@ -1,38 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ladder_rush/game/components/obstacles.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
-import 'package:ladder_rush/game/spawner.dart';
+import 'package:ladder_rush/game/progress.dart';
+import 'package:ladder_rush/services/progress_repository.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
 
-/// Puts a blocker on the climber's ladder at their height.
-Future<void> blockClimber(WidgetTester tester, LadderRushGame game) async {
-  game.world.add(Blocker(SpawnKind.balcony, game.player.lane, game.distance));
-  await tester.pump();
-}
-
-/// Crashes the climber at [meters] and plays the fall to the game-over
-/// screen.
-Future<void> crashAt(
-  WidgetTester tester,
-  LadderRushGame game,
-  int meters,
-) async {
-  game.distance = meters * kUnitsPerMeter;
-  await blockClimber(tester, game);
-  await advance(tester, game, 1 / 60);
-  expect(game.status.value, GameStatus.dying);
-  await advance(tester, game, 1.5, dt: 1 / 30);
-  expect(game.status.value, GameStatus.gameOver);
-}
-
 void main() {
   group('a finished run', () {
     testWidgets('is saved when it ends, under the stored name', (tester) async {
-      final scores = FakeScoreRepository(best: 50, name: 'Bo');
-      final game = await pumpGame(tester, scores: scores);
+      final scores = FakeScoreRepository(best: 50);
+      final game = await pumpGame(
+        tester,
+        scores: scores,
+        progress: fakeProgress(
+          const Progress(tutorialDone: true, playerName: 'Bo'),
+        ),
+      );
       game.startRun();
       await crashAt(tester, game, 100);
 
@@ -41,18 +28,25 @@ void main() {
       expect(scores.entries.map((e) => (e.name, e.meters)), [('Bo', 100)]);
     });
 
-    testWidgets('uses "Climber" without a stored name, and a name typed '
-        'afterwards renames that same entry', (tester) async {
+    testWidgets('uses "Climber" without a stored name, and a name given '
+        'afterwards renames the entries made under the old one', (
+      tester,
+    ) async {
       final scores = FakeScoreRepository();
       final game = await pumpGame(tester, scores: scores);
       game.startRun();
       await crashAt(tester, game, 80);
       expect(scores.entries.single.name, 'Climber');
+      expect(await game.lastRunRank(), 1);
 
-      final rank = await game.saveResult('Ana');
-      expect(rank, 1);
+      await game.renamePlayer('Ana');
       expect(scores.entries.map((e) => (e.name, e.meters)), [('Ana', 80)]);
-      expect(scores.name, 'Ana');
+      expect(game.progress.value.playerName, 'Ana');
+
+      game.startRun();
+      await crashAt(tester, game, 60);
+      await game.renamePlayer('Bea');
+      expect(scores.entries.map((e) => e.name), ['Bea', 'Bea']);
     });
 
     testWidgets('moves the "YOUR BEST" line for the very next run', (
@@ -90,8 +84,7 @@ void main() {
   });
 
   testWidgets('quitting from pause banks the coins collected', (tester) async {
-    final scores = FakeScoreRepository();
-    final game = await pumpGame(tester, scores: scores);
+    final game = await pumpGame(tester);
     game.startRun();
     for (var i = 0; i < 7; i++) {
       game.collectCoin();
@@ -100,8 +93,24 @@ void main() {
     game.quitRun();
     await tester.pump();
 
-    expect(scores.coins, 7);
+    expect(game.progress.value.coins, 7);
     expect(game.status.value, GameStatus.menu);
+  });
+
+  testWidgets('a climb waits for the saved progress to load', (tester) async {
+    final gate = Completer<void>();
+    final progress = ProgressStore(
+      FakeProgressRepository(const Progress(tutorialDone: true), gate),
+    );
+    final game = await pumpGame(tester, progress: progress);
+    game.startRun();
+    expect(game.status.value, GameStatus.menu);
+
+    gate.complete();
+    await tester.runAsync(() => progress.ready);
+    game.startRun();
+    expect(game.status.value, GameStatus.playing);
+    expect(game.inTutorial, isFalse);
   });
 }
 

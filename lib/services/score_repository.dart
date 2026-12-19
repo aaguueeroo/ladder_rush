@@ -61,12 +61,6 @@ abstract class ScoreRepository {
   /// Renames a run saved with [submit]. Does nothing if it is no longer on
   /// the leaderboard.
   Future<void> rename(ScoreEntry entry, String name);
-
-  Future<String?> lastName();
-  Future<void> saveLastName(String name);
-
-  Future<int> totalCoins();
-  Future<void> addCoins(int coins);
 }
 
 class LocalScoreRepository implements ScoreRepository {
@@ -77,14 +71,13 @@ class LocalScoreRepository implements ScoreRepository {
 
   final Future<SharedPreferences> _prefsReady;
 
-  static const _kBest = 'best_meters';
+  /// Also read by [LocalProgressRepository] to spot a returning player.
+  static const bestKey = 'best_meters';
   static const _kBoard = 'leaderboard_v1';
-  static const _kName = 'last_name';
-  static const _kCoins = 'total_coins';
   static const maxEntries = 10;
 
   @override
-  Future<int> bestScore() async => (await _prefsReady).getInt(_kBest) ?? 0;
+  Future<int> bestScore() async => (await _prefsReady).getInt(bestKey) ?? 0;
 
   @override
   Future<List<ScoreEntry>> topScores({int limit = maxEntries}) async {
@@ -105,7 +98,7 @@ class LocalScoreRepository implements ScoreRepository {
   Future<int?> submit(ScoreEntry entry) async {
     final prefs = await _prefsReady;
     if (entry.meters > await bestScore()) {
-      await prefs.setInt(_kBest, entry.meters);
+      await prefs.setInt(bestKey, entry.meters);
     }
     if (entry.meters <= 0) return null;
     final list = await topScores(limit: 1000)
@@ -131,20 +124,4 @@ class LocalScoreRepository implements ScoreRepository {
         _kBoard,
         entries.map((e) => jsonEncode(e.toJson())).toList(),
       );
-
-  @override
-  Future<String?> lastName() async => (await _prefsReady).getString(_kName);
-
-  @override
-  Future<void> saveLastName(String name) async =>
-      (await _prefsReady).setString(_kName, name);
-
-  @override
-  Future<int> totalCoins() async => (await _prefsReady).getInt(_kCoins) ?? 0;
-
-  @override
-  Future<void> addCoins(int coins) async {
-    final prefs = await _prefsReady;
-    await prefs.setInt(_kCoins, (prefs.getInt(_kCoins) ?? 0) + coins);
-  }
 }

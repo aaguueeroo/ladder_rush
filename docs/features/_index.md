@@ -11,6 +11,8 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 
 ## gameplay
 
+- [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `shipped`
+
 ## progression
 
 - [[supporter-pack]]: one purchase: ad-free rewards, 2,000 coins, Gold Climber · `in-progress`
@@ -19,6 +21,17 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 
 - [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `in-progress`
 - [[store-presence]]: icon, listing, screenshots, privacy policy · `in-progress`
+- [[shop]]: upgrades and climbers bought with coins · `shipped`
+- [[missions-and-rank]]: 3 missions, rank ups · `shipped`
+- [[daily-reward]]: 7-day streak · `shipped`
+
+## shell
+
+- [[menu]]: home screen · `shipped`
+- [[first-run-tutorial]]: learn the 4 moves in the first run · `shipped`
+- [[game-over-and-retry]]: one-tap retry, run summary · `shipped`
+- [[settings-and-sound]]: sound, haptics, reduce motion, name, stats, pause · `shipped`
+- [[leaderboards]]: on-phone and world rankings · `shipped`
 
 ## performance
 

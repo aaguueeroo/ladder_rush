@@ -5,24 +5,54 @@ import 'package:flame/components.dart' hide Timer;
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import '../services/feedback.dart';
 import '../services/online_leaderboard.dart';
+import '../services/progress_repository.dart';
 import '../services/score_repository.dart';
+import 'close_call.dart';
 import 'components/building.dart';
+import 'components/effects.dart';
 import 'components/entity.dart';
 import 'components/height_markers.dart';
 import 'components/obstacles.dart';
 import 'components/particles.dart';
 import 'components/pickups.dart';
 import 'components/player.dart';
+import 'components/pop_text.dart';
 import 'components/sky.dart';
 import 'config.dart';
+import 'fall_cause.dart';
+import 'game_events.dart';
+import 'missions.dart';
 import 'palette.dart';
+import 'progress.dart';
+import 'shop.dart';
 import 'spawner.dart';
+import 'time_warp.dart';
+import 'tutorial.dart';
 
-enum GameStatus { menu, playing, paused, dying, gameOver }
+enum GameStatus {
+  menu,
+  playing,
+  paused,
+
+  /// The 3-2-1 before the climb goes on (after pause or Second Wind).
+  countdown,
+
+  /// The fall, before game over or Second Wind.
+  dying,
+
+  /// The Second Wind dialog is open; the world is frozen.
+  secondWind,
+  gameOver;
+
+  /// A climb is under way: not on the menu or the game-over screen.
+  bool get isLive => this != menu && this != gameOver;
+}
 
 /// Snapshot of the finished run, for the game-over screen.
 class RunResult {
@@ -31,19 +61,67 @@ class RunResult {
     required this.coins,
     required this.cause,
     required this.previousBest,
+    this.coinsPicked = 0,
+    this.closeCallCoins = 0,
+    this.zoneCoins = 0,
+    this.rankUp,
+    this.missionsBefore = const [],
+    this.missions = const [],
   });
 
   final int meters;
+
+  /// Coins banked from the climb (after any Second Wind cost).
   final int coins;
-  final String cause;
+  final FallCause cause;
   final int previousBest;
 
+  /// Where the coins came from.
+  final int coinsPicked;
+  final int closeCallCoins;
+  final int zoneCoins;
+
+  /// The rank-up the climb earned, already claimed and banked.
+  final RankUp? rankUp;
+
+  /// The missions as the climb found them and as it left them (before
+  /// any rank-up replaced them), for the game-over bars.
+  final List<Mission> missionsBefore;
+  final List<Mission> missions;
+
+  int get missionCoins => rankUp?.coins ?? 0;
+  int get totalCoins => coins + missionCoins;
+
   bool get isNewBest => meters > previousBest;
+  bool get isFirstClimb => previousBest == 0;
+}
+
+/// What the Second Wind dialog shows.
+class SecondWindOffer {
+  const SecondWindOffer({
+    required this.meters,
+    required this.best,
+    required this.balance,
+  });
+
+  final int meters;
+  final int best;
+
+  /// Banked coins plus this climb's.
+  final int balance;
+
+  int get cost => kSecondWindCost;
+  bool get canAfford => balance >= cost;
+
+  /// Meters to the best, or null when not below it.
+  int? get toBest => best > meters ? best - meters : null;
 }
 
 class LadderRushGame extends FlameGame with KeyboardEvents {
   LadderRushGame({
     required this.scores,
+    required this.progress,
+    required this.feedback,
     OnlineLeaderboard? online,
     math.Random? random,
   }) : online = online ?? OfflineLeaderboard(),
@@ -54,8 +132,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   static const overlayHud = 'hud';
   static const overlayPause = 'pause';
   static const overlayGameOver = 'gameOver';
+  static const overlaySecondWind = 'secondWind';
+  static const overlayTutorial = 'tutorial';
 
   final ScoreRepository scores;
+  final ProgressStore progress;
+  final GameFeedback feedback;
   final OnlineLeaderboard online;
   final Spawner spawner;
   final math.Random _rng;
@@ -68,42 +150,119 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   // second; game logic reads the world state below, never these.
   final status = ValueNotifier(GameStatus.menu);
   final meters = ValueNotifier(0);
+
+  /// Coins earned in this climb (pickups, close calls, zones, tutorial).
   final coins = ValueNotifier(0);
   final boostCharge = ValueNotifier(0.0);
   final hasShield = ValueNotifier(false);
   final magnetLeft = ValueNotifier(0.0);
   final boostLeft = ValueNotifier(0.0);
   final passedBest = ValueNotifier(false);
+
+  /// The close-call combo: 0 when none, the chip shows from 2.
+  final combo = ValueNotifier(0);
+
+  /// The 3-2-1 before the climb goes on: 3, 2, 1, or 0 when none.
+  final countdown = ValueNotifier(0);
+
+  /// False while the app is in the background: timers the UI runs (the
+  /// Second Wind ring) stop with the world.
+  final inForeground = ValueNotifier(true);
+
+  /// The tutorial prompt, null when hidden or not in the tutorial.
+  final tutorialPrompt = ValueNotifier<TutorialPrompt?>(null);
+
+  /// Bumps on a wrong move or a hit during the tutorial: shake the card.
+  final tutorialMistakes = ValueNotifier(0);
+
+  /// Zones, new best, rocket, close calls, missions, tutorial end.
+  final _events = StreamController<GameEvent>.broadcast();
+  Stream<GameEvent> get events => _events.stream;
+
   RunResult? lastResult;
+
+  /// Set when the Second Wind dialog opens.
+  SecondWindOffer? secondWindOffer;
+
+  /// What the upgrades give this run, read from the progress at
+  /// [startRun]; nothing reads the progress store mid-run.
+  RunTuning tuning = RunTuning.base;
+
+  /// What happened in this climb, for missions, stats and game over.
+  final stats = RunStats();
 
   // ---- World state ----
   /// World height of the player (design units). Up is positive.
   double distance = 0;
   double speed = 0;
   double viewHeight = 800;
+
+  /// Game time in seconds: scaled by slow motion, stopped by hit-stops.
   double elapsed = 0;
   int best = 0;
-  String deathCause = '';
+  FallCause deathCause = FallCause.balcony;
 
   /// Device pixels per logical pixel, for art drawn into images.
   double devicePixelRatio = 1;
 
+  /// The camera zoom that fits [kDesignWidth] on screen, before effects.
+  double baseZoom = 1;
+
   late final Player player;
   late final HeightMarkers markers;
+  late final Effects effects;
+  late final PopText pops;
+  late final ScreenFlash _flash;
+  final _warp = TimeWarp();
+  final _combo = Combo();
+  Tutorial? _tutorial;
+  MissionTracker? _tracker;
+  List<Mission> _missionsAtStart = const [];
+
+  /// Per tutorial step: its row's height and its main entity.
+  final _tutorialRowH = List<double?>.filled(TutorialStep.values.length, null);
+  final _tutorialEntity = List<Entity?>.filled(
+    TutorialStep.values.length,
+    null,
+  );
+
   double _dyingTimer = 0;
   double _invulnerable = 0;
   double _shake = 0;
   double _hudClock = 0;
+  double _countdownLeft = 0;
+  double _runSeconds = 0;
 
-  /// Coins collected outside a boost since the last one: [kCoinsForBoost]
-  /// of them fire the next.
+  // What a checkpoint already banked of this climb, so the end of the
+  // climb banks only the rest.
+  int _bankedCoins = 0;
+  double _bankedSeconds = 0;
+  double _rocketZoom = 0;
   int _coinsTowardBoost = 0;
+  int _coinsPicked = 0;
+  int _closeCallCoins = 0;
+  int _zoneCoins = 0;
+  int _lastMilestone = 0;
+  bool _usedSecondWind = false;
   Timer? _idleTicker;
 
-  /// The finished run as saved, so a name typed afterwards renames it.
+  /// The finished run as saved, for its rank and a rename.
   Future<ScoreEntry?>? _savedRun;
 
-  double get playerScreenY => viewHeight * kPlayerScreenFraction;
+  /// 0 on the menu, 1 in a climb: where the camera puts the climber
+  /// between [kMenuPlayerScreenFraction] and [kPlayerScreenFraction].
+  double _framing = 0;
+
+  /// The climber's y in the camera's view; follows [_framing].
+  double playerScreenY = 800 * kMenuPlayerScreenFraction;
+
+  void _applyFraming() {
+    final t = Curves.easeInOut.transform(_framing);
+    playerScreenY =
+        viewHeight *
+        (kMenuPlayerScreenFraction +
+            (kPlayerScreenFraction - kMenuPlayerScreenFraction) * t);
+  }
 
   /// Converts a world height to a y coordinate in the camera's view.
   double screenY(double h) => playerScreenY - (h - distance);
@@ -119,6 +278,21 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   bool get isBoosting => player.boostTime > 0;
   bool get isPlaying => status.value == GameStatus.playing;
+  bool get inTutorial => _tutorial != null;
+
+  /// The player's own setting or the system's.
+  bool get reduceMotion {
+    final a = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+    return progress.value.settings.reduceMotion ||
+        a.disableAnimations ||
+        a.reduceMotion;
+  }
+
+  /// The missions with this climb's progress, for the pause screen.
+  List<Mission> get missions => _tracker?.missions ?? progress.value.missions;
+
+  /// Seconds left in the combo window, for the HUD's draining bar.
+  double get comboTimeLeft => _combo.timeLeft(elapsed);
 
   @override
   Color backgroundColor() => Palette.skyDayTop;
@@ -131,18 +305,24 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     // so per-frame code never filters the children.
     world.children
       ..register<Entity>()
-      ..register<Gap>();
+      ..register<Gap>()
+      ..register<Debris>();
 
     world.addAll([
       Sky(),
       Building(),
       markers = HeightMarkers(),
       player = Player(),
+      effects = Effects(),
+      pops = PopText(),
+      _flash = ScreenFlash(),
     ]);
+    player.look = progress.value.climber.look;
     // Records load in the background: the first frame doesn't wait.
     unawaited(_refreshRecords());
     // Sign-in finishes after launch; refresh the record lines when it does.
     online.status.addListener(_onOnlineStatus);
+    progress.addListener(_onProgress);
   }
 
   @override
@@ -154,7 +334,9 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   @override
   void onRemove() {
     online.status.removeListener(_onOnlineStatus);
+    progress.removeListener(_onProgress);
     _stopIdle();
+    unawaited(_events.close());
     super.onRemove();
   }
 
@@ -162,6 +344,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     if (online.status.value == OnlineStatus.signedIn && !isPlaying) {
       _loadMarkers();
     }
+  }
+
+  /// The climber on the menu wears the selected look as soon as it changes.
+  void _onProgress() {
+    if (!status.value.isLive) player.look = progress.value.climber.look;
   }
 
   @override
@@ -179,9 +366,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   void _fitCamera(Vector2 size) {
     if (size.x <= 0) return;
-    final zoom = size.x / kDesignWidth;
-    camera.viewfinder.zoom = zoom;
-    viewHeight = size.y / zoom;
+    baseZoom = size.x / kDesignWidth;
+    camera.viewfinder.zoom = baseZoom;
+    viewHeight = size.y / baseZoom;
+    _applyFraming();
   }
 
   Future<void> _refreshRecords() async {
@@ -210,50 +398,93 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   // ---------------------------------------------------------------- flow
 
-  void startRun() {
+  /// Starts a climb at [startMeters] (debug builds: `START_METERS`).
+  void startRun({int startMeters = kDebugMode ? kDebugStartMeters : 0}) {
+    // The climb needs the player's upgrades, climber and tutorial state.
+    if (!progress.isLoaded) return;
     _clearWorld();
-    spawner.reset();
-    distance = 0;
-    speed = climbSpeedFor(0);
+    final p = progress.value;
+    tuning = p.tuning;
+    player
+      ..reset()
+      ..look = p.climber.look;
+    _tutorial = p.tutorialDone ? null : Tutorial();
+    _tutorialRowH.fillRange(0, _tutorialRowH.length, null);
+    _tutorialEntity.fillRange(0, _tutorialEntity.length, null);
+
+    final start = startMeters * kUnitsPerMeter;
+    spawner
+      ..reset(fromHeight: start, tutorial: inTutorial)
+      ..powerUpRows = tuning.powerUpRows
+      ..powerUpChance = tuning.powerUpChance;
+    distance = start;
+    speed = climbSpeedFor(start / kUnitsPerMeter);
     elapsed = 0;
     _dyingTimer = 0;
     _invulnerable = 0;
+    _countdownLeft = 0;
+    _runSeconds = 0;
+    _bankedCoins = 0;
+    _bankedSeconds = 0;
+    _rocketZoom = 0;
     _coinsTowardBoost = 0;
+    _coinsPicked = _closeCallCoins = _zoneCoins = 0;
+    _usedSecondWind = false;
     _savedRun = null;
-    player.reset();
+    secondWindOffer = null;
+    _warp.reset();
+    _combo.reset();
+
+    stats
+      ..reset()
+      ..meters = climbedMeters
+      ..zoneIndex = zoneIndexFor(climbedMeters.toDouble());
+    _lastMilestone = climbedMeters ~/ kMilestoneMeters;
+    _missionsAtStart = p.missions;
+    _tracker = inTutorial ? null : MissionTracker(p.missions);
+
     _publishHud(force: true);
     coins.value = 0;
     boostCharge.value = 0;
     passedBest.value = false;
+    combo.value = 0;
+    countdown.value = 0;
+    tutorialPrompt.value = null;
 
+    // The menu plays its exit and then removes itself.
     overlays
-      ..remove(overlayMenu)
       ..remove(overlayGameOver)
       ..remove(overlayPause)
+      ..remove(overlaySecondWind)
       ..add(overlayHud);
+    if (inTutorial) overlays.add(overlayTutorial);
     status.value = GameStatus.playing;
     _stopIdle();
     resumeEngine();
   }
 
   void pauseRun() {
-    if (status.value != GameStatus.playing) return;
+    final s = status.value;
+    if (s != GameStatus.playing && s != GameStatus.countdown) return;
+    countdown.value = 0;
     status.value = GameStatus.paused;
     overlays.add(overlayPause);
     pauseEngine();
   }
 
+  /// Leaves the pause screen; the climb goes on after a 3-2-1.
   void resumeRun() {
     if (status.value != GameStatus.paused) return;
     overlays.remove(overlayPause);
-    status.value = GameStatus.playing;
+    _startCountdown();
     resumeEngine();
   }
 
-  /// Leaves a paused run for the menu. The coins collected still count.
+  /// Leaves a paused run for the menu. The coins collected still count,
+  /// and so does mission progress, but not as a finished climb.
   void quitRun() {
     if (status.value == GameStatus.paused) {
-      unawaited(_quietly(scores.addCoins(coins.value), 'Saving coins'));
+      _bank(missions: _tracker?.onRunEnd(stats));
     }
     goToMenu();
   }
@@ -262,10 +493,18 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     overlays
       ..remove(overlayHud)
       ..remove(overlayPause)
-      ..remove(overlayGameOver);
+      ..remove(overlayGameOver)
+      ..remove(overlaySecondWind)
+      ..remove(overlayTutorial);
     _clearWorld();
+    _tutorial = null;
+    _tracker = null;
+    tutorialPrompt.value = null;
+    countdown.value = 0;
     distance = 0;
-    player.reset();
+    player
+      ..reset()
+      ..look = progress.value.climber.look;
     status.value = GameStatus.menu;
     overlays.add(overlayMenu);
     _startIdle();
@@ -276,26 +515,39 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     for (final e in world.children.query<Entity>()) {
       e.removeFromParent();
     }
-    for (final d in world.children.whereType<Debris>()) {
+    for (final d in world.children.query<Debris>()) {
       d.removeFromParent();
     }
+    effects.clear();
+    pops.clear();
   }
 
-  /// Called by the game-over screen with the name the player typed. The run
-  /// was already saved when it ended; this renames it if needed. Returns
-  /// its rank on the on-phone leaderboard, or null.
-  Future<int?> saveResult(String name) async {
+  /// The last finished run's place in the on-phone top 10, or null when
+  /// it isn't in it (or wasn't saved).
+  Future<int?> lastRunRank() async {
     final saved = await _savedRun;
-    await scores.saveLastName(name);
     if (saved == null) return null;
-    if (saved.name != name) {
-      await scores.rename(saved, name);
-      _savedRun = Future.value(saved.withName(name));
-      await _loadMarkers();
-    }
     final top = await scores.topScores();
-    final i = top.indexWhere(saved.withName(name).isSameRun);
+    final i = top.indexWhere(saved.isSameRun);
     return i < 0 ? null : i + 1;
+  }
+
+  /// Stores the player's name and renames the on-phone entries made under
+  /// the old one (or "Climber", before any name was given).
+  Future<void> renamePlayer(String name) async {
+    await progress.ready;
+    final old = progress.value.playerName ?? ScoreEntry.defaultName;
+    progress.setPlayerName(name);
+    await _savedRun;
+    if (old == name) return;
+    for (final e in await scores.topScores()) {
+      if (e.name == old) await scores.rename(e, name);
+    }
+    final saved = await _savedRun;
+    if (saved != null && saved.name == old) {
+      _savedRun = Future.value(saved.withName(name));
+    }
+    await _loadMarkers();
   }
 
   // ----------------------------------------------------- the idle menu
@@ -319,25 +571,76 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   @override
   void lifecycleStateChange(AppLifecycleState state) {
     super.lifecycleStateChange(state);
+    inForeground.value = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
       if (status.value == GameStatus.menu) _startIdle();
     } else {
       pauseRun();
       _stopIdle();
+      // The app may be killed now: nothing earned so far is lost.
+      if (_climbing) _bank();
     }
+  }
+
+  /// A climb is on, from the first move until its game-over.
+  bool get _climbing => switch (status.value) {
+    GameStatus.playing ||
+    GameStatus.countdown ||
+    GameStatus.paused ||
+    GameStatus.secondWind ||
+    GameStatus.dying => true,
+    _ => false,
+  };
+
+  /// Banks what the climb earned since the last bank: coins, time and
+  /// mission progress. A climb that ends with a fall also counts as one.
+  /// [missions] default to the tracker's, as last checked.
+  void _bank({FallCause? cause, List<Mission>? missions}) {
+    progress.recordRun(
+      RunRecord(
+        stats: stats,
+        coins: coins.value - _bankedCoins,
+        seconds: _runSeconds - _bankedSeconds,
+        missions: missions ?? _tracker?.kept,
+        cause: cause,
+      ),
+    );
+    _bankedCoins = coins.value;
+    _bankedSeconds = _runSeconds;
   }
 
   // --------------------------------------------------------------- input
 
-  void moveLeft() => _input(() => player.shiftLane(-1));
-  void moveRight() => _input(() => player.shiftLane(1));
-  void jump() => _input(player.jump);
-  void duck() => _input(player.duck);
+  void moveLeft() => _shift(-1);
+  void moveRight() => _shift(1);
 
-  void _input(VoidCallback action) {
+  void jump() {
+    if (!isPlaying || !player.jump()) return;
+    feedback
+      ..play(Sfx.jump)
+      ..haptic(HapticLevel.light);
+    _tutorialMove(TutorialMove.jump);
+  }
+
+  void duck() {
     if (!isPlaying) return;
-    action();
-    HapticFeedback.selectionClick();
+    player.duck();
+    feedback
+      ..play(Sfx.duck)
+      ..haptic(HapticLevel.light);
+    _tutorialMove(TutorialMove.duck);
+  }
+
+  void _shift(int dir) {
+    if (!isPlaying) return;
+    final from = player.laneVisual;
+    // Against the building edge: a tiny shake, no haptic.
+    if (!player.shiftLane(dir)) return;
+    effects.puff(laneX(from), distance);
+    feedback
+      ..play(Sfx.swipe)
+      ..haptic(HapticLevel.light);
+    _tutorialMove(TutorialMove.lane);
   }
 
   @override
@@ -378,22 +681,49 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   void update(double dt) {
     // Long frames (app resumed, debugger) would teleport through obstacles.
     dt = math.min(dt, 1 / 30);
-    elapsed += dt;
+    final realDt = dt;
+    _flash.tick(realDt);
+    final scale = _warp.step(realDt);
+    // The countdown holds the world still.
+    final gameDt = status.value == GameStatus.countdown ? 0.0 : dt * scale;
+    elapsed += gameDt;
 
     switch (status.value) {
       case GameStatus.playing:
-        _updatePlaying(dt);
+        _runSeconds += realDt;
+        _updatePlaying(gameDt);
+        _updateTutorial(realDt);
+      case GameStatus.countdown:
+        _updateCountdown(realDt);
       case GameStatus.dying:
-        _dyingTimer += dt;
-        if (_dyingTimer > 1.3) _finishRun();
+        _dyingTimer += realDt;
+        if (_dyingTimer >= kSecondWindDelay && _canOfferSecondWind) {
+          _offerSecondWind();
+        } else if (_dyingTimer >= kDeathDelay) {
+          _finishRun();
+        }
       case GameStatus.menu:
       case GameStatus.paused:
+      case GameStatus.secondWind:
       case GameStatus.gameOver:
         break;
     }
 
-    _updateShake(dt);
-    super.update(dt);
+    _updateFraming(realDt);
+    _updateCamera(realDt);
+    super.update(gameDt);
+  }
+
+  /// Eases the climber between the menu and climb positions; jumps with
+  /// reduce motion.
+  void _updateFraming(double realDt) {
+    final target = status.value == GameStatus.menu ? 0.0 : 1.0;
+    if (_framing == target) return;
+    final step = reduceMotion ? 1.0 : realDt / kMenuCameraTime;
+    _framing = target > _framing
+        ? math.min(target, _framing + step)
+        : math.max(target, _framing - step);
+    _applyFraming();
   }
 
   void _updatePlaying(double dt) {
@@ -408,8 +738,15 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
     if (!passedBest.value && best > 0 && climbedMeters > best) {
       passedBest.value = true;
-      HapticFeedback.mediumImpact();
+      _events.add(const NewBestReached());
+      feedback
+        ..play(Sfx.newBest)
+        ..haptic(HapticLevel.medium);
     }
+    if (climbedMeters != stats.meters) _onMeters(climbedMeters);
+
+    final c = _combo.valueAt(elapsed);
+    if (c != combo.value) combo.value = c;
 
     _spawnAhead();
     final wasBoosting = isBoosting;
@@ -434,9 +771,18 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   }
 
   void _spawnAhead() {
-    final events = spawner.generateUpTo(topHeight + kFloorHeight * 2);
+    final events = spawner.generateUpTo(
+      topHeight + kFloorHeight * kSpawnAheadFloors,
+    );
     for (var i = 0; i < events.length; i++) {
-      world.add(_entityFor(events[i]));
+      final e = events[i];
+      final entity = _entityFor(e);
+      world.add(entity);
+      final step = e.tutorialStep;
+      if (step != null && _tutorialEntity[step] == null) {
+        _tutorialEntity[step] = entity;
+        _tutorialRowH[step] = e.height;
+      }
     }
   }
 
@@ -445,7 +791,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     SpawnKind.acUnit ||
     SpawnKind.balcony => Blocker(e.kind, e.lane, e.height),
     SpawnKind.gap => Gap(e.lane, e.height),
-    SpawnKind.potThrower => PotThrower(e.lane, e.height),
+    SpawnKind.potThrower => PotThrower(
+      e.lane,
+      e.height,
+      followsClimber: e.tutorialStep != null,
+    ),
     SpawnKind.pigeon => Pigeon(e.height, fromLeft: e.fromLeft),
     SpawnKind.coin => Coin(e.lane, e.height),
     SpawnKind.helmet => PowerUp(PowerUpKind.helmet, e.lane, e.height),
@@ -463,6 +813,13 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       final e = entities.elementAt(i);
       if (e.isRemoving || !e.isActive) continue;
       if (e is Coin && player.magnetTime > 0) e.attractTo(player, dt);
+      if (e is Hazard) {
+        final Hazard hazard = e;
+        if (!hazard.reached && hazard.reaches(player)) {
+          hazard.reached = true;
+          _judgeDodge(hazard);
+        }
+      }
       if (!e.overlaps(left, top, right, bottom)) continue;
 
       if (e is Pickup) {
@@ -470,40 +827,159 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         continue;
       }
       if (e is! Hazard) continue;
-      final hazard = e;
+      final Hazard hazard = e;
       if (!hazard.hits(player)) continue;
 
       if (isBoosting || _invulnerable > 0) {
         if (isBoosting) _smash(e);
         continue;
       }
-      if (player.hasShield) {
-        player.hasShield = false;
-        _invulnerable = kShieldGraceTime;
-        _smash(e);
-        HapticFeedback.heavyImpact();
+      if (inTutorial) {
+        _tutorialHit(e);
         continue;
       }
-      _die(hazard.deathMessage);
+      if (player.hasShield) {
+        _breakShield(e);
+        continue;
+      }
+      _die(hazard.cause);
       return;
     }
   }
 
   void _smash(Entity e) {
-    final c = e.hitRect.center;
-    world.add(Debris.burst(Vector2(c.dx, c.dy), e.debrisColor, _rng));
-    _shake = 0.25;
+    world.add(Debris.burst(e.x0, e.screenY, e.debrisColor, _rng));
+    addShake(0.25);
     e.removeFromParent();
+  }
+
+  void _breakShield(Entity hazard) {
+    player.hasShield = false;
+    _invulnerable = kShieldGraceTime;
+    stats.helmetsUsed++;
+    _smash(hazard);
+    world.add(
+      Debris.burst(
+        player.centerX,
+        playerScreenY - 26,
+        Palette.helmet,
+        _rng,
+        count: 6,
+      ),
+    );
+    effects.shieldRing();
+    _warp.hitStop(kShieldHitStopTime);
+    pops.show('SAVED!', color: Palette.shieldBreak);
+    feedback
+      ..play(Sfx.helmetBreak)
+      ..haptic(HapticLevel.heavy);
+    _checkMissions();
+  }
+
+  // ------------------------------------------------- dodges, close calls
+
+  /// A hazard just reached the climber's height: was it dodged, and late?
+  void _judgeDodge(Hazard hazard) {
+    if (isBoosting) return;
+    switch (hazard.dodge) {
+      case Dodge.lane:
+        if (hazard.lane == player.lane) return;
+        if (hazard is Pot) stats.potsDodged++;
+        if (player.previousLane == hazard.lane) {
+          _maybeCloseCall(Dodge.lane, player.lastLaneChangeAt);
+        }
+      case Dodge.jump:
+        if (hazard.lane != player.lane || player.jumpTime <= 0) return;
+        stats.gapsJumped++;
+        _maybeCloseCall(Dodge.jump, player.lastJumpAt);
+      case Dodge.duck:
+        if (!player.isDucking) return;
+        stats.pigeonsDucked++;
+        _maybeCloseCall(Dodge.duck, player.lastDuckAt);
+    }
+    _checkMissions();
+  }
+
+  void _maybeCloseCall(Dodge dodge, double dodgedAt) {
+    if (inTutorial || !isCloseCall(dodge, elapsed - dodgedAt)) return;
+    final c = _combo.register(elapsed);
+    final reward = kCloseCallCoinsPerCombo * c;
+    stats
+      ..closeCalls += 1
+      ..maxCombo = math.max(stats.maxCombo, c);
+    _closeCallCoins += reward;
+    _addCoins(reward);
+    _chargeBoost(reward);
+    combo.value = c;
+    if (c == 1) {
+      pops.show('CLOSE CALL!', color: Palette.uiCream, sub: '+$reward');
+    } else {
+      pops.show('×$c', color: Palette.uiGold, size: 26, sub: '+$reward');
+    }
+    _events.add(CloseCallMade(c, reward));
+    feedback
+      ..play(Sfx.closeCall)
+      ..haptic(HapticLevel.light);
+  }
+
+  // ------------------------------------------------- zones, milestones
+
+  void _onMeters(int m) {
+    stats.meters = m;
+    final zone = zoneIndexFor(m.toDouble());
+    if (zone > stats.zoneIndex) {
+      stats.zoneIndex = zone;
+      final reward = kZoneCoinsPerIndex * zone;
+      _zoneCoins += reward;
+      _addCoins(reward);
+      _lastMilestone = m ~/ kMilestoneMeters;
+      _events.add(ZoneReached(zone, kZones[zone].startMeters, reward));
+      feedback
+        ..play(Sfx.zone)
+        ..haptic(HapticLevel.medium);
+    } else if (m ~/ kMilestoneMeters > _lastMilestone) {
+      _lastMilestone = m ~/ kMilestoneMeters;
+      pops.show('${_lastMilestone * kMilestoneMeters}m', size: 17);
+      feedback
+        ..play(Sfx.milestone)
+        ..haptic(HapticLevel.light);
+    }
+    _checkMissions();
+  }
+
+  void _checkMissions() {
+    final tracker = _tracker;
+    if (tracker == null) return;
+    final done = tracker.check(stats);
+    for (var i = 0; i < done.length; i++) {
+      _events.add(MissionCompleted(done[i]));
+      feedback
+        ..play(Sfx.mission)
+        ..haptic(HapticLevel.medium);
+    }
   }
 
   // ------------------------------------------------------------- pickups
 
+  void _addCoins(int n) {
+    coins.value += n;
+    stats.coins += n;
+  }
+
   void collectCoin() {
-    coins.value++;
+    feedback.coin();
+    _coinsPicked++;
+    _addCoins(1);
+    _chargeBoost(1);
+    _checkMissions();
+  }
+
+  /// Coins collected (and close-call coins) charge the rocket.
+  void _chargeBoost(int n) {
     if (isBoosting) return;
-    _coinsTowardBoost++;
-    boostCharge.value = _coinsTowardBoost / kCoinsForBoost;
-    if (_coinsTowardBoost >= kCoinsForBoost) {
+    _coinsTowardBoost += n;
+    boostCharge.value = math.min(1, _coinsTowardBoost / tuning.coinsForBoost);
+    if (_coinsTowardBoost >= tuning.coinsForBoost) {
       _coinsTowardBoost = 0;
       boostCharge.value = 0;
       startBoost();
@@ -511,32 +987,159 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   }
 
   void startBoost() {
-    player.boostTime = kBoostTime;
-    HapticFeedback.mediumImpact();
+    player.boostTime = tuning.boostTime;
+    stats.boosts++;
+    _events.add(const RocketFired());
+    feedback
+      ..play(Sfx.rocketStart)
+      ..haptic(HapticLevel.medium);
+    _checkMissions();
   }
 
-  void giveShield() => player.hasShield = true;
-  void giveMagnet() => player.magnetTime = kMagnetTime;
+  void giveShield() {
+    player.hasShield = true;
+    feedback
+      ..play(Sfx.helmetGet)
+      ..haptic(HapticLevel.medium);
+  }
+
+  void giveMagnet() {
+    player.magnetTime = tuning.magnetTime;
+    feedback
+      ..play(Sfx.magnet)
+      ..haptic(HapticLevel.medium);
+  }
 
   // --------------------------------------------------------------- death
 
-  void _die(String cause) {
+  void _die(FallCause cause) {
     deathCause = cause;
     status.value = GameStatus.dying;
     _dyingTimer = 0;
-    _shake = 0.5;
+    combo.value = 0;
+    _combo.reset();
     player.die();
-    HapticFeedback.heavyImpact();
+    // Hit-stop, then a flash and slow motion while the climber falls.
+    _warp.hitStop(kHitStopTime);
+    addShake(0.5);
+    if (!reduceMotion) {
+      _flash.flash(kDeathFlashOpacity, kDeathFlashTime);
+      _warp.deathSlowMo();
+    }
+    feedback
+      ..play(Sfx.crash)
+      ..haptic(HapticLevel.heavy);
+  }
+
+  /// The climb's coins a checkpoint hasn't banked yet.
+  int get _unbankedCoins => coins.value - _bankedCoins;
+
+  /// Banked coins first, then the climb's.
+  int get _balance => progress.value.coins + _unbankedCoins;
+
+  bool get _canOfferSecondWind =>
+      !_usedSecondWind &&
+      !inTutorial &&
+      climbedMeters >= kSecondWindMinMeters &&
+      progress.isLoaded &&
+      _balance >= kSecondWindCost;
+
+  void _offerSecondWind() {
+    secondWindOffer = SecondWindOffer(
+      meters: climbedMeters,
+      best: best,
+      balance: _balance,
+    );
+    _usedSecondWind = true;
+    status.value = GameStatus.secondWind;
+    overlays.add(overlaySecondWind);
+    pauseEngine();
+  }
+
+  /// Pays for the Second Wind and carries on after a 3-2-1. False when
+  /// there is no offer open or it can't be paid.
+  bool acceptSecondWind() {
+    if (status.value != GameStatus.secondWind) return false;
+    final fromBank = math.min(kSecondWindCost, progress.value.coins);
+    final fromRun = kSecondWindCost - fromBank;
+    if (fromRun > _unbankedCoins) return false;
+    if (fromBank > 0 && !progress.spend(fromBank)) return false;
+    coins.value -= fromRun;
+    overlays.remove(overlaySecondWind);
+    _clearAroundClimber();
+    _warp.reset();
+    player.revive(kSecondWindInvulnerableTime);
+    _invulnerable = kSecondWindInvulnerableTime;
+    _startCountdown();
+    resumeEngine();
+    return true;
+  }
+
+  void declineSecondWind() {
+    if (status.value != GameStatus.secondWind) return;
+    overlays.remove(overlaySecondWind);
+    _finishRun();
+  }
+
+  /// Every hazard from one floor below to three floors above the climber
+  /// bursts into debris.
+  void _clearAroundClimber() {
+    final low = distance - kSecondWindClearBelowFloors * kFloorHeight;
+    final high = distance + kSecondWindClearAboveFloors * kFloorHeight;
+    for (final e in world.children.query<Entity>()) {
+      if (e.hasHazardArt && e.h >= low && e.h <= high) _smash(e);
+    }
+  }
+
+  void _startCountdown() {
+    status.value = GameStatus.countdown;
+    _countdownLeft = kCountdownBeats * kCountdownBeatTime;
+    _beat(kCountdownBeats);
+  }
+
+  void _updateCountdown(double realDt) {
+    _countdownLeft -= realDt;
+    final beat = (_countdownLeft / kCountdownBeatTime).ceil();
+    if (beat <= 0) {
+      countdown.value = 0;
+      status.value = GameStatus.playing;
+    } else if (beat != countdown.value) {
+      _beat(beat);
+    }
+  }
+
+  void _beat(int n) {
+    countdown.value = n;
+    feedback
+      ..play(Sfx.countdown)
+      ..haptic(HapticLevel.light);
   }
 
   void _finishRun() {
+    stats.finished = true;
+    final missions = _tracker?.onRunEnd(stats);
+    _bank(cause: deathCause, missions: missions);
+    final rankUp = progress.claimRankUp();
     final result = RunResult(
       meters: climbedMeters,
       coins: coins.value,
       cause: deathCause,
       previousBest: best,
+      coinsPicked: _coinsPicked,
+      closeCallCoins: _closeCallCoins,
+      zoneCoins: _zoneCoins,
+      rankUp: rankUp,
+      missionsBefore: _missionsAtStart,
+      missions: missions ?? _missionsAtStart,
     );
     lastResult = result;
+    if (kDebugMode) {
+      debugPrint(
+        'Run: ${result.meters}m, ${result.totalCoins} coins '
+        '(${(result.totalCoins / math.max(1, result.meters)).toStringAsFixed(2)}'
+        ' per meter)',
+      );
+    }
     _publishHud(force: true);
     status.value = GameStatus.gameOver;
     overlays
@@ -547,13 +1150,13 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _savedRun = _saveRun(result);
   }
 
-  /// Saves a finished run straight away, under the last name used, so it
+  /// Saves a finished run straight away, under the stored name, so it
   /// counts even if the player never taps a button on the game-over screen.
   Future<ScoreEntry?> _saveRun(RunResult result) async {
     unawaited(online.submit(result.meters));
-    await _quietly(scores.addCoins(result.coins), 'Saving coins');
     try {
-      final name = await scores.lastName() ?? ScoreEntry.defaultName;
+      await progress.ready;
+      final name = progress.value.playerName ?? ScoreEntry.defaultName;
       final entry = ScoreEntry(
         name: name,
         meters: result.meters,
@@ -568,30 +1171,149 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     }
   }
 
-  Future<void> _quietly(Future<void> work, String what) async {
-    try {
-      await work;
-    } catch (e) {
-      if (kDebugMode) debugPrint('$what failed: $e');
+  // ------------------------------------------------------------ tutorial
+
+  void _tutorialMove(TutorialMove move) {
+    final t = _tutorial;
+    if (t == null) return;
+    // The pot step needs the pot in the air: the thrower follows the
+    // climber until then, so an early move neither helps nor hurts.
+    final counts =
+        t.step != TutorialStep.dodgePot ||
+        _thrownPot(TutorialStep.dodgePot) != null;
+    switch (t.onMove(move, counts: counts)) {
+      case MoveResult.correct:
+        feedback.haptic(HapticLevel.light);
+      case MoveResult.wrong:
+        tutorialMistakes.value++;
+      case MoveResult.ignored:
+        break;
     }
+    _publishTutorial();
+  }
+
+  /// A hit is harmless in the tutorial: the obstacle bursts, the run goes
+  /// on.
+  void _tutorialHit(Entity e) {
+    world.add(Debris.burst(e.x0, e.screenY, e.debrisColor, _rng));
+    e.removeFromParent();
+    addShake(0.15);
+    pops.show('No harm done', color: Palette.uiCream);
+    tutorialMistakes.value++;
+  }
+
+  Pot? _thrownPot(TutorialStep step) {
+    final e = _tutorialEntity[step.index];
+    return e is PotThrower ? e.pot : null;
+  }
+
+  void _updateTutorial(double realDt) {
+    final t = _tutorial;
+    if (t == null) return;
+    final step = t.step!;
+    final rowH = _tutorialRowH[step.index];
+    var above = double.infinity;
+    var passed = false;
+    if (rowH != null) {
+      final e = _tutorialEntity[step.index]!;
+      switch (step) {
+        case TutorialStep.switchLadders:
+        case TutorialStep.jumpGap:
+          above = e.h - distance;
+          passed = above < -kFloorHeight / 2;
+        case TutorialStep.duckPigeon:
+          above = e.h - distance;
+          passed = (e as Hazard).reached || e.isRemoving || !e.isMounted;
+        case TutorialStep.dodgePot:
+          final pot = _thrownPot(step);
+          if (pot == null) {
+            above = e.h - distance;
+          } else {
+            above = pot.h - distance;
+            passed = pot.reached || pot.isRemoving || !pot.isMounted;
+          }
+        case TutorialStep.coins:
+          above = rowH - distance;
+          passed = distance > rowH + Spawner.coinArcTop + kFloorHeight / 2;
+      }
+    }
+    t.update(realDt, distanceAbove: above, passed: passed);
+    _warp.tutorialSlow = t.wantsSlowMotion;
+    _publishTutorial();
+    if (t.finished) _finishTutorial();
+  }
+
+  void _publishTutorial() {
+    final prompt = _tutorial?.prompt;
+    if (prompt != tutorialPrompt.value) tutorialPrompt.value = prompt;
+  }
+
+  void _endTutorial() {
+    _tutorial = null;
+    _warp.tutorialSlow = false;
+    tutorialPrompt.value = null;
+    spawner.endTutorial();
+    overlays.remove(overlayTutorial);
+    progress.setTutorialDone(true);
+    // Missions and close calls count from here.
+    final meters = stats.meters;
+    final zone = stats.zoneIndex;
+    stats
+      ..reset()
+      ..meters = meters
+      ..zoneIndex = zone;
+    _missionsAtStart = progress.value.missions;
+    _tracker = MissionTracker(_missionsAtStart);
+  }
+
+  void _finishTutorial() {
+    _endTutorial();
+    _addCoins(kTutorialCoins);
+    _events.add(const TutorialFinished(kTutorialCoins));
+    feedback
+      ..play(Sfx.mission)
+      ..haptic(HapticLevel.medium);
+  }
+
+  /// Ends the tutorial now and marks it done.
+  void skipTutorial() {
+    if (_tutorial == null) return;
+    _endTutorial();
   }
 
   // --------------------------------------------------------------- juice
 
-  void _updateShake(double dt) {
-    final position = camera.viewfinder.position;
+  /// Zoom-out while the rocket flies: in over 200 ms, back over 300 ms.
+  static const _rocketZoomOut = 0.04;
+  static const _rocketZoomIn = 0.2;
+  static const _rocketZoomBack = 0.3;
+
+  void _updateCamera(double realDt) {
+    if (_shake > 0) _shake = math.max(0, _shake - realDt);
+    final flying = status.value == GameStatus.playing && isBoosting;
+    _rocketZoom = flying
+        ? math.min(1, _rocketZoom + realDt / _rocketZoomIn)
+        : math.max(0, _rocketZoom - realDt / _rocketZoomBack);
+    final eased = 1 - (1 - _rocketZoom) * (1 - _rocketZoom);
+    final z = 1 - _rocketZoomOut * eased;
+    final viewfinder = camera.viewfinder;
+    if (viewfinder.zoom != baseZoom * z) viewfinder.zoom = baseZoom * z;
+    // Keep the building centred and the climber where they were.
+    var x = -(kDesignWidth / z - kDesignWidth) / 2;
+    var y = playerScreenY * (1 - 1 / z);
     if (_shake > 0) {
-      _shake = math.max(0, _shake - dt);
       final mag = _shake * 14;
-      camera.viewfinder.position = position
-        ..setValues(
-          (_rng.nextDouble() - 0.5) * mag,
-          (_rng.nextDouble() - 0.5) * mag,
-        );
-    } else if (!position.isZero()) {
-      camera.viewfinder.position = position..setZero();
+      x += (_rng.nextDouble() - 0.5) * mag;
+      y += (_rng.nextDouble() - 0.5) * mag;
+    }
+    final position = viewfinder.position;
+    if (position.x != x || position.y != y) {
+      viewfinder.position = position..setValues(x, y);
     }
   }
 
-  void addShake(double amount) => _shake = math.max(_shake, amount);
+  void addShake(double amount) {
+    if (reduceMotion) return;
+    _shake = math.max(_shake, amount);
+  }
 }
