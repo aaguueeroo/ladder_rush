@@ -271,4 +271,29 @@ void main() {
     // Layout errors fail the test on their own; this checks we got here.
     expect(find.bySemanticsLabel('Play again'), findsOneWidget);
   });
+
+  testWidgets('pause, then QUIT asks first and leaves the climb', (
+    tester,
+  ) async {
+    final game = await pumpApp(tester, progress: fakeProgress(_settled()));
+    await _tap(tester, 'Climb, start climbing');
+    await _wait(tester, 500);
+    await _tap(tester, 'Pause');
+    await _wait(tester, 300);
+    expect(game.status.value, GameStatus.paused);
+
+    await _tap(tester, 'QUIT');
+    await _wait(tester, 500);
+    expect(find.text('Leave this climb?'), findsOneWidget);
+    await _tap(tester, 'KEEP CLIMBING');
+    await _wait(tester, 500);
+    expect(game.status.value, GameStatus.paused);
+
+    await _tap(tester, 'QUIT');
+    await _wait(tester, 500);
+    await _tap(tester, 'LEAVE');
+    await _wait(tester);
+    expect(game.status.value, isNot(GameStatus.paused));
+    expect(game.status.value, isNot(GameStatus.playing));
+  });
 }
