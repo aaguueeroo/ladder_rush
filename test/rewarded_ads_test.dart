@@ -42,7 +42,7 @@ void main() {
           progress: fakeProgress(settledProgress(coins: 300)),
           ads: FakeRewardedAds(),
         );
-        game.startRun(startMeters: 400);
+        game.startRun(startMeters: 400, on: endless);
         await wait(tester, 1500);
         int? hudAtCrash;
         void onStatus() {
@@ -186,12 +186,12 @@ void main() {
       final progress = fakeProgress(const Progress(tutorialDone: true));
       final game = await pumpGame(tester, progress: progress, ads: ads);
 
-      game.startRun();
+      game.startRun(on: endless);
       game.coins.value = 9;
       await crashAt(tester, game, 30);
       expect(game.canDoubleCoins, isFalse);
 
-      game.startRun();
+      game.startRun(on: endless);
       game.coins.value = 46;
       await crashAt(tester, game, 30);
       final banked = progress.value.coins;
@@ -314,7 +314,8 @@ void main() {
     testWidgets('no video is offered anywhere: daily, Second Wind, game '
         'over', (tester) async {
       final progress = fakeProgress(
-        const Progress(tutorialDone: true, coins: 300),
+        // On the Sky Palace: the fall at 100m is below its roof.
+        const Progress(tutorialDone: true, coins: 300, buildingsCleared: 4),
       );
       final game = await pumpApp(
         tester,
@@ -334,7 +335,7 @@ void main() {
       await wait(tester, 3000);
       expect(game.status.value, GameStatus.gameOver);
 
-      game.startRun();
+      game.startRun(on: endless);
       await wait(tester, 300);
       game.coins.value = 46;
       await crashAt(tester, game, 30);
@@ -358,7 +359,7 @@ void main() {
       expect(progress.value.coins, kDailyRewards.first * 2);
 
       final before = progress.value.coins;
-      game.startRun();
+      game.startRun(on: endless);
       await wait(tester, 300);
       game.coins.value = 46;
       await crashAt(tester, game, 30);
@@ -369,7 +370,7 @@ void main() {
       await tester.tap(find.text('Not now'));
       game.goToMenu();
       await wait(tester, 500);
-      game.startRun(startMeters: 400);
+      game.startRun(startMeters: 400, on: endless);
       await wait(tester, 1500);
       await blockClimber(tester, game);
       await wait(tester, 2000);

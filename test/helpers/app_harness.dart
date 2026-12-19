@@ -52,7 +52,7 @@ Future<ParkourRushGame> pumpApp(
       .game!;
 }
 
-/// A world leaderboard that is set up and signed in, with no scores.
+/// A world leaderboard that is set up and signed in, with one score.
 class FakeOnlineLeaderboard implements OnlineLeaderboard {
   final _status = ValueNotifier(OnlineStatus.signedIn);
 
@@ -62,14 +62,22 @@ class FakeOnlineLeaderboard implements OnlineLeaderboard {
   String get serviceName => 'Game Center';
   @override
   Future<void> signIn() async {}
+
+  /// The heights sent to the world leaderboard.
+  final submitted = <int>[];
+
   @override
-  Future<void> submit(int meters) async {}
+  Future<void> submit(int meters) async => submitted.add(meters);
   @override
   Future<void> submitWeekly(int meters) async {}
-  @override
-  Future<List<OnlineScore>> topScores({int limit = 10}) async => const [
+
+  /// The world's top scores; null: they can't be loaded.
+  List<OnlineScore>? world = const [
     OnlineScore(rank: 1, name: 'Zed', meters: 900),
   ];
+
+  @override
+  Future<List<OnlineScore>?> topScores({int limit = 10}) async => world;
   @override
   Future<OnlineScore?> myScore() async => null;
   @override

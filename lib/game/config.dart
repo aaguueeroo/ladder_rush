@@ -76,9 +76,13 @@ double difficultyFor(double meters) =>
 /// The climb never goes faster (units per second).
 const double kMaxClimbSpeed = 760;
 
-/// Base climbing speed, units per second.
-double climbSpeedFor(double meters) {
-  final d = difficultyFor(meters);
+/// Base climbing speed of an endless climb, units per second.
+double climbSpeedFor(double meters) =>
+    climbSpeedAt(difficultyFor(meters), meters: meters);
+
+/// Base climbing speed at difficulty [d] (0 to 1), units per second. Past
+/// [kDifficultyMeters] an endless climb creeps faster still.
+double climbSpeedAt(double d, {double meters = 0}) {
   // Ease-out so it ramps quickly at first, then levels off.
   final eased = 1 - (1 - d) * (1 - d);
   final base = 260 + 380 * eased;
@@ -147,6 +151,59 @@ const int kZoneCoinsPerIndex = 25;
 
 /// A small "100m" pop every this many meters that isn't a zone start.
 const int kMilestoneMeters = 100;
+
+// ----------------------------------------------------------- buildings
+
+/// The five buildings of Stage 1 (buildings-and-stages spec), in order:
+/// their roof heights (meters) and their pace, the difficulty at the
+/// start and at the roof.
+const List<int> kStage1RoofMeters = [60, 150, 300, 500, 800];
+const List<(double, double)> kStage1Pace = [
+  (0.00, 0.25),
+  (0.10, 0.40),
+  (0.20, 0.60),
+  (0.30, 0.80),
+  (0.40, 1.00),
+];
+
+/// A building's newest hazards appear from this share of its height, so
+/// each climb starts calm.
+const double kNewHazardFrom = 0.2;
+
+/// The last this many floors below a roof have no hazards and no bare
+/// wall.
+const int kRoofCalmFloors = 2;
+
+/// Coins for the roof: this times the building's number (1 to 5).
+const int kRoofCoinsPerBuilding = 50;
+
+/// The milestones of a building climb, as shares of its height, and their
+/// coins: this times the building's number.
+const List<double> kBuildingMilestones = [0.25, 0.5, 0.75];
+const int kMilestoneCoinsPerBuilding = 10;
+
+/// The "Climb {n}m in one climb" mission's goal is at most this share of
+/// the current building's height.
+const double kHeightMissionRoofShare = 0.8;
+
+/// The rooftop arrival (seconds from reaching the roof): the pull-up, the
+/// landing, the roof bonus's flight and the building-cleared screen.
+const double kRoofPullUpStart = 0.25;
+const double kRoofLandTime = 0.6;
+const double kRoofCameraTime = 0.8;
+const double kRoofSquashTime = 0.08;
+const double kRoofClearedTime = 2.6;
+
+/// The climb brakes to a stop over this long at the roof (seconds).
+const double kRoofBrakeTime = 0.25;
+
+/// The HUD fades out over this long before the building-cleared screen
+/// (seconds).
+const double kHudFadeTime = 0.15;
+
+/// Where the camera holds the climber on the rooftop (share of the screen
+/// height from the top).
+const double kRoofPlayerScreenFraction = 0.60;
 
 // --------------------------------------------------- close calls, combo
 
@@ -329,8 +386,10 @@ const List<int> kDailyRewards = [50, 100, 150, 200, 300, 400, 750];
 
 // -------------------------------------------------------------- tutorial
 
-/// Tutorial rows are this many floors apart.
-const double kTutorialRowFloors = 4;
+/// Tutorial rows are this many floors apart, the first this many floors
+/// up, so the whole tutorial fits under the Corner House's roof.
+const double kTutorialRowFloors = 3;
+const int kTutorialFirstRowFloors = 1;
 
 /// The prompt shows when its row is this many floors above the climber.
 const double kTutorialPromptFloors = 3;
@@ -353,6 +412,10 @@ const int kTutorialCoins = 50;
 /// Debug builds start every climb this high (meters), for checking zones
 /// and top speed: `flutter run --dart-define=START_METERS=390`.
 const int kDebugStartMeters = int.fromEnvironment('START_METERS');
+
+/// Debug builds climb this building (0 to 4) instead of the current one:
+/// `flutter run --dart-define=BUILDING=3`. -1: the current one.
+const int kDebugBuilding = int.fromEnvironment('BUILDING', defaultValue: -1);
 
 // ------------------------------------------------------- monetization
 

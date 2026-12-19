@@ -193,11 +193,11 @@ English only, final. Heights "612m". Coins over 999 take a comma. Trophy names a
 | Height | Kilometre Club | Reach 1,000m in one climb | 400 |
 | Height | Cloud Hopper | Reach 2,000m in one climb | 800 |
 | Height | Sky's No Limit | Reach 3,000m in one climb | 1,500 |
-| Zones | City Slicker | Reach DOWNTOWN | 50 |
-| Zones | Skyline Spotter | Reach SKYLINE | 100 |
-| Zones | Golden Hour | Reach SUNSET HEIGHTS | 200 |
-| Zones | After Dark | Reach NIGHT TOWER | 400 |
-| Zones | Space Cadet | Reach the STRATOSPHERE | 800 |
+| Zones | City Slicker | Reach DOWNTOWN in a Weekly Climb | 50 |
+| Zones | Skyline Spotter | Reach SKYLINE in a Weekly Climb | 100 |
+| Zones | Golden Hour | Reach SUNSET HEIGHTS in a Weekly Climb | 200 |
+| Zones | After Dark | Reach NIGHT TOWER in a Weekly Climb | 400 |
+| Zones | Space Cadet | Reach the STRATOSPHERE in a Weekly Climb | 800 |
 | Skill | Living Dangerously | Get 10 close calls in one climb | 200 |
 | Skill | On Fire | Reach a ×5 combo | 300 |
 | Skill | Helmet? What Helmet? | Reach 500m in one climb without picking up a helmet | 300 |

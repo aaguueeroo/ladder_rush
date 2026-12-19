@@ -111,7 +111,8 @@ void main() {
       progress: fakeProgress(settledProgress()),
       feedback: feedback,
     );
-    await tapLabel(tester, 'Climb, start climbing');
+    // Zones are the endless building's.
+    game.startRun(on: endless);
     await wait(tester, 300);
     await emptyWorld(tester, game);
     game.distance = 400 * kUnitsPerMeter;
@@ -137,7 +138,8 @@ void main() {
       progress: fakeProgress(settledProgress()),
       feedback: feedback,
     );
-    await tapLabel(tester, 'Climb, start climbing');
+    // Zones are the endless building's.
+    game.startRun(on: endless);
     await wait(tester, 300);
     await emptyWorld(tester, game);
     game.distance = 400 * kUnitsPerMeter;
@@ -214,7 +216,7 @@ void main() {
       await crashAt(tester, game, 30);
       final earned = game.lastResult!.coins;
       final sounds = feedback.coins;
-      await tester.tap(find.text(game.lastResult!.cause.message));
+      await tester.tap(find.text(game.lastResult!.cause!.message));
       await wait(tester, 2000);
       expect(find.text(formatCount(1000 + earned)), findsOneWidget);
       expect(feedback.coins, sounds);
@@ -234,7 +236,8 @@ void main() {
       ),
       feedback: feedback,
     );
-    await tapLabel(tester, 'Climb, start climbing');
+    // Zones are the endless building's.
+    game.startRun(on: endless);
     await wait(tester, 300);
     await emptyWorld(tester, game);
     game.distance = 400 * kUnitsPerMeter;

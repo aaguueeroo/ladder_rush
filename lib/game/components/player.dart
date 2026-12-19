@@ -37,6 +37,11 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   double reviveTime = 0;
 
   bool _dead = false;
+
+  /// On the rooftop: the pull-up (jump pose), then the cheer.
+  bool _arriving = false;
+  bool _cheering = false;
+  double _squashLeft = 0;
   double _deadTime = 0;
   double _deadSpin = 0;
   double _climbPhase = 0;
@@ -80,6 +85,8 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     lastLaneChangeAt = lastJumpAt = lastDuckAt = double.negativeInfinity;
     hasShield = false;
     _dead = false;
+    _arriving = _cheering = false;
+    _squashLeft = 0;
     _deadTime = 0;
     _deadSpin = 0;
     _lean = 0;
@@ -138,6 +145,21 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     lastDuckAt = game.elapsed;
   }
 
+  /// The roof is reached: hands up on its edge, on the column it is on.
+  void arrive() {
+    _arriving = true;
+    jumpTime = duckTime = boostTime = 0;
+    laneVisual = lane.toDouble();
+    _leapUntil = double.negativeInfinity;
+    _windTarget = _wind = 0;
+  }
+
+  /// Landed on the rooftop: the cheer, after a short squash.
+  void cheer({required bool squash}) {
+    _cheering = true;
+    _squashLeft = squash ? kRoofSquashTime : 0;
+  }
+
   void die() {
     _dead = true;
     _deadTime = 0;
@@ -188,6 +210,7 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
           : math.max(_windTarget, _wind - rate);
     }
     if (_dead) _deadTime += dt;
+    if (_squashLeft > 0) _squashLeft = math.max(0, _squashLeft - dt);
     position.setValues(centerX, game.playerScreenY);
   }
 
@@ -195,6 +218,8 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
   /// where the climber is going), then a jump or a duck.
   ClimberPose get _pose {
     if (_dead) return ClimberPose.fall;
+    if (_cheering) return ClimberPose.cheer;
+    if (_arriving) return ClimberPose.jump;
     if (game.elapsed < _leapUntil) return ClimberPose.leap;
     if (jumpTime > 0) return ClimberPose.jump;
     if (duckTime > 0) return ClimberPose.duck;
@@ -227,6 +252,10 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     final scale = 1 + 0.18 * jumpK;
     var sx = 1.0;
     var sy = 1.0;
+    if (_squashLeft > 0) {
+      sx = 1.1;
+      sy = 0.9;
+    }
     if (jumpTime > 0) {
       if (kJumpTime - jumpTime < _squashTime) {
         sx = 1.1;

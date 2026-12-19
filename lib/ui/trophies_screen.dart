@@ -277,67 +277,14 @@ Future<void> showTrophies(
 }) {
   final fresh = game.progress.value.newTrophies;
   game.progress.seeTrophies();
-  final route = _TrophiesRoute(
-    game: game,
-    fresh: fresh,
+  final route = FullScreenRoute<void>(
+    builder: (_) => _TrophiesScreen(game: game, fresh: fresh),
     reduce: reduceMotionOf(context),
   );
   final nav = Navigator.of(context);
   if (replace) nav.pop();
   game.trophiesOpen.value = true;
   return nav.push(route).whenComplete(() => game.trophiesOpen.value = false);
-}
-
-class _TrophiesRoute extends PageRoute<void> {
-  _TrophiesRoute({
-    required this.game,
-    required this.fresh,
-    required this.reduce,
-  });
-
-  final ParkourRushGame game;
-  final Set<Trophy> fresh;
-  final bool reduce;
-
-  @override
-  bool get opaque => false;
-
-  @override
-  Color get barrierColor => Palette.scrim;
-
-  @override
-  String? get barrierLabel => null;
-
-  @override
-  bool get maintainState => true;
-
-  @override
-  Duration get transitionDuration => Motion.dialogIn;
-
-  @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
-
-  @override
-  Widget buildPage(context, animation, secondaryAnimation) =>
-      _TrophiesScreen(game: game, fresh: fresh);
-
-  @override
-  Widget buildTransitions(context, animation, secondaryAnimation, child) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-    );
-    final fade = FadeTransition(opacity: curved, child: child);
-    if (reduce || animation.status == AnimationStatus.reverse) return fade;
-    return AnimatedBuilder(
-      animation: curved,
-      child: fade,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, 24 * (1 - curved.value)),
-        child: child,
-      ),
-    );
-  }
 }
 
 const _groupNames = {

@@ -47,8 +47,9 @@ abstract class OnlineLeaderboard {
   /// Sends a weekly climb to the weekly leaderboard, when one is set up.
   Future<void> submitWeekly(int meters);
 
-  /// Top scores worldwide, all time. Empty when unavailable.
-  Future<List<OnlineScore>> topScores({int limit = 10});
+  /// Top scores worldwide, all time: empty when there are none yet, null
+  /// when they can't be loaded (signed out, no network).
+  Future<List<OnlineScore>?> topScores({int limit = 10});
 
   /// The player's own rank, if signed in and ranked.
   Future<OnlineScore?> myScore();
@@ -140,8 +141,8 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
   }
 
   @override
-  Future<List<OnlineScore>> topScores({int limit = 10}) async {
-    if (!_ready) return const [];
+  Future<List<OnlineScore>?> topScores({int limit = 10}) async {
+    if (!_ready) return null;
     try {
       final list = await Leaderboards.loadLeaderboardScores(
         iOSLeaderboardID: GameServicesConfig.iosLeaderboardId,
@@ -155,7 +156,7 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
       return [for (final s in list ?? const <LeaderboardScoreData>[]) _map(s)];
     } catch (e) {
       _log('Loading leaderboard failed: $e');
-      return const [];
+      return null;
     }
   }
 
@@ -222,7 +223,7 @@ class OfflineLeaderboard implements OnlineLeaderboard {
   @override
   Future<void> submitWeekly(int meters) async {}
   @override
-  Future<List<OnlineScore>> topScores({int limit = 10}) async => const [];
+  Future<List<OnlineScore>?> topScores({int limit = 10}) async => null;
   @override
   Future<OnlineScore?> myScore() async => null;
   @override

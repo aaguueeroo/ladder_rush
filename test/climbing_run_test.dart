@@ -20,7 +20,7 @@ void main() {
     final game = await pumpGame(tester);
     final events = <GameEvent>[];
     game.events.listen(events.add);
-    game.startRun(startMeters: 390);
+    game.startRun(startMeters: 390, on: endless);
     // The rocket smashes everything, so nothing ends the climb.
     game.player.boostTime = 100;
 
@@ -65,7 +65,7 @@ void main() {
       final game = await pumpGame(tester);
       final events = <GameEvent>[];
       game.events.listen(events.add);
-      game.startRun();
+      game.startRun(on: endless);
       await emptyWorld(tester, game);
       // A steady speed, so "a second away" holds.
       game.speed = climbSpeedFor(0);
@@ -88,7 +88,7 @@ void main() {
   testWidgets('bare wall: a jump or another column clears it, staying on '
       'it slips', (tester) async {
     final game = await pumpGame(tester);
-    game.startRun();
+    game.startRun(on: endless);
     await emptyWorld(tester, game);
 
     /// Bare wall a floor above the climber, on [lane]; plays until it is
@@ -127,7 +127,7 @@ void main() {
     );
     await progress.ready;
     final game = await pumpGame(tester, progress: progress);
-    game.startRun();
+    game.startRun(on: endless);
     await emptyWorld(tester, game);
     game.distance = 100 * kUnitsPerMeter;
     final above = Blocker(SpawnKind.acUnit, 0, game.distance + kFloorHeight);
@@ -169,7 +169,7 @@ void main() {
     tester,
   ) async {
     final game = await pumpGame(tester);
-    game.startRun();
+    game.startRun(on: endless);
     await emptyWorld(tester, game);
     game.pauseRun();
     final beats = <int>[];
@@ -183,7 +183,7 @@ void main() {
   testWidgets('at 2,500 m the pot\'s target column shows at least 0.85 s '
       'before it lands', (tester) async {
     final game = await pumpGame(tester);
-    game.startRun(startMeters: 2500);
+    game.startRun(startMeters: 2500, on: endless);
     await emptyWorld(tester, game);
     game.speed = climbSpeedFor(2500);
     // Where the spawner puts a new row: past the top of the screen.
@@ -208,7 +208,7 @@ void main() {
       final progress = fakeProgress(const Progress());
       await progress.ready;
       final game = await pumpGame(tester, progress: progress);
-      game.startRun();
+      game.startRun(on: endless);
       expect(game.inTutorial, isTrue);
       await blockClimber(tester, game);
       await advance(tester, game, 0.2);
@@ -228,7 +228,7 @@ void main() {
       final game = await pumpGame(tester, progress: progress);
       final events = <GameEvent>[];
       game.events.listen(events.add);
-      game.startRun();
+      game.startRun(on: endless);
 
       // Answer each prompt as it shows.
       await advanceUntil(tester, game, () {
@@ -266,7 +266,7 @@ void main() {
     await progress.ready;
     final feedback = FakeFeedback();
     final game = await pumpGame(tester, progress: progress, feedback: feedback);
-    game.startRun(startMeters: 390);
+    game.startRun(startMeters: 390, on: endless);
     game.player.boostTime = 100;
     await advanceUntil(tester, game, () => game.climbedMeters >= 410);
     expect(game.coins.value, 50, reason: 'the SKYLINE zone pays 50');
@@ -322,7 +322,7 @@ void main() {
       required bool Function(Pigeon) duckWhen,
     }) async {
       final game = await pumpGame(tester);
-      game.startRun();
+      game.startRun(on: endless);
       await emptyWorld(tester, game);
       final pigeon = Pigeon(game.topHeight + 5, fromLeft: fromLeft);
       game.world.add(pigeon);
@@ -398,7 +398,7 @@ void main() {
     testWidgets('two at once: a second sign says duck again, and following '
         'both dodges both', (tester) async {
       final game = await pumpGame(tester);
-      game.startRun();
+      game.startRun(on: endless);
       await emptyWorld(tester, game);
       game.moveLeft();
       await advance(tester, game, 0.2);
@@ -421,7 +421,7 @@ void main() {
       tester,
     ) async {
       final game = await pumpGame(tester);
-      game.startRun();
+      game.startRun(on: endless);
       await emptyWorld(tester, game);
       // Both reach the middle column at the same moment.
       final right = Pigeon(game.topHeight + 5, fromLeft: false);

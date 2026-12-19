@@ -13,7 +13,7 @@ updated: 2026-12-19
 The home screen, over the idle building.
 
 - **Top bar:** coin balance (left), settings gear (right).
-- **Title:** PARKOUR RUSH, the best-height chip, "Rank N Climber", and "Next zone: SKYLINE · Xm above your best" (while a zone is left).
+- **Title:** PARKOUR RUSH, the best-height chip, "Rank N Climber", and the building button with its MAP tag (it replaced "Next zone: SKYLINE · Xm above your best", [[buildings-and-stages]]).
 - **The climber stays visible** in the middle (with the selected climber's look); nothing covers it.
 - **Bottom, in thumb reach:** CLIMB! (big), then three square icon buttons: **Shop**, **Missions**, **Scores**. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
 - The old "how to play" strip is gone (the tutorial teaches it).
@@ -22,6 +22,7 @@ The home screen, over the idle building.
 
 ## Design
 
+- **Buildings and stages** ([[buildings-and-stages]]): the next-zone pill becomes the building button with its MAP tag (it opens the city map); the world behind the menu is the current building's.
 - **Weekly climb** ([[weekly-climb]]): the WEEKLY tile first in the square-button row, whose gap goes from 16 to 12.
 - **Achievements** ([[achievements]]): the SCORES dot can mean a new trophy; the trophies backfill popup comes after the consent form and before the daily reward, once.
 
@@ -247,8 +248,10 @@ English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` mar
 | Title | always | PARKOUR RUSH (two lines: PARKOUR / RUSH) | |
 | BEST chip | best above 0 | BEST {n}m | 12 |
 | Rank chip | always | Rank {n} Climber | 16 |
-| Next-zone pill | a best exists and a zone is left | Next zone: {ZONE}, {n}m above your best (1m above your best) | 44 |
-| Next-zone pill | no best yet | Next zone: DOWNTOWN at 150m | 44 |
+| Building button | a best on the current building | {building} · best {n}% (Apartment Block · best 62%) | 44 |
+| Building button | no best on the current building | {building} · roof at {n}m (Corner House · roof at 60m) | 44 |
+| Building button | Stage 1 done | Sky Palace · Stage 1 cleared | 44 |
+| Building button's tag | always | MAP | 7 |
 | Main button | always | CLIMB! | 10 |
 | Square button | always | SHOP | 7 |
 | Square button | always | MISSIONS | 8 |
@@ -258,7 +261,7 @@ English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` mar
 | Screen reader: gear | | Settings | |
 | Screen reader: BEST chip | | Best, {n} meters | |
 | Screen reader: rank chip | | Rank {n} Climber | |
-| Screen reader: next-zone pill | | Next zone, {Zone}, {n} meters above your best / Next zone, Downtown, at 150 meters | |
+| Screen reader: building button | best / no best / Stage 1 done; then the map; then ", something new" with the dot | {building}, best {n} percent / {building}, roof at {n} meters / Sky Palace, Stage 1 cleared; then ". City map, Stage 1, {n} of 5 buildings cleared" | |
 | Screen reader: CLIMB! | | Climb, start climbing | |
 | Screen reader: SHOP | no dot / dot | Shop / Shop, something new to buy | |
 | Screen reader: MISSIONS | in progress / rank-up waiting | Missions, {n} of 3 done / Missions, rank up ready | |

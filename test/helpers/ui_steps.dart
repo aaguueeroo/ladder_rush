@@ -10,13 +10,18 @@ import 'game_harness.dart';
 // screen reader says, and waiting frame by frame.
 
 /// A player who has done the tutorial, claimed today's reward and has
-/// every trophy, so neither the daily nor the trophies popup shows.
+/// every trophy, so neither the daily nor the trophies popup shows. They
+/// climb the Sky Palace (800m), so a climb in a test has room below the
+/// roof.
 Progress settledProgress({
   int coins = 0,
   String? name = 'Bo',
   List<Mission> missions = const [],
+  int buildingsCleared = 4,
 }) => Progress(
   tutorialDone: true,
+  buildingsCleared: buildingsCleared,
+  mapClearsSeen: buildingsCleared,
   coins: coins,
   playerName: name,
   missions: missions,

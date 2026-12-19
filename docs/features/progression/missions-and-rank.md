@@ -150,7 +150,7 @@ The pool's wording for each type is in **bold**. The other column is there in ca
 | Combo | **Reach a ×{n} combo in one climb** | — | 40 |
 | Rocket | **Launch the rocket {n} times in one climb** | Launch the rocket {n} times in total | 40 |
 | Helmets | Get saved by a helmet {n} times in one climb | **Get saved by a helmet {n} times in total** | 44 |
-| New zone | **Reach {zone} for the first time** (the next zone not reached yet, e.g. Reach SKYLINE for the first time) | — | 40 |
+| New zone | **Reach {zone} in a Weekly Climb** (the next zone not reached yet, e.g. Reach SKYLINE in a Weekly Climb; longest: Reach SUNSET HEIGHTS in a Weekly Climb, 38) | — | 40 |
 | Climbs | — | **Play {n} climbs in total** | 40 |
 | Total height | — | **Climb {n}m in total** | 40 |
 

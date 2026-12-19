@@ -14,6 +14,8 @@ sealed class GameEvent {
   /// The coins this moment added to the climb's (0 for most).
   int get coinsEarned => switch (this) {
     ZoneReached(:final coins) ||
+    MilestoneReached(:final coins) ||
+    RoofReached(:final coins) ||
     CloseCallMade(:final coins) ||
     TutorialFinished(:final coins) => coins,
     TrophyUnlocked(:final trophy) => trophy.coins,
@@ -32,6 +34,23 @@ class ZoneReached extends GameEvent {
 
   final int zone;
   final int meters;
+  final int coins;
+}
+
+/// A building milestone passed: [milestone] is an index in
+/// `kBuildingMilestones` (25%, 50%, 75%), [toGo] the meters to the roof.
+class MilestoneReached extends GameEvent {
+  const MilestoneReached(this.milestone, this.toGo, this.coins);
+
+  final int milestone;
+  final int toGo;
+  final int coins;
+}
+
+/// Landed on the roof: the building is cleared, [coins] its roof bonus.
+class RoofReached extends GameEvent {
+  const RoofReached(this.coins);
+
   final int coins;
 }
 

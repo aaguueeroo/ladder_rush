@@ -19,7 +19,7 @@ import 'format.dart';
 
 /// A chunky surface that sinks by [depth] while pressed. The space for the
 /// depth is always reserved, so pressing never moves anything around it.
-class _Chunky extends StatefulWidget {
+class _Chunky extends StatelessWidget {
   const _Chunky({
     required this.color,
     required this.depth,
@@ -41,10 +41,49 @@ class _Chunky extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_Chunky> createState() => _ChunkyState();
+  Widget build(BuildContext context) {
+    final live = enabled && onTap != null;
+    final depth = live ? this.depth : 0.0;
+    final shade = Color.lerp(color, Colors.black, 0.3)!;
+    return Pressable(
+      onTap: live ? onTap : null,
+      builder: (_, down) => Padding(
+        padding: EdgeInsets.only(bottom: this.depth),
+        child: AnimatedContainer(
+          duration: Motion.press,
+          width: width,
+          height: height,
+          transform: Matrix4.translationValues(0, down ? depth : 0, 0),
+          padding: padding,
+          decoration: BoxDecoration(
+            color: live ? color : Palette.creamDeep,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Palette.uiInk, width: 3),
+            boxShadow: down || depth == 0
+                ? const []
+                : [BoxShadow(color: shade, offset: Offset(0, depth))],
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
-class _ChunkyState extends State<_Chunky> {
+/// Something that sinks while a finger is on it: it tracks the press and
+/// calls [onTap] when the finger lifts; [builder] draws it pressed or not.
+/// Without [onTap] it never presses.
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.onTap, required this.builder});
+
+  final VoidCallback? onTap;
+  final Widget Function(BuildContext context, bool down) builder;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
   bool _down = false;
 
   void _set(bool down) {
@@ -53,39 +92,18 @@ class _ChunkyState extends State<_Chunky> {
 
   @override
   Widget build(BuildContext context) {
-    final live = widget.enabled && widget.onTap != null;
-    final depth = live ? widget.depth : 0.0;
-    final down = live && _down;
-    final shade = Color.lerp(widget.color, Colors.black, 0.3)!;
+    final onTap = widget.onTap;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: live ? (_) => _set(true) : null,
-      onTapCancel: live ? () => _set(false) : null,
-      onTapUp: live
-          ? (_) {
+      onTapDown: onTap == null ? null : (_) => _set(true),
+      onTapCancel: onTap == null ? null : () => _set(false),
+      onTapUp: onTap == null
+          ? null
+          : (_) {
               _set(false);
-              widget.onTap!();
-            }
-          : null,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: widget.depth),
-        child: AnimatedContainer(
-          duration: Motion.press,
-          width: widget.width,
-          height: widget.height,
-          transform: Matrix4.translationValues(0, down ? depth : 0, 0),
-          padding: widget.padding,
-          decoration: BoxDecoration(
-            color: live ? widget.color : Palette.creamDeep,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Palette.uiInk, width: 3),
-            boxShadow: down || depth == 0
-                ? const []
-                : [BoxShadow(color: shade, offset: Offset(0, depth))],
-          ),
-          child: widget.child,
-        ),
-      ),
+              onTap();
+            },
+      child: widget.builder(context, onTap != null && _down),
     );
   }
 }
@@ -413,9 +431,12 @@ class NotificationDot extends StatelessWidget {
 /// Three pips under a square button (MISSIONS, WEEKLY): green for each
 /// goal done.
 class GoalPips extends StatelessWidget {
-  const GoalPips({super.key, required this.done});
+  const GoalPips({super.key, required this.done, this.pop = false});
 
   final List<bool> done;
+
+  /// A pip that fills pops (1.4 to 1, 400 ms); off with reduce motion.
+  final bool pop;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -423,18 +444,63 @@ class GoalPips extends StatelessWidget {
     children: [
       for (final (i, d) in done.indexed) ...[
         if (i > 0) const SizedBox(width: 3),
-        Container(
-          width: 14,
-          height: 4,
-          decoration: BoxDecoration(
-            color: d ? Palette.success : Palette.creamDeep,
-            borderRadius: BorderRadius.circular(2),
-            border: d ? null : Border.all(color: Palette.uiInk, width: 1),
-          ),
-        ),
+        _Pip(done: d, pop: pop && !reduceMotionOf(context)),
       ],
     ],
   );
+}
+
+class _Pip extends StatefulWidget {
+  const _Pip({required this.done, required this.pop});
+
+  final bool done;
+  final bool pop;
+
+  @override
+  State<_Pip> createState() => _PipState();
+}
+
+class _PipState extends State<_Pip> with SingleTickerProviderStateMixin {
+  static const _popTime = Duration(milliseconds: 400);
+
+  late final _pop = AnimationController(
+    vsync: this,
+    duration: _popTime,
+    value: 1,
+  );
+  late final _scale = Tween(
+    begin: 1.4,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _pop, curve: Curves.elasticOut));
+
+  @override
+  void didUpdateWidget(_Pip old) {
+    super.didUpdateWidget(old);
+    if (widget.pop && widget.done && !old.done) _pop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.done;
+    return ScaleTransition(
+      scale: _scale,
+      child: Container(
+        width: 14,
+        height: 4,
+        decoration: BoxDecoration(
+          color: d ? Palette.success : Palette.creamDeep,
+          borderRadius: BorderRadius.circular(2),
+          border: d ? null : Border.all(color: Palette.uiInk, width: 1),
+        ),
+      ),
+    );
+  }
 }
 
 Widget _withDot(Widget child, bool dot) => !dot
@@ -1700,6 +1766,7 @@ class ProgressBar extends StatefulWidget {
     this.fill = Palette.uiGold,
     this.completeFill = Palette.success,
     this.count,
+    this.animate = true,
   }) : driven = null;
 
   /// A bar that follows [value] frame by frame (the combo drain), painted
@@ -1714,7 +1781,8 @@ class ProgressBar extends StatefulWidget {
   }) : driven = value,
        value = null,
        completeFill = fill,
-       count = null;
+       count = null,
+       animate = false;
 
   final double? value;
   final Animation<double>? driven;
@@ -1726,6 +1794,10 @@ class ProgressBar extends StatefulWidget {
 
   /// The trailing count, e.g. "87 / 150".
   final String? count;
+
+  /// Animates to each new value; false follows it at once (a bar that
+  /// moves continuously, like the HUD's climb progress).
+  final bool animate;
 
   @override
   State<ProgressBar> createState() => _ProgressBarState();
@@ -1749,7 +1821,7 @@ class _ProgressBarState extends State<ProgressBar>
     super.didUpdateWidget(oldWidget);
     final v = widget.value;
     if (v == null || v == oldWidget.value) return;
-    if (reduceMotionOf(context)) {
+    if (!widget.animate || reduceMotionOf(context)) {
       _anim.value = v.clamp(0, 1);
     } else {
       _anim.animateTo(
@@ -2207,6 +2279,62 @@ const dialogTitleStyle = TextStyle(
   color: Palette.uiInk,
 );
 
+// -------------------------------------------------------- full screens
+
+/// A screen over the whole game (the shop, TROPHIES, the city map): the
+/// world under the scrim; it rises 24 as it fades in and only fades out.
+class FullScreenRoute<T> extends PageRoute<T> {
+  FullScreenRoute({required this.builder, this.reduce});
+
+  final WidgetBuilder builder;
+
+  /// Reduce motion as sampled when it was pushed; null reads it each
+  /// frame.
+  final bool? reduce;
+
+  @override
+  bool get opaque => false;
+
+  @override
+  Color get barrierColor => Palette.scrim;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => Motion.dialogIn;
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
+
+  @override
+  Widget buildPage(context, animation, secondaryAnimation) => builder(context);
+
+  @override
+  Widget buildTransitions(context, animation, secondaryAnimation, child) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
+    final fade = FadeTransition(opacity: curved, child: child);
+    if ((reduce ?? reduceMotionOf(context)) ||
+        animation.status == AnimationStatus.reverse) {
+      return fade;
+    }
+    return AnimatedBuilder(
+      animation: curved,
+      child: fade,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, 24 * (1 - curved.value)),
+        child: child,
+      ),
+    );
+  }
+}
+
 // --------------------------------------------------------------- toast
 
 /// A short message near the bottom: one at a time, 1.6 s, never takes a
@@ -2483,10 +2611,26 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   );
 }
 
-/// 24 falling paper rectangles for 1.2 s over the top of a panel. Nothing
+/// Falling paper rectangles: by default 24 for 1.2 s over the top of a
+/// panel; [Confetti.world] 40 for 1.6 s over the whole screen. Nothing
 /// with reduce motion.
 class Confetti extends StatefulWidget {
-  const Confetti({super.key});
+  const Confetti({super.key})
+    : pieces = 24,
+      duration = const Duration(milliseconds: 1200),
+      fall = 0.6;
+
+  /// Over the whole world, for the rooftop.
+  const Confetti.world({super.key})
+    : pieces = 40,
+      duration = const Duration(milliseconds: 1600),
+      fall = 1.1;
+
+  final int pieces;
+  final Duration duration;
+
+  /// How far down the pieces fall, as a share of the height.
+  final double fall;
 
   @override
   State<Confetti> createState() => _ConfettiState();
@@ -2502,7 +2646,7 @@ class _ConfettiState extends State<Confetti>
     Palette.uiCream,
   ];
   late final AnimationController _t;
-  final _pieces = List.generate(24, (i) {
+  late final _pieces = List.generate(widget.pieces, (i) {
     final r = math.Random(i * 7 + 3);
     return (
       x: r.nextDouble(),
@@ -2516,10 +2660,7 @@ class _ConfettiState extends State<Confetti>
   @override
   void initState() {
     super.initState();
-    _t = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..forward();
+    _t = AnimationController(vsync: this, duration: widget.duration)..forward();
   }
 
   @override
@@ -2535,7 +2676,7 @@ class _ConfettiState extends State<Confetti>
       child: ExcludeSemantics(
         child: CustomPaint(
           size: Size.infinite,
-          painter: _ConfettiPainter(_t, _pieces),
+          painter: _ConfettiPainter(_t, _pieces, widget.fall),
         ),
       ),
     );
@@ -2551,10 +2692,11 @@ typedef _Piece = ({
 });
 
 class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.t, this.pieces) : super(repaint: t);
+  _ConfettiPainter(this.t, this.pieces, this.fall) : super(repaint: t);
 
   final Animation<double> t;
   final List<_Piece> pieces;
+  final double fall;
   final _paint = Paint();
   static const _piece = Rect.fromLTWH(-3, -5, 6, 10);
 
@@ -2565,7 +2707,10 @@ class _ConfettiPainter extends CustomPainter {
       if (k <= 0 || k >= 1) continue;
       canvas
         ..save()
-        ..translate(p.x * size.width + p.drift * k, -10 + k * size.height * 0.6)
+        ..translate(
+          p.x * size.width + p.drift * k,
+          -10 + k * size.height * fall,
+        )
         ..rotate(p.spin * k)
         ..drawRect(_piece, _paint..color = p.color.withValues(alpha: 1 - k * k))
         ..restore();

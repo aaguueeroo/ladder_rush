@@ -140,7 +140,7 @@ void main() {
       final sub = game.events.listen(events.add);
       addTearDown(sub.cancel);
 
-      game.startRun(startMeters: 240);
+      game.startRun(startMeters: 240, on: endless);
       await emptyWorld(tester, game);
       game.player.boostTime = 100;
       await advanceUntil(tester, game, () => game.climbedMeters >= 251);
@@ -161,7 +161,7 @@ void main() {
 
       // Again: already unlocked, nothing more.
       events.clear();
-      game.startRun(startMeters: 240);
+      game.startRun(startMeters: 240, on: endless);
       await emptyWorld(tester, game);
       game.player.boostTime = 100;
       await advanceUntil(tester, game, () => game.climbedMeters >= 251);
@@ -182,7 +182,7 @@ void main() {
       );
       await progress.ready;
       final game = await pumpGame(tester, progress: progress);
-      game.startRun();
+      game.startRun(on: endless);
       await emptyWorld(tester, game);
       game.stats.pigeonsDucked = 1;
       game.lifecycleStateChange(AppLifecycleState.paused);

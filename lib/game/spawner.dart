@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'config.dart';
+import 'course.dart';
 import 'zone_hazards.dart';
 
 /// What can be placed on the building. Pure data, no rendering, so the
@@ -126,9 +127,11 @@ SpawnKind spawnKindOf(ZoneHazard h) => switch (h) {
 ///  * rows are spaced so that switching two columns is always possible;
 ///  * pot throwers and pigeons get a row of their own;
 ///  * coins never overlap a blocker;
-///  * zone hazards come only from their zone's start, on a row of their
-///    own; after a gust the next row is three floors up, so its push never
-///    meets a hazard.
+///  * zone hazards come only from their zone's start (or, on a building,
+///    from its rule), on a row of their own; after a gust the next row is
+///    three floors up, so its push never meets a hazard;
+///  * on a building nothing is placed above the roof, and the last
+///    [kRoofCalmFloors] floors below it stay calm.
 ///
 /// With the same seed and rules the rows are the same: power-ups draw from
 /// their own random source, so the upgrades never move the obstacles.
@@ -145,7 +148,13 @@ class Spawner {
   late math.Random _luck = _random;
 
   SpawnRules rules = SpawnRules.normal;
+
+  /// What is climbed: its pace, its hazards and its roof.
+  ClimbCourse course = const EndlessCourse();
   double _nextHelmetHeight = double.infinity;
+
+  /// No row reaches above this (the calm floors under a roof).
+  double _rowsEnd = double.infinity;
 
   /// World height of the next row.
   double nextRowHeight = kFloorHeight * 5;
@@ -168,13 +177,15 @@ class Spawner {
   ///
   /// With a [seed] (the weekly climb) the rows come from that seed alone;
   /// [rules] are the week's twist. The first row is never below
-  /// [firstRowAbove] (a start mid-building: above the screen).
+  /// [firstRowAbove] (a start mid-building: above the screen). [course]
+  /// sets the pace, the hazards and the roof.
   void reset({
     double fromHeight = 0,
     bool tutorial = false,
     int? seed,
     SpawnRules rules = SpawnRules.normal,
     double firstRowAbove = 0,
+    ClimbCourse course = const EndlessCourse(),
   }) {
     if (seed != null) {
       _rng = math.Random(seed);
@@ -183,14 +194,18 @@ class Spawner {
       _rng = _luck = _random;
     }
     this.rules = rules;
+    this.course = course;
+    final roof = course.roofHeight;
+    _rowsEnd = roof == null
+        ? double.infinity
+        : roof - kRoofCalmFloors * kFloorHeight;
     final every = rules.helmetEveryMeters;
     _nextHelmetHeight = every == null
         ? double.infinity
         : ((fromHeight / kUnitsPerMeter) ~/ every + 1) * every * kUnitsPerMeter;
-    final floors = math.max(
-      5,
-      ((firstRowAbove - fromHeight) / kFloorHeight).ceil(),
-    );
+    final floors = tutorial
+        ? kTutorialFirstRowFloors
+        : math.max(5, ((firstRowAbove - fromHeight) / kFloorHeight).ceil());
     nextRowHeight = fromHeight + kFloorHeight * floors;
     _lastSpacing = double.infinity;
     _rowIsGust = false;
@@ -235,7 +250,7 @@ class Spawner {
         continue;
       }
       final meters = nextRowHeight / kUnitsPerMeter;
-      final d = difficultyFor(meters);
+      final d = course.difficultyAt(meters);
       _belowIsGust = _rowIsGust;
       _rowIsGust = false;
       var row = _row(nextRowHeight, d);
@@ -253,11 +268,26 @@ class Spawner {
           nextRowHeight += lift;
         }
       }
+      if (_reachesRoof(row)) {
+        // The calm floors under the roof: nothing more on this building.
+        nextRowHeight = double.infinity;
+        break;
+      }
       out.addAll(row);
       _lastSpacing = _spacing(d, afterGust: gust);
       nextRowHeight += _lastSpacing;
     }
     return out;
+  }
+
+  /// Whether any of [row] (with a hazard's warning or a coin above it)
+  /// reaches the calm floors under the roof.
+  bool _reachesRoof(List<SpawnEvent> row) {
+    if (_rowsEnd == double.infinity) return false;
+    for (final e in row) {
+      if (rowCentre(e.height) + kFloorHeight / 2 > _rowsEnd) return true;
+    }
+    return false;
   }
 
   /// The row being made is a gust's (set by [_zoneHazardRow]).
@@ -314,12 +344,8 @@ class Spawner {
   }
 
   /// The zone hazards unlocked at [meters], oldest first.
-  List<ZoneHazard> zoneHazardsAt(double meters) => [
-    for (final z in ZoneHazard.values)
-      if (meters >= z.startMeters ||
-          (z == ZoneHazard.gust && rules.gustsFromStart))
-        z,
-  ];
+  List<ZoneHazard> zoneHazardsAt(double meters) =>
+      course.zoneHazardsAt(meters, gustsFromStart: rules.gustsFromStart);
 
   List<SpawnEvent> _hazardRow(double rowH, double d) {
     // Each zone's own hazard, the newest twice as likely as each older one.
@@ -335,9 +361,9 @@ class Spawner {
     final roll = _rng.nextDouble();
     // Specials get more common as it gets harder.
     final potChance = _belowIsGust ? 0.0 : (0.10 + 0.12 * d) * rules.potFactor;
-    final pigeonChance = d < 0.08
-        ? 0.0
-        : (0.07 + 0.08 * d) * rules.pigeonFactor;
+    final pigeonChance = course.pigeonsAt(rowH / kUnitsPerMeter, d)
+        ? (0.07 + 0.08 * d) * rules.pigeonFactor
+        : 0.0;
     final gapRowChance = d < 0.05 ? 0.0 : 0.10 + 0.08 * d;
 
     if (roll < potChance) {
