@@ -30,6 +30,8 @@ Correctness rules that come with it:
 - Quitting from pause still banks the run's coins.
 - The rocket charges from 25 coins collected in total during the run (not in a row); the README says so.
 
+Store basics that came with it: iOS declares no non-exempt encryption (`ITSAppUsesNonExemptEncryption` false) and full screen on iPad (`UIRequiresFullScreen`, needed for portrait-only); Android release builds are signed with the upload key from `android/key.properties` when it exists (steps in the README), otherwise with the debug key.
+
 ## How to test
 
 - `flutter analyze` and `flutter test` are clean; tests cover the magnet at 60 vs 120 steps per second, the best score being kept after a run ends with no button tapped, the markers refreshing after a save, and the grace period after a boost.
