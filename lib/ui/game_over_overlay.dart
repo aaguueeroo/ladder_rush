@@ -704,7 +704,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   static const _nextStageLine = 'Taller buildings, faster climbs.';
 
   /// The teaser's last row: the skills line, with its icon.
-  Widget _skillsLineRow(BuildingClimb b) => Padding(
+  Widget _skillsLineRow() => Padding(
     padding: const EdgeInsets.only(top: 8),
     child: Row(
       children: [
@@ -750,7 +750,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               )
             else
               _upNext(next, ink),
-            _skillsLineRow(b),
+            _skillsLineRow(),
           ],
         ),
       ),

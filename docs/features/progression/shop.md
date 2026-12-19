@@ -25,7 +25,7 @@ Coins earned in climbs are spent in the shop, opened with a **SHOP** button on t
 | **Glider** | unlocked by clearing Stage 3 | level 1: one glide per climb; level 2 (6,000 coins): two |
 
 - **Locked gear** shows as a card with a padlock and what unlocks it ("Clear Stage 1 to unlock"); the Rocket time and Rocket recharge cards stay hidden until the Rocket is unlocked.
-- **While the Rocket is locked:** no boost meter in the HUD, coins don't charge it, the rocket missions aren't offered and the rocket trophy can only be earned in a Weekly Climb.
+- **While the Rocket is locked:** no boost meter in the HUD, coins don't charge it, the rocket missions aren't offered, and a rocket power-up turns up as a helmet instead (there is no rocket trophy).
 - **Weekly Climb:** gear applies there too, except that the rocket always works in the Weekly Climb (at the player's levels, level 0 when still locked), so every twist, Rocket Week included, is the same for everyone.
 - **Existing saves:** Rocket time and Rocket fuel levels already bought are kept and apply once the Rocket is unlocked (and in the Weekly Climb). Nobody starts with the Rocket unlocked.
 - Each track shows its level dots, what the next level gives ("10 s → 12 s") and the price; the buy button is disabled when coins are short, and shows MAX at the top level. Buying takes effect on the next climb.
@@ -370,3 +370,5 @@ Climbers tab. iPhone 18 Pro, iOS simulator.
 - The rules are pure on `Progress` (`lib/game/progress.dart`); the screens call `ProgressStore` (`buyUpgrade`, `buyClimber`, `selectClimber`, `markUnlocksSeen`) and listen to it (it is a `ValueListenable<Progress>`). A purchase before the store has loaded is refused rather than queued, so a stale balance can never buy.
 - Climber looks are data (a palette per climber) so the PNG art later replaces them without touching the game logic.
 - Real-money items (Supporter Pack, premium climbers) are Part 2.
+- **Gear is derived, not stored:** `Progress.gear` comes from `stage` (cleared stages unlock it, `Gear.stage` in `lib/game/stage_rewards.dart`), so a save can never hold gear its stage doesn't allow; `stageRewardsClaimed` only guards the coins paid once. `RunTuning.forLevels(upgrades, gear:, weekly:)` is the one place that turns levels and gear into a climb's numbers.
+- **The Glider is an `UpgradeTrack`** with one level to buy (`kGliderMaxLevel` 2 shown, level 1 owned with the gear): `maxGearLevel` counts it at its own top, so "Max out any gear" needs either a track at 5 or the Glider at level 2.

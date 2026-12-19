@@ -854,7 +854,7 @@ SafeArea
   - The grip bar is frozen during the glide (as during the 3-2-1). A glide never happens on Out of grip or Too far to jump (Behavior): those falls look as today.
   - Reduce motion: the hit-stop, the wing and the pose stay (they tell what happened); no scale or sway, the world's speed still eases.
   - Accessibility: the badge reads the Copy's label; the glide itself isn't announced (the climb carrying on says it).
-- **Rocket missions and trophies:** nothing to draw; the rocket trophy's card shows its goal as today.
+- **Rocket missions:** nothing to draw (there is no rocket trophy).
 
 ### Changes to existing screens
 
@@ -1018,4 +1018,14 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 - **Weather draws under the hazards** so it can never hide one; keep it under them and keep every piece small, drifting and unoutlined so it never reads as a falling pot.
 - **The stage reward comes before the cleared screen:** the stage is the news; the cleared screen then banks the climb's coins as on every building. The reward is saved at the roof, so closing the app on the card loses nothing.
 - **The menu's building button has two lines** because "Stage {n} · {building} · …" doesn't fit one line on an SE at 15 pt.
+- **Pacing of the later stages** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026, coins and stage rewards carried over; owned Spare helmet and Glider each forgive one fall per climb; the Rocket isn't simulated, so it errs slow). Targets per building as in [[building-skills]]:
+
+  | Stage | Corner House | Apartment Block | Office Tower | Grand Hotel | Sky Palace | Climbs (≈ 45) | Minutes (≈ 35) |
+  |---|---|---|---|---|---|---|---|
+  | 1 | 4.8 | 7.5 | 9.0 | 9.1 | 14.4 | 45 | 33 |
+  | 2 | 2.1 | 6.6 | 7.7 | 10.2 | 19.9 | 46 | 36 |
+  | 3 | 2.0 | 4.4 | 5.1 | 5.8 | 9.8 | 27 | 26 |
+
+  Not tuned: Stage 2 sits on the targets; Stage 2's Sky Palace (1,000 m, the first with every hazard) is the hard wall; Stage 3 is quicker because the Spare helmet (from clearing Stage 2) forgives a hit every climb. Without it, Stage 3 takes 56 climbs, so the gear carries the stage on purpose. Retune `kStage*` in `config.dart` if real players say otherwise.
+- **The Weekly Climb keeps its layouts:** the rocket always works there at the levels bought, the Spare helmet and Glider apply as everywhere, and none of it draws a random number (the fingerprint test). A locked Rocket turns a rocket power-up into a helmet with the same draw, so building layouts don't shift either.
 - Related: [[climbing-run]], [[zone-hazards]], [[menu]], [[game-over-and-retry]], [[weekly-climb]], [[missions-and-rank]], [[achievements]], [[leaderboards]].

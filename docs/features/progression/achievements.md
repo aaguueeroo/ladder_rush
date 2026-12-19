@@ -343,6 +343,7 @@ Trophy toast mid-climb. iPhone 18 Pro, iOS simulator.
 
 - Pure Dart `lib/game/achievements.dart` (definitions + evaluator over `Progress` and `RunStats`); state in the progress store.
 - **One-climb skill goals have no progress bar** on purpose: a "best ever" bar would look like kept progress.
+- **Backfill once per new trophy set:** `backfilledTrophies` stores how many trophies existed at the last backfill (saves before stages read as 24); the menu backfills again while it is below `kTrophyCount`, so trophies added later unlock from past progress too. Raise nothing by hand: adding a `Trophy` value is enough.
 - The medallion tints match the mission categories; the star is reserved for the Supporter Pack.
 - **Trophy coins are never doubled:** the game-over ×2 doubles `RunResult.doubleableCoins` (the climb's coins without its trophies).
 - **Lifetime pigeons and gaps** are counted from this version on (`PlayStats`); the backfill can't know older ones. A climb banked mid-way (the app going to the background) adds only what it hadn't banked yet.
