@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ladder_rush/game/achievements.dart';
 import 'package:ladder_rush/game/components/entity.dart';
 import 'package:ladder_rush/game/components/obstacles.dart';
 import 'package:ladder_rush/game/config.dart';
@@ -16,11 +17,23 @@ import 'package:ladder_rush/services/ad_service.dart';
 
 import 'fakes.dart';
 
+/// Every trophy unlocked, so climbs in tests that aren't about trophies
+/// earn none and their coins stay what the test counts.
+final allTrophies = {for (final t in Trophy.values) t: DateTime(2026)};
+
 /// A progress store over an in-memory repository holding [saved]; by
-/// default a player who has done the tutorial.
-ProgressStore fakeProgress([
-  Progress saved = const Progress(tutorialDone: true),
-]) => ProgressStore(FakeProgressRepository(saved), random: math.Random(1));
+/// default a player who has done the tutorial and has every trophy.
+ProgressStore fakeProgress([Progress? saved]) => ProgressStore(
+  FakeProgressRepository(
+    saved ??
+        Progress(
+          tutorialDone: true,
+          trophies: allTrophies,
+          trophiesBackfilled: true,
+        ),
+  ),
+  random: math.Random(1),
+);
 
 /// Mounts a [LadderRushGame] in a [GameWidget] with empty overlays, loaded
 /// and ready to be driven with its own methods and [LadderRushGame.update].

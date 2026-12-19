@@ -16,6 +16,16 @@ class RunStats {
   int boosts = 0;
   int helmetsUsed = 0;
 
+  /// Gusts got through without falling, held or pushed.
+  int gustsRidden = 0;
+
+  /// Neon signs passed on their ladder while dark.
+  int neonDarkPassed = 0;
+
+  /// Pickups collected (trophies: without a helmet, without a power-up).
+  int helmetsPicked = 0;
+  int powerUpsPicked = 0;
+
   /// Highest zone reached in this climb, an index in [kZones].
   int zoneIndex = 0;
 
@@ -25,6 +35,7 @@ class RunStats {
   void reset() {
     meters = coins = gapsJumped = pigeonsDucked = potsDodged = 0;
     closeCalls = maxCombo = boosts = helmetsUsed = zoneIndex = 0;
+    gustsRidden = neonDarkPassed = helmetsPicked = powerUpsPicked = 0;
     finished = false;
   }
 }
@@ -43,15 +54,26 @@ enum MissionType {
   helmets(MissionScope.total, 2, scaled: false),
   newZone(MissionScope.oneClimb, 1, scaled: false),
   climbs(MissionScope.total, 3, scaled: false),
-  totalHeight(MissionScope.total, 1500);
+  totalHeight(MissionScope.total, 1500),
+  gusts(MissionScope.oneClimb, 3, scaled: false, fromZone: 2),
+  neonSigns(MissionScope.oneClimb, 5, scaled: false, fromZone: 3);
 
-  const MissionType(this.scope, this.base, {this.scaled = true});
+  const MissionType(
+    this.scope,
+    this.base, {
+    this.scaled = true,
+    this.fromZone = 0,
+  });
 
   final MissionScope scope;
   final int base;
 
   /// Whether the goal grows with the rank.
   final bool scaled;
+
+  /// Offered only once the player has reached this zone (an index in
+  /// [kZones]): its hazard is needed.
+  final int fromZone;
 
   /// How much this climb adds to a mission of this type.
   int valueIn(RunStats s, {int zone = 0}) => switch (this) {
@@ -66,6 +88,8 @@ enum MissionType {
     helmets => s.helmetsUsed,
     newZone => s.zoneIndex >= zone ? 1 : 0,
     climbs => s.finished ? 1 : 0,
+    gusts => s.gustsRidden,
+    neonSigns => s.neonDarkPassed,
   };
 }
 
@@ -155,6 +179,7 @@ class MissionGenerator {
     final pool = [
       for (final t in MissionType.values)
         if (!exclude.contains(t) &&
+            (t.fromZone == 0 || bestZone >= t.fromZone) &&
             (t != MissionType.newZone || bestZone < kZones.length - 1))
           t,
     ];

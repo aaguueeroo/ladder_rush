@@ -5,10 +5,13 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/achievements.dart';
 import '../game/daily_reward.dart';
+import '../game/weekly.dart';
 import '../game/missions.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../game/zone_hazards.dart';
 import 'score_repository.dart';
 
 /// Where the player's [Progress] is kept.
@@ -111,6 +114,18 @@ class ProgressStore extends ChangeNotifier
   Progress _value = const Progress();
   bool _loaded = false;
   Future<void> _saving = Future.value();
+  final _unlocked = StreamController<List<Trophy>>.broadcast();
+
+  /// Trophies unlocked by a change outside a climb (a rank-up, the daily
+  /// streak, a purchase, the climbs count), their coins already in the
+  /// balance. A climb's own unlocks are game events instead.
+  Stream<List<Trophy>> get trophiesUnlocked => _unlocked.stream;
+
+  @override
+  void dispose() {
+    unawaited(_unlocked.close());
+    super.dispose();
+  }
 
   @override
   Progress get value => _value;
@@ -144,11 +159,19 @@ class ProgressStore extends ChangeNotifier
       if (waitForLoad) unawaited(ready.then((_) => _update(change)));
       return false;
     }
-    final next = change(_value);
+    var next = change(_value);
     if (next == null) return false;
+    // What the change earned by itself: trophies paid at once.
+    final earned = next.trophiesBackfilled
+        ? trophiesMet(next, TrophyFacts.of(next))
+        : const <Trophy>[];
+    if (earned.isNotEmpty) {
+      next = next.unlockTrophies(earned, clock(), pay: true) ?? next;
+    }
     _value = next;
     _save();
     notifyListeners();
+    if (earned.isNotEmpty) _unlocked.add(earned);
     return true;
   }
 
@@ -207,6 +230,58 @@ class ProgressStore extends ChangeNotifier
     return reward;
   }
 
+  // ------------------------------------------------------------ trophies
+
+  /// Unlocks [trophy] during a climb, which pays its coins. False when it
+  /// was already unlocked (never paid twice) or the store isn't loaded.
+  bool unlockTrophy(Trophy trophy) => _update(
+    (p) => p.unlockTrophies([trophy], clock(), pay: false),
+    waitForLoad: false,
+  );
+
+  /// Once, on the first menu after the update: unlocks what past progress
+  /// already earned (with [best], the best height) and pays it. Empty for
+  /// a player who hasn't done the tutorial: there is nothing to backfill.
+  List<Trophy> backfillTrophies({required int best}) {
+    if (!_loaded || _value.trophiesBackfilled) return const [];
+    final p = _value;
+    final earned = p.tutorialDone
+        ? trophiesMet(p, TrophyFacts.of(p, best: best))
+        : const <Trophy>[];
+    _update(
+      (p) => (p.unlockTrophies(earned, clock(), pay: true) ?? p).copyWith(
+        trophiesBackfilled: true,
+      ),
+    );
+    return earned;
+  }
+
+  /// TROPHIES was opened.
+  void seeTrophies() => _update((p) => p.seeTrophies());
+
+  // ------------------------------------------------------ weekly climb
+
+  /// This week's climb as the clock sees it now.
+  WeeklyView get weekly => _value.weekly.viewAt(clock());
+
+  /// The weekly dialog was opened: the tile's dot goes.
+  void seeWeekly() =>
+      _update((p) => _weekly(p, p.weekly.see(WeekId.of(clock()))));
+
+  /// Weekly goal [i] reached in a climb of [week]: true once a week, false
+  /// after that or for a week older than one played.
+  bool reachWeeklyGoal(WeekId week, int i) =>
+      _update((p) => _weekly(p, p.weekly.reach(week, i)), waitForLoad: false);
+
+  /// A weekly climb of [week] ended at [meters].
+  void recordWeeklyClimb(WeekId week, int meters) => _update(
+    (p) => _weekly(p, p.weekly.climbed(week, meters)),
+    waitForLoad: false,
+  );
+
+  static Progress? _weekly(Progress p, WeeklyState? w) =>
+      w == null ? null : p.copyWith(weekly: w);
+
   // ---------------------------------------------------------- the daily
 
   /// Today's daily reward, or null when it's claimed or not loaded yet.
@@ -243,6 +318,13 @@ class ProgressStore extends ChangeNotifier
 
   void setPlayerName(String name) =>
       _update((p) => p.copyWith(playerName: name));
+
+  /// One more meeting of [hazard] with its hint pill shown.
+  void countHazardHint(ZoneHazard hazard) => _update(
+    (p) => p.copyWith(
+      hazardHints: {...p.hazardHints, hazard: (p.hazardHints[hazard] ?? 0) + 1},
+    ),
+  );
 
   void setTutorialDone(bool done) =>
       _update((p) => p.copyWith(tutorialDone: done));

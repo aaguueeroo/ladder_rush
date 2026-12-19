@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
 
+import '../game/achievements.dart';
 import '../game/components/entity.dart';
 import '../game/components/obstacles.dart';
 import '../game/components/pickups.dart';
@@ -12,6 +13,8 @@ import '../game/ladder_rush_game.dart';
 import '../game/missions.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
+import '../game/weekly.dart';
+import '../game/zone_hazards.dart';
 import '../game/shop.dart';
 import '../game/spawner.dart';
 import 'shop_screen.dart';
@@ -42,6 +45,13 @@ class ScreenshotDirector {
     selectedClimber: 'firefighter',
     shopSeenCoins: 5450,
     daily: DailyState(day: 3, lastClaimDay: DailyState.dayNumber(now)),
+    // Every trophy already in: no popup or trophy toast in a scene.
+    trophies: {for (final t in Trophy.values) t: now},
+    trophiesBackfilled: true,
+    // Every hazard already met: no hint pill over a scene.
+    hazardHints: {for (final z in ZoneHazard.values) z: kHazardHintMeetings},
+    // This week's dialog already opened: no dot on WEEKLY.
+    weekly: WeeklyState(weekKey: WeekId.of(now).key, seen: true),
     // Counted when a climb ends: only the game-over climb ends, so the
     // panel shows it completing there and nowhere else.
     missions: const [
@@ -153,7 +163,18 @@ class ScreenshotDirector {
     for (var i = 0; i < 100 && game.climbedMeters < 2600; i++) {
       await _wait(30);
     }
-    await _wait(700);
+    // The zone's own hazard on the next ladder: space junk half-way down,
+    // its ring growing where it will land.
+    // Timed in the game's own clock, so the banner and the junk meet the
+    // same way on every device.
+    final junk = SpaceJunk(
+      2,
+      game.distance + kPlayerHeight / 2 + game.speed * (kJunkWarnTime + 0.25),
+    );
+    game.world.add(junk);
+    for (var i = 0; i < 200 && junk.screenY < game.playerScreenY * 0.45; i++) {
+      await _wait(10);
+    }
     game.pauseEngine();
   }
 
@@ -184,15 +205,16 @@ class ScreenshotDirector {
       await _wait(30);
     }
     // The panel's animations all but stop just after the mission turns
-    // done, with the NEW BEST confetti halfway down.
+    // done, with the NEW BEST confetti fallen past the chip.
     await _wait(_confettiMidFall);
     timeDilation = 200;
   }
 
   /// From the game-over screen opening: the score counts up (280 + 600 ms),
-  /// the confetti starts and falls for 1,200 ms, the first mission turns
-  /// done at about 1,300 ms.
-  static const _confettiMidFall = 1400;
+  /// the confetti starts as it passes the best (about 600 ms) and falls for
+  /// 1,200 ms, the first mission turns done at about 1,300 ms. At 1,550 ms
+  /// every piece is below the NEW BEST! chip, still well visible.
+  static const _confettiMidFall = 1550;
 
   /// The caption band over [child], which lays out below it.
   Widget frame(Widget child) => ValueListenableBuilder(

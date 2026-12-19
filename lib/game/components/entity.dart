@@ -6,6 +6,7 @@ import '../close_call.dart';
 import '../config.dart';
 import '../fall_cause.dart';
 import '../ladder_rush_game.dart';
+import '../zone_hazards.dart';
 import 'player.dart';
 
 export '../close_call.dart' show Dodge;
@@ -84,6 +85,10 @@ mixin Hazard on Entity {
   /// so a dodge is judged once.
   bool reached = false;
 
+  /// Whether it is in the way on ladder [l] (most hazards cover their own
+  /// ladder only).
+  bool coversLane(int l) => l == lane;
+
   /// Whether the hazard is now level with the climber: its lower edge is
   /// below the top of the standing climber's hit box.
   bool reaches(Player player) =>
@@ -97,4 +102,28 @@ abstract class Pickup extends Entity {
   Pickup({required super.lane, required super.h}) : super(priority: 3);
 
   void collect(LadderRushGame game);
+}
+
+/// A zone hazard: it tells the game when its telegraph starts (for the
+/// hint pill) and when it is behind the climber.
+mixin Telegraphed on Entity {
+  ZoneHazard get zoneHazard;
+
+  /// [LadderRushGame.elapsed] when the telegraph started, or null before.
+  double? telegraphAt;
+
+  /// Below the climber now: the hint pill can go.
+  bool get isPast => h < game.distance - kPlayerHeight;
+
+  void startTelegraph() {
+    if (telegraphAt != null) return;
+    telegraphAt = game.elapsed;
+    game.onTelegraph(this);
+  }
+
+  /// Seconds until the height [reach] gets to the climber's head at the
+  /// current speed.
+  double secondsUntil(double reach) =>
+      (reach - game.distance - kPlayerHeight / 2) /
+      (game.speed < 1 ? 1 : game.speed);
 }

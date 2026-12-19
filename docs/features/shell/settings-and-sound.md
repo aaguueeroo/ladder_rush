@@ -30,6 +30,9 @@ All settings are saved immediately.
 
 ## Design
 
+- **Achievements** ([[achievements]]): a trophies row at the end of STATS, after HOW YOU FELL.
+- **Zone hazards** ([[zone-hazards]]): HOW YOU FELL has five more rows.
+
 > Part 2 changes the settings sheet: the Supporter Pack and Restore purchases rows are designed in [[supporter-pack]], Privacy choices and Privacy policy in [[rewarded-ads]].
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.

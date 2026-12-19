@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ladder_rush/game/achievements.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
@@ -187,8 +188,30 @@ void main() {
   testWidgets('the menu, shop, settings, scores and game over fit a small '
       'phone with the largest text', (tester) async {
     // Today's reward not claimed yet, so the daily popup opens first.
+    // Some trophies locked (cards with bars and rewards), one new; none
+    // that a short climb could earn.
+    const locked = {
+      Trophy.cloudHopper,
+      Trophy.skysNoLimit,
+      Trophy.spaceCadet,
+      Trophy.bareHands,
+      Trophy.pigeonWhisperer,
+      Trophy.ladderRegular,
+      Trophy.fullCrew,
+      Trophy.coinCollector,
+    };
     final progress = fakeProgress(
-      const Progress(tutorialDone: true, coins: 100, playerName: 'Bo'),
+      Progress(
+        tutorialDone: true,
+        coins: 100,
+        playerName: 'Bo',
+        trophies: {
+          for (final e in allTrophies.entries)
+            if (!locked.contains(e.key)) e.key: e.value,
+        },
+        newTrophies: const {Trophy.helmetWhatHelmet},
+        trophiesBackfilled: true,
+      ),
     );
     final pack = SupporterPack(purchases: FakePurchases(), progress: progress);
     await pack.start();
@@ -230,9 +253,20 @@ void main() {
     await tapLabel(tester, 'Close');
     await wait(tester);
 
-    await tapLabel(tester, 'Scores');
+    await tapLabel(tester, 'Scores, new trophy');
     await wait(tester);
     await tester.tap(find.text('MY BEST'));
+    await wait(tester);
+    await tapLabel(tester, RegExp('^Trophies, '));
+    await wait(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Kilometre Club')));
+    await wait(tester);
+    // The detail's CLOSE, over the Scores dialog's.
+    await tester.tap(find.bySemanticsLabel('CLOSE').last);
+    await wait(tester);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
+    await wait(tester);
+    await tapLabel(tester, 'Back');
     await wait(tester);
     await tester.tapAt(const Offset(8, 8));
     await wait(tester);

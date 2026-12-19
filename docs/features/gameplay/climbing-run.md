@@ -53,6 +53,8 @@ Each close call within **4.0 s** of the previous one raises the combo (×1 … �
 
 ## Design
 
+- **Weekly climb** ([[weekly-climb]]): in a weekly climb, the WEEKLY chip under BEST and the twist's start banner.
+
 > Part 2 changes this screen: Second Wind's video row, the dialog when only a video is ready, and supporters' free continue are designed in [[rewarded-ads]].
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.

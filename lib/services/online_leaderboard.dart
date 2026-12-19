@@ -44,6 +44,9 @@ abstract class OnlineLeaderboard {
   /// Sends a finished run. Game Center and Play Games keep only the best.
   Future<void> submit(int meters);
 
+  /// Sends a weekly climb to the weekly leaderboard, when one is set up.
+  Future<void> submitWeekly(int meters);
+
   /// Top scores worldwide, all time. Empty when unavailable.
   Future<List<OnlineScore>> topScores({int limit = 10});
 
@@ -113,6 +116,26 @@ class GamesServicesLeaderboard implements OnlineLeaderboard {
       );
     } catch (e) {
       _log('Score submit failed: $e');
+    }
+  }
+
+  @override
+  Future<void> submitWeekly(int meters) async {
+    final ios = GameServicesConfig.iosWeeklyLeaderboardId;
+    final android = GameServicesConfig.androidWeeklyLeaderboardId;
+    if (!_ready || meters <= 0 || (Platform.isIOS ? ios : android).isEmpty) {
+      return;
+    }
+    try {
+      await Leaderboards.submitScore(
+        score: Score(
+          iOSLeaderboardID: ios,
+          androidLeaderboardID: android,
+          value: meters,
+        ),
+      );
+    } catch (e) {
+      _log('Weekly score submit failed: $e');
     }
   }
 
@@ -196,6 +219,8 @@ class OfflineLeaderboard implements OnlineLeaderboard {
   Future<void> signIn() async {}
   @override
   Future<void> submit(int meters) async {}
+  @override
+  Future<void> submitWeekly(int meters) async {}
   @override
   Future<List<OnlineScore>> topScores({int limit = 10}) async => const [];
   @override

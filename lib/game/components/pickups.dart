@@ -101,6 +101,7 @@ class PowerUp extends Pickup {
 
   @override
   void collect(LadderRushGame game) {
+    game.countPowerUp(kind);
     switch (kind) {
       case PowerUpKind.helmet:
         game.giveShield();

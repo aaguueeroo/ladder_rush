@@ -15,6 +15,7 @@ import '../services/online_leaderboard.dart';
 import '../services/progress_repository.dart';
 import '../services/score_repository.dart';
 import '../services/supporter_pack.dart';
+import 'achievements.dart';
 import 'close_call.dart';
 import 'components/building.dart';
 import 'components/effects.dart';
@@ -36,6 +37,8 @@ import 'shop.dart';
 import 'spawner.dart';
 import 'time_warp.dart';
 import 'tutorial.dart';
+import 'weekly.dart';
+import 'zone_hazards.dart';
 
 enum GameStatus {
   menu,
@@ -66,6 +69,9 @@ class RunResult {
     this.coinsPicked = 0,
     this.closeCallCoins = 0,
     this.zoneCoins = 0,
+    this.trophyCoins = 0,
+    this.weeklyCoins = 0,
+    this.weekly,
     this.rankUp,
     this.missionsBefore = const [],
     this.missions = const [],
@@ -83,6 +89,19 @@ class RunResult {
   final int closeCallCoins;
   final int zoneCoins;
 
+  /// Trophies unlocked in the climb: in [coins], never doubled.
+  final int trophyCoins;
+
+  /// Weekly goals reached in the climb: in [coins], never doubled.
+  final int weeklyCoins;
+
+  /// What the game-over ×2 doubles: what the climb itself earned.
+  /// Never below 0: a Second Wind may have spent them.
+  int get doubleableCoins => math.max(0, coins - trophyCoins - weeklyCoins);
+
+  /// Set after a weekly climb.
+  final WeeklyResult? weekly;
+
   /// The rank-up the climb earned, already claimed and banked.
   final RankUp? rankUp;
 
@@ -96,6 +115,27 @@ class RunResult {
 
   bool get isNewBest => meters > previousBest;
   bool get isFirstClimb => previousBest == 0;
+}
+
+/// How a weekly climb went, for the game-over strip.
+class WeeklyResult {
+  const WeeklyResult({
+    required this.view,
+    required this.goalsAfter,
+    required this.meters,
+  });
+
+  /// The week as the climb found it.
+  final WeeklyView view;
+
+  /// The goals reached by the end of the climb.
+  final Set<int> goalsAfter;
+  final int meters;
+
+  WeeklyTwist get twist => view.twist;
+  int get bestBefore => view.best;
+  bool get isNewBest => !view.closed && meters > view.best;
+  int get best => isNewBest ? meters : view.best;
 }
 
 /// What the Second Wind dialog shows.
@@ -182,6 +222,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// The 3-2-1 before the climb goes on: 3, 2, 1, or 0 when none.
   final countdown = ValueNotifier(0);
 
+  /// True while TROPHIES is open: the menu and the game-over panel step
+  /// aside under it, so only the world shows through its scrim.
+  final trophiesOpen = ValueNotifier(false);
+
   /// False while the app is in the background: timers the UI runs (the
   /// Second Wind ring) stop with the world.
   final inForeground = ValueNotifier(true);
@@ -245,10 +289,27 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   double _dyingTimer = 0;
   double _invulnerable = 0;
+
+  /// Tests: nothing hurts the climber for [seconds].
+  @visibleForTesting
+  set invulnerableFor(double seconds) => _invulnerable = seconds;
   double _shake = 0;
   double _hudClock = 0;
   double _countdownLeft = 0;
   double _runSeconds = 0;
+
+  /// The gust warning or blowing now, if any: one at a time.
+  Gust? _activeGust;
+
+  /// When the last gust pushed the climber ([elapsed]); a hit soon after is
+  /// the gust's fault.
+  double _lastPushAt = double.negativeInfinity;
+
+  /// When the last gust counts as ridden out, if the climber is still up.
+  double? _gustRiddenAt;
+
+  /// Hint pills shown per hazard, read at [startRun].
+  final _hintsShown = <ZoneHazard, int>{};
 
   // What a checkpoint already banked of this climb, so the end of the
   // climb banks only the rest.
@@ -259,6 +320,21 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   int _coinsPicked = 0;
   int _closeCallCoins = 0;
   int _zoneCoins = 0;
+  int _trophyCoins = 0;
+  int _weeklyCoins = 0;
+
+  /// Coins picked up not credited yet: Gold Rush's halves.
+  double _coinCredit = 0;
+
+  /// The weekly climb under way, or null for a normal climb.
+  WeeklyView? _weekly;
+  final _weeklyGoals = <int>{};
+  bool _weeklyBannerDue = false;
+  int _bankedPigeons = 0;
+
+  /// The trophies this climb can still earn (null before the first climb).
+  ClimbTrophies? _climbTrophies;
+  int _bankedGaps = 0;
   int _lastMilestone = 0;
   bool _usedSecondWind = false;
 
@@ -422,22 +498,41 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   // ---------------------------------------------------------------- flow
 
   /// Starts a climb at [startMeters] (debug builds: `START_METERS`).
-  void startRun({int startMeters = kDebugMode ? kDebugStartMeters : 0}) {
+  /// Starts a climb; with [weekly], this week's weekly climb: its seeded
+  /// building and twist, never the tutorial.
+  void startRun({
+    int startMeters = kDebugMode ? kDebugStartMeters : 0,
+    bool weekly = false,
+  }) {
     // The climb needs the player's upgrades, climber and tutorial state.
     if (!progress.isLoaded) return;
     _clearWorld();
     final p = progress.value;
-    tuning = p.tuning;
+    final w = _weekly = weekly ? progress.weekly : null;
+    final twist = w?.twist;
+    tuning = p.tuning.withCoinsForBoost(twist?.coinsForBoost);
     player
       ..reset()
       ..look = p.climber.look;
-    _tutorial = p.tutorialDone ? null : Tutorial();
+    _tutorial = p.tutorialDone || w != null ? null : Tutorial();
     _tutorialRowH.fillRange(0, _tutorialRowH.length, null);
     _tutorialEntity.fillRange(0, _tutorialEntity.length, null);
 
     final start = startMeters * kUnitsPerMeter;
+    // From the ground, the first rows show at once; mid-building, nothing
+    // appears on screen or within its warning (it would skip it).
+    final screenAbove =
+        viewHeight *
+            math.max(kMenuPlayerScreenFraction, kPlayerScreenFraction) +
+        climbSpeedFor(startMeters.toDouble()) * kLongestWarnTime;
     spawner
-      ..reset(fromHeight: start, tutorial: inTutorial)
+      ..reset(
+        fromHeight: start,
+        tutorial: inTutorial,
+        seed: w?.week.seed,
+        rules: twist?.rules ?? SpawnRules.normal,
+        firstRowAbove: start > 0 ? start + screenAbove + kFloorHeight : 0,
+      )
       ..powerUpRows = tuning.powerUpRows
       ..powerUpChance = tuning.powerUpChance;
     distance = start;
@@ -451,10 +546,24 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _bankedSeconds = 0;
     _rocketZoom = 0;
     _coinsTowardBoost = 0;
-    _coinsPicked = _closeCallCoins = _zoneCoins = 0;
+    _coinsPicked = _closeCallCoins = _zoneCoins = _trophyCoins = 0;
+    _weeklyCoins = 0;
+    _coinCredit = 0;
+    _weeklyGoals
+      ..clear()
+      ..addAll(w?.goals ?? const {});
+    _weeklyBannerDue = w != null;
+    _bankedPigeons = _bankedGaps = 0;
+    _climbTrophies = ClimbTrophies(p, best: best);
     _usedSecondWind = false;
     _secondWindEarned = false;
     _coinsDoubled = false;
+    _activeGust = null;
+    _lastPushAt = double.negativeInfinity;
+    _gustRiddenAt = null;
+    _hintsShown
+      ..clear()
+      ..addAll(p.hazardHints);
     _savedRun = null;
     secondWindOffer = null;
     _warp.reset();
@@ -486,6 +595,21 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     status.value = GameStatus.playing;
     _stopIdle();
     resumeEngine();
+  }
+
+  /// PLAY AGAIN: another climb of the same kind as the last.
+  void playAgain() => startRun(weekly: lastResult?.weekly != null);
+
+  /// This weekly climb, or null in a normal climb.
+  WeeklyView? get weekly => _weekly;
+
+  /// The height the sky and the building's lights follow: the night from
+  /// the start in a Night Shift.
+  double get skyMeters {
+    final m = distance / kUnitsPerMeter;
+    return _weekly?.twist.nightFromStart ?? false
+        ? math.max(m, kNightShiftSkyMeters)
+        : m;
   }
 
   void pauseRun() {
@@ -524,6 +648,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _clearWorld();
     _tutorial = null;
     _tracker = null;
+    _weekly = null;
     tutorialPrompt.value = null;
     countdown.value = 0;
     distance = 0;
@@ -628,10 +753,14 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         seconds: _runSeconds - _bankedSeconds,
         missions: missions ?? _tracker?.kept,
         cause: cause,
+        pigeonsDucked: stats.pigeonsDucked - _bankedPigeons,
+        gapsJumped: stats.gapsJumped - _bankedGaps,
       ),
     );
     _bankedCoins = coins.value;
     _bankedSeconds = _runSeconds;
+    _bankedPigeons = stats.pigeonsDucked;
+    _bankedGaps = stats.gapsJumped;
   }
 
   // --------------------------------------------------------------- input
@@ -658,6 +787,18 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   void _shift(int dir) {
     if (!isPlaying) return;
+    // Into a gust's wind during its warning: lean and hold, never move.
+    final gust = _activeGust;
+    if (gust != null &&
+        gust.phase == GustPhase.warning &&
+        dir == -gust.pushDir) {
+      if (!gust.held) {
+        gust.held = true;
+        player.leanInto(dir);
+        feedback.haptic(HapticLevel.light);
+      }
+      return;
+    }
     final from = player.laneVisual;
     // Against the building edge: a tiny shake, no haptic.
     if (!player.shiftLane(dir)) return;
@@ -683,9 +824,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     } else if (k == LogicalKeyboardKey.arrowUp ||
         k == LogicalKeyboardKey.keyW ||
         k == LogicalKeyboardKey.space) {
-      if (status.value == GameStatus.menu ||
-          status.value == GameStatus.gameOver) {
+      if (status.value == GameStatus.menu) {
         startRun();
+      } else if (status.value == GameStatus.gameOver) {
+        playAgain();
       } else {
         jump();
       }
@@ -718,6 +860,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         _runSeconds += realDt;
         _updatePlaying(gameDt);
         _updateTutorial(realDt);
+        if (_weeklyBannerDue && _runSeconds >= kWeeklyBannerDelay) {
+          _weeklyBannerDue = false;
+          _events.add(WeeklyStarted(_weekly!.twist));
+        }
       case GameStatus.countdown:
         _updateCountdown(realDt);
       case GameStatus.dying:
@@ -772,6 +918,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
     final c = _combo.valueAt(elapsed);
     if (c != combo.value) combo.value = c;
+    final ridden = _gustRiddenAt;
+    if (ridden != null && elapsed >= ridden) {
+      _gustRiddenAt = null;
+      stats.gustsRidden++;
+      _checkMissions();
+    }
 
     _spawnAhead();
     final wasBoosting = isBoosting;
@@ -822,6 +974,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       followsClimber: e.tutorialStep != null,
     ),
     SpawnKind.pigeon => Pigeon(e.height, fromLeft: e.fromLeft),
+    SpawnKind.cradle => Cradle(e.lane, e.height, right: e.fromLeft),
+    SpawnKind.gust => Gust(e.height, fromLeft: e.fromLeft),
+    SpawnKind.neonSign => NeonSign(e.lane, e.height, phase: e.phase),
+    SpawnKind.powerLine => PowerLine(e.height),
+    SpawnKind.spaceJunk => SpaceJunk(e.lane, e.height),
     SpawnKind.coin => Coin(e.lane, e.height),
     SpawnKind.helmet => PowerUp(PowerUpKind.helmet, e.lane, e.height),
     SpawnKind.magnet => PowerUp(PowerUpKind.magnet, e.lane, e.height),
@@ -844,6 +1001,14 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
           hazard.reached = true;
           _judgeDodge(hazard);
         }
+        if (hazard is NeonSign &&
+            hazard.passingDark &&
+            hazard.isBehind(player)) {
+          // Passed under it dark, unhurt.
+          hazard.passingDark = false;
+          stats.neonDarkPassed++;
+          _checkMissions();
+        }
       }
       if (!e.overlaps(left, top, right, bottom)) continue;
 
@@ -854,6 +1019,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       if (e is! Hazard) continue;
       final Hazard hazard = e;
       if (!hazard.hits(player)) continue;
+      // Lit while the climber is under it: not a dark pass.
+      if (hazard is NeonSign) hazard.passingDark = false;
 
       if (isBoosting || _invulnerable > 0) {
         if (isBoosting) _smash(e);
@@ -908,27 +1075,41 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     if (isBoosting) return;
     switch (hazard.dodge) {
       case Dodge.lane:
-        if (hazard.lane == player.lane) return;
+        if (hazard.coversLane(player.lane)) {
+          // Under a dark neon sign on its ladder: counted once passed.
+          if (hazard is NeonSign && !hazard.isLit) hazard.passingDark = true;
+          return;
+        }
         if (hazard is Pot) stats.potsDodged++;
-        if (player.previousLane == hazard.lane) {
+        if (hazard.coversLane(player.previousLane)) {
           _maybeCloseCall(Dodge.lane, player.lastLaneChangeAt);
         }
       case Dodge.jump:
-        if (hazard.lane != player.lane || player.jumpTime <= 0) return;
+        if (!hazard.coversLane(player.lane) || player.jumpTime <= 0) return;
         stats.gapsJumped++;
+        if (hazard is PowerLine) {
+          effects.sparkles(player.centerX, distance - kPlayerHeight / 2);
+        }
         _maybeCloseCall(Dodge.jump, player.lastJumpAt);
       case Dodge.duck:
         if (!player.isDucking) return;
         stats.pigeonsDucked++;
-        _maybeCloseCall(Dodge.duck, player.lastDuckAt);
+        _maybeCloseCall(
+          Dodge.duck,
+          player.lastDuckAt,
+          factor: hazard is Pigeon
+              ? _weekly?.twist.pigeonCloseCallFactor ?? 1
+              : 1,
+        );
     }
     _checkMissions();
   }
 
-  void _maybeCloseCall(Dodge dodge, double dodgedAt) {
+  /// [factor]: what the week's twist multiplies the reward by.
+  void _maybeCloseCall(Dodge dodge, double dodgedAt, {int factor = 1}) {
     if (inTutorial || !isCloseCall(dodge, elapsed - dodgedAt)) return;
     final c = _combo.register(elapsed);
-    final reward = kCloseCallCoinsPerCombo * c;
+    final reward = kCloseCallCoinsPerCombo * c * factor;
     stats
       ..closeCalls += 1
       ..maxCombo = math.max(stats.maxCombo, c);
@@ -945,6 +1126,85 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     feedback
       ..play(Sfx.closeCall)
       ..haptic(HapticLevel.light);
+  }
+
+  // -------------------------------------------------------- zone hazards
+
+  /// A zone hazard's telegraph started: the hint pill, on the first
+  /// [kHazardHintMeetings] meetings, never in the tutorial or the rocket.
+  void onTelegraph(Telegraphed e) {
+    if (inTutorial || isBoosting) return;
+    final hazard = e.zoneHazard;
+    final shown = _hintsShown[hazard] ?? 0;
+    if (shown >= kHazardHintMeetings) return;
+    _hintsShown[hazard] = shown + 1;
+    progress.countHazardHint(hazard);
+    _events.add(HazardHintShown(hazard, () => e.isPast || !e.isMounted));
+  }
+
+  /// A gust is about to warn. False when another one is on, or its push
+  /// would put the climber near a hazard: then it is never shown.
+  bool beginGust(Gust gust) {
+    if (_activeGust != null) return false;
+    final target = player.lane + gust.pushDir;
+    if (target >= 0 &&
+        target < kLaneCount &&
+        !_pushIsSafe(target, distance + speed * kGustWarnTime)) {
+      return false;
+    }
+    _activeGust = gust;
+    feedback.play(Sfx.gust);
+    return true;
+  }
+
+  /// The end of a gust's warning: it pushes the climber one ladder, unless
+  /// held (STEADY!), at the downwind edge, or the push is no longer safe
+  /// because the climber moved: then they lean by themselves.
+  void gustBlows(Gust gust) {
+    final into = -gust.pushDir;
+    final target = player.lane + gust.pushDir;
+    if (gust.held) {
+      pops.show('STEADY!');
+      feedback.haptic(HapticLevel.light);
+    } else if (target < 0 ||
+        target >= kLaneCount ||
+        !_pushIsSafe(target, distance)) {
+      player.leanInto(into);
+    } else {
+      effects.puff(player.centerX, distance);
+      player.pushLane(gust.pushDir);
+      _lastPushAt = elapsed;
+      feedback.haptic(HapticLevel.medium);
+    }
+    _gustRiddenAt = elapsed + kGustBlameTime;
+  }
+
+  void gustOver(Gust gust) {
+    if (_activeGust == gust) _activeGust = null;
+    player.stopLeaning();
+  }
+
+  /// No hazard on ladder [lane] within [kGustSafeFloors] floors of the
+  /// height [at]; nothing falling down it from above either.
+  bool _pushIsSafe(int lane, double at) {
+    const safe = kGustSafeFloors * kFloorHeight;
+    for (final e in world.children.query<Entity>()) {
+      if (e.isRemoving || !e.hasHazardArt) continue;
+      final covers = e is Hazard ? e.coversLane(lane) : e.lane == lane;
+      if (!covers) continue;
+      final gap = e.h - at;
+      final falling = e is Pot || e is SpaceJunk || e is PotThrower;
+      if (falling ? gap > -safe && gap < 4 * safe : gap.abs() < safe) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// A power-up was picked up (trophies count the climbs without).
+  void countPowerUp(PowerUpKind kind) {
+    stats.powerUpsPicked++;
+    if (kind == PowerUpKind.helmet) stats.helmetsPicked++;
   }
 
   // ------------------------------------------------- zones, milestones
@@ -969,10 +1229,30 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
         ..play(Sfx.milestone)
         ..haptic(HapticLevel.light);
     }
+    _checkWeeklyGoals(m);
     _checkMissions();
   }
 
+  /// Each weekly goal is paid once a week: coins to the climb, or the
+  /// week's badge; never in a week older than one already played.
+  void _checkWeeklyGoals(int m) {
+    final w = _weekly;
+    if (w == null || w.closed) return;
+    for (var i = 0; i < kWeeklyGoals.length; i++) {
+      final goal = kWeeklyGoals[i];
+      if (m < goal.meters || !_weeklyGoals.add(i)) continue;
+      if (!progress.reachWeeklyGoal(w.week, i)) continue;
+      _weeklyCoins += goal.coins;
+      _addCoins(goal.coins);
+      _events.add(WeeklyGoalReached(goal, w.week));
+      feedback
+        ..play(Sfx.mission)
+        ..haptic(HapticLevel.medium);
+    }
+  }
+
   void _checkMissions() {
+    _checkTrophies();
     final tracker = _tracker;
     if (tracker == null) return;
     final done = tracker.check(stats);
@@ -980,6 +1260,22 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       _events.add(MissionCompleted(done[i]));
       feedback
         ..play(Sfx.mission)
+        ..haptic(HapticLevel.medium);
+    }
+  }
+
+  /// Trophies this climb earned: unlocked in the store at once (never
+  /// paid twice), their coins added to the climb's, a toast each.
+  void _checkTrophies() {
+    final open = _climbTrophies;
+    if (open == null || inTutorial) return;
+    for (var t = open.takeMet(stats); t != null; t = open.takeMet(stats)) {
+      if (!progress.unlockTrophy(t)) continue;
+      _trophyCoins += t.coins;
+      _addCoins(t.coins);
+      _events.add(TrophyUnlocked(t));
+      feedback
+        ..play(Sfx.trophy)
         ..haptic(HapticLevel.medium);
     }
   }
@@ -993,8 +1289,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   void collectCoin() {
     feedback.coin();
-    _coinsPicked++;
-    _addCoins(1);
+    // Gold Rush: each coin counts 1.5, credited in whole coins.
+    _coinCredit += _weekly?.twist.coinFactor ?? 1;
+    final n = _coinCredit.floor();
+    _coinCredit -= n;
+    _coinsPicked += n;
+    _addCoins(n);
     _chargeBoost(1);
     _checkMissions();
   }
@@ -1038,7 +1338,13 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   // --------------------------------------------------------------- death
 
   void _die(FallCause cause) {
-    deathCause = cause;
+    // The gust never hits by itself: a hit just after its push is its doing.
+    deathCause = elapsed - _lastPushAt <= kGustBlameTime
+        ? FallCause.gust
+        : cause;
+    _gustRiddenAt = null;
+    // The HUD stops at the exact height the climb scores.
+    _publishHud(force: true);
     status.value = GameStatus.dying;
     _dyingTimer = 0;
     combo.value = 0;
@@ -1174,11 +1480,19 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       coinsPicked: _coinsPicked,
       closeCallCoins: _closeCallCoins,
       zoneCoins: _zoneCoins,
+      trophyCoins: _trophyCoins,
+      weeklyCoins: _weeklyCoins,
+      weekly: _weeklyResult(),
       rankUp: rankUp,
       missionsBefore: _missionsAtStart,
       missions: missions ?? _missionsAtStart,
     );
     lastResult = result;
+    final w = _weekly;
+    if (w != null && !w.closed) {
+      progress.recordWeeklyClimb(w.week, result.meters);
+      unawaited(online.submitWeekly(result.meters));
+    }
     if (kDebugMode) {
       debugPrint(
         'Run: ${result.meters}m, ${result.totalCoins} coins '
@@ -1194,6 +1508,16 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     // Nothing moves behind the game-over screen.
     pauseEngine();
     _savedRun = _saveRun(result);
+  }
+
+  WeeklyResult? _weeklyResult() {
+    final w = _weekly;
+    if (w == null) return null;
+    return WeeklyResult(
+      view: w,
+      goalsAfter: {..._weeklyGoals},
+      meters: climbedMeters,
+    );
   }
 
   // ------------------------------------------------------ rewarded videos
@@ -1219,7 +1543,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     return status.value == GameStatus.gameOver &&
         r != null &&
         !_coinsDoubled &&
-        r.coins >= kDoubleCoinsMinCoins;
+        r.doubleableCoins >= kDoubleCoinsMinCoins;
   }
 
   /// Banks the last climb's coins once more: after a video, or at once for
@@ -1235,7 +1559,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       return result == VideoResult.earned ? VideoResult.failed : result;
     }
     _coinsDoubled = true;
-    progress.addCoins(r.coins);
+    progress.addCoins(r.doubleableCoins);
     return result;
   }
 
@@ -1351,6 +1675,7 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
       ..reset()
       ..meters = meters
       ..zoneIndex = zone;
+    _bankedPigeons = _bankedGaps = 0;
     _missionsAtStart = progress.value.missions;
     _tracker = MissionTracker(_missionsAtStart);
   }

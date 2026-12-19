@@ -10,6 +10,7 @@ import 'game/palette.dart';
 import 'services/ad_service.dart';
 import 'services/feedback.dart';
 import 'services/online_leaderboard.dart';
+import 'services/platform_achievements.dart';
 import 'services/progress_repository.dart';
 import 'services/purchase_service.dart';
 import 'services/score_repository.dart';
@@ -22,6 +23,7 @@ import 'ui/pause_overlay.dart';
 import 'ui/screenshot_mode.dart';
 import 'ui/second_wind_overlay.dart';
 import 'ui/swipe_detector.dart';
+import 'ui/trophies_screen.dart';
 import 'ui/tutorial_overlay.dart';
 
 /// Nothing is awaited before the first frame: portrait is locked in the
@@ -178,6 +180,8 @@ class _GameScreenState extends State<GameScreen> {
   static const _signInDelay = Duration(seconds: 2);
   Timer? _signInTimer;
   bool _signInWaiting = false;
+  late final PlatformAchievements _achievements;
+  late final StreamSubscription<void> _trophies;
 
   @override
   void initState() {
@@ -191,6 +195,18 @@ class _GameScreenState extends State<GameScreen> {
       unawaited(widget.screenshots?.run(context, _game));
     });
     _signInTimer = Timer(_signInDelay, _signInWhenIdle);
+    _achievements = PlatformAchievements(
+      progress: widget.progress,
+      status: widget.online.status,
+      ids: widget.screenshots == null
+          ? PlatformAchievements.platformIds
+          : const {},
+      sink: GamesServicesAchievements(),
+    );
+    // Trophies earned outside a climb show as bottom toasts.
+    _trophies = widget.progress.trophiesUnlocked.listen((t) {
+      if (mounted) showTrophyToasts(context, t);
+    });
     _game.status.addListener(_applySystemUi);
     _applySystemUi();
   }
@@ -199,6 +215,8 @@ class _GameScreenState extends State<GameScreen> {
   void dispose() {
     _game.status.removeListener(_applySystemUi);
     _signInTimer?.cancel();
+    unawaited(_trophies.cancel());
+    _achievements.dispose();
     _stopWaitingForIdle();
     super.dispose();
   }

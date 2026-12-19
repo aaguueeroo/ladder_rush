@@ -218,9 +218,11 @@ void main() {
   testWidgets('going to the background banks the climb so far; finishing '
       'it later banks only the rest', (tester) async {
     final progress = fakeProgress(
-      const Progress(
+      Progress(
         tutorialDone: true,
-        missions: [Mission(type: MissionType.totalHeight, goal: 5000)],
+        trophies: allTrophies,
+        trophiesBackfilled: true,
+        missions: const [Mission(type: MissionType.totalHeight, goal: 5000)],
       ),
     );
     await progress.ready;

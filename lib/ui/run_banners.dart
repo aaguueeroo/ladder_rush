@@ -10,7 +10,7 @@ import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import 'design.dart';
 import 'format.dart';
-import 'mission_copy.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// One banner of the queue.
@@ -105,7 +105,16 @@ class _BannerQueueState extends State<BannerQueue>
         const Duration(milliseconds: 1600),
         "You're ready! $coins coins.",
       ),
-      CloseCallMade() || MissionCompleted() => null,
+      WeeklyStarted(:final twist) => _Banner(
+        weeklyBanner(twist),
+        const Duration(milliseconds: 1800),
+        weeklyBannerSpoken(twist),
+      ),
+      CloseCallMade() ||
+      MissionCompleted() ||
+      HazardHintShown() ||
+      TrophyUnlocked() ||
+      WeeklyGoalReached() => null,
     };
     if (banner == null) return;
     if (_waiting.length >= _maxWaiting) _waiting.removeFirst();
@@ -167,141 +176,6 @@ class _BannerQueueState extends State<BannerQueue>
                   );
                 },
               ),
-      ),
-    );
-  }
-}
-
-/// "Mission complete!" in its own slot under the HUD, one at a time, so it
-/// never waits behind a banner.
-class MissionToast extends StatefulWidget {
-  const MissionToast({super.key, required this.game});
-
-  final LadderRushGame game;
-
-  @override
-  State<MissionToast> createState() => _MissionToastState();
-}
-
-class _MissionToastState extends State<MissionToast>
-    with SingleTickerProviderStateMixin {
-  static const _fade = Duration(milliseconds: 200);
-  static const _hold = Duration(milliseconds: 1600);
-
-  final _waiting = Queue<MissionCompleted>();
-  MissionCompleted? _current;
-  late final AnimationController _show;
-  late final CurvedAnimation _curve;
-  late final StreamSubscription<GameEvent> _events;
-
-  @override
-  void initState() {
-    super.initState();
-    _show = AnimationController(vsync: this, duration: _fade);
-    _curve = CurvedAnimation(parent: _show, curve: Curves.easeOut);
-    _events = widget.game.events.listen((e) {
-      if (e is! MissionCompleted) return;
-      _waiting.add(e);
-      if (_current == null) _next();
-    });
-  }
-
-  @override
-  void dispose() {
-    _events.cancel();
-    _show.dispose();
-    super.dispose();
-  }
-
-  /// One toast after the other: in, hold, out.
-  Future<void> _next() async {
-    while (_waiting.isNotEmpty) {
-      if (!mounted) return;
-      final m = _waiting.removeFirst();
-      setState(() => _current = m);
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        'Mission complete! ${missionDescription(m.mission)}',
-        Directionality.of(context),
-      );
-      await _show.forward(from: 0);
-      await Future<void>.delayed(_hold);
-      if (!mounted) return;
-      await _show.reverse();
-    }
-    if (mounted) setState(() => _current = null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final m = _current;
-    if (m == null) return const SizedBox.shrink();
-    final reduce = reduceMotionOf(context);
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: _curve,
-          builder: (_, child) => Opacity(
-            opacity: _curve.value,
-            child: Transform.translate(
-              offset: Offset(0, reduce ? 0 : -16 * (1 - _curve.value)),
-              child: child,
-            ),
-          ),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 340),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-            decoration: BoxDecoration(
-              color: Palette.uiInk.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: Palette.success,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    size: 18,
-                    color: Palette.uiInk,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Mission complete!',
-                        style: TextStyle(
-                          color: Palette.uiCream,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Text(
-                        missionDescription(m.mission),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Palette.uiCream.withValues(alpha: 0.8),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -34,6 +34,38 @@ Future<void> _fallIntoSecondWind(
 
 void main() {
   group('Second Wind', () {
+    for (final decline in [false, true]) {
+      testWidgets('a Second Wind ${decline ? 'declined' : 'left to run out'} '
+          'scores the height the HUD showed at the crash', (tester) async {
+        final game = await pumpApp(
+          tester,
+          progress: fakeProgress(settledProgress(coins: 300)),
+          ads: FakeRewardedAds(),
+        );
+        game.startRun(startMeters: 400);
+        await wait(tester, 1500);
+        int? hudAtCrash;
+        void onStatus() {
+          if (game.status.value == GameStatus.dying) {
+            hudAtCrash ??= game.meters.value;
+          }
+        }
+
+        game.status.addListener(onStatus);
+        addTearDown(() => game.status.removeListener(onStatus));
+        await blockClimber(tester, game);
+        await wait(tester, 2000);
+        expect(game.status.value, GameStatus.secondWind);
+        if (decline) await tester.tap(find.text('No thanks'));
+        await wait(tester, 9000);
+
+        expect(game.status.value, GameStatus.gameOver);
+        expect(game.lastResult!.meters, hudAtCrash);
+        // The count-up ends on it.
+        expect(find.text('${hudAtCrash}m'), findsWidgets);
+      });
+    }
+
     testWidgets('an earned video is kept even if No thanks is tapped before '
         'the climb continues', (tester) async {
       final ads = FakeRewardedAds();

@@ -22,6 +22,9 @@ The home screen, over the idle building.
 
 ## Design
 
+- **Weekly climb** ([[weekly-climb]]): the WEEKLY tile first in the square-button row, whose gap goes from 16 to 12.
+- **Achievements** ([[achievements]]): the SCORES dot can mean a new trophy; the trophies backfill popup comes after the consent form and before the daily reward, once.
+
 > Part 2 changes this screen: the supporter star on the rank chip is designed in [[supporter-pack]]; the consent form comes before any popup ([[rewarded-ads]]).
 
 Phone only, portrait (iOS and Android). Smallest supported screen: iPhone SE (375 × 667 pt); largest: Pro Max class (440 × 956 pt). All texts below are placeholders for the writer.

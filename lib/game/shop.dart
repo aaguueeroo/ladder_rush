@@ -34,6 +34,18 @@ class RunTuning {
 
   static final base = RunTuning.forLevels(const {});
 
+  /// The same, with the rocket charging at [coins] if that's fewer.
+  RunTuning withCoinsForBoost(int? coins) =>
+      coins == null || coins >= coinsForBoost
+      ? this
+      : RunTuning(
+          magnetTime: magnetTime,
+          boostTime: boostTime,
+          coinsForBoost: coins,
+          powerUpRows: powerUpRows,
+          powerUpChance: powerUpChance,
+        );
+
   final double magnetTime;
   final double boostTime;
   final int coinsForBoost;

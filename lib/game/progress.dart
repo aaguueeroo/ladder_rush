@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
+import 'achievements.dart';
 import 'config.dart';
 import 'json_read.dart';
+import 'weekly.dart';
 import 'daily_reward.dart';
 import 'fall_cause.dart';
 import 'missions.dart';
 import 'shop.dart';
+import 'zone_hazards.dart';
 
 /// The player's switches. Saved the moment they change.
 class GameSettings {
@@ -50,6 +53,8 @@ class PlayStats {
     this.bestZone = -1,
     this.coinsEarned = 0,
     this.falls = const {},
+    this.pigeonsDucked = 0,
+    this.gapsJumped = 0,
   });
 
   /// Finished climbs (a climb quit from pause doesn't count).
@@ -61,18 +66,26 @@ class PlayStats {
   final int coinsEarned;
   final Map<FallCause, int> falls;
 
+  /// Lifetime counts for the "in total" trophies, from this version on.
+  final int pigeonsDucked;
+  final int gapsJumped;
+
   PlayStats copyWith({
     int? climbs,
     int? secondsPlayed,
     int? bestZone,
     int? coinsEarned,
     Map<FallCause, int>? falls,
+    int? pigeonsDucked,
+    int? gapsJumped,
   }) => PlayStats(
     climbs: climbs ?? this.climbs,
     secondsPlayed: secondsPlayed ?? this.secondsPlayed,
     bestZone: bestZone ?? this.bestZone,
     coinsEarned: coinsEarned ?? this.coinsEarned,
     falls: falls ?? this.falls,
+    pigeonsDucked: pigeonsDucked ?? this.pigeonsDucked,
+    gapsJumped: gapsJumped ?? this.gapsJumped,
   );
 
   Map<String, dynamic> toJson() => {
@@ -81,6 +94,8 @@ class PlayStats {
     'bestZone': bestZone,
     'coinsEarned': coinsEarned,
     'falls': {for (final e in falls.entries) e.key.name: e.value},
+    'pigeonsDucked': pigeonsDucked,
+    'gapsJumped': gapsJumped,
   };
 
   factory PlayStats.fromJson(Map<String, dynamic> j) {
@@ -100,6 +115,8 @@ class PlayStats {
       bestZone: jsonInt(j['bestZone']) ?? -1,
       coinsEarned: jsonInt(j['coinsEarned']) ?? 0,
       falls: falls,
+      pigeonsDucked: jsonInt(j['pigeonsDucked']) ?? 0,
+      gapsJumped: jsonInt(j['gapsJumped']) ?? 0,
     );
   }
 }
@@ -112,9 +129,15 @@ class RunRecord {
     required this.seconds,
     required this.missions,
     this.cause,
+    this.pigeonsDucked = 0,
+    this.gapsJumped = 0,
   });
 
   final RunStats stats;
+
+  /// Pigeons ducked and gaps jumped since the last bank of this climb.
+  final int pigeonsDucked;
+  final int gapsJumped;
 
   /// Coins to bank (after any Second Wind cost taken from them).
   final int coins;
@@ -148,6 +171,11 @@ class Progress {
     this.shopSeenCoins = 0,
     this.supporter = false,
     this.supporterCoinsGiven = false,
+    this.hazardHints = const {},
+    this.trophies = const {},
+    this.newTrophies = const {},
+    this.trophiesBackfilled = false,
+    this.weekly = const WeeklyState(),
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -180,6 +208,21 @@ class Progress {
   /// The pack's coins were given on this install, so a restore never
   /// gives them twice.
   final bool supporterCoinsGiven;
+
+  /// How many times each zone hazard's hint pill was shown.
+  final Map<ZoneHazard, int> hazardHints;
+
+  /// Unlocked trophies and when (local time).
+  final Map<Trophy, DateTime> trophies;
+
+  /// Unlocked since TROPHIES was last opened.
+  final Set<Trophy> newTrophies;
+
+  /// Past progress was checked for trophies once, after the update.
+  final bool trophiesBackfilled;
+
+  /// The latest weekly climb and every badge earned.
+  final WeeklyState weekly;
 
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
@@ -228,6 +271,11 @@ class Progress {
     int? shopSeenCoins,
     bool? supporter,
     bool? supporterCoinsGiven,
+    Map<ZoneHazard, int>? hazardHints,
+    Map<Trophy, DateTime>? trophies,
+    Set<Trophy>? newTrophies,
+    bool? trophiesBackfilled,
+    WeeklyState? weekly,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -244,6 +292,11 @@ class Progress {
     shopSeenCoins: shopSeenCoins ?? this.shopSeenCoins,
     supporter: supporter ?? this.supporter,
     supporterCoinsGiven: supporterCoinsGiven ?? this.supporterCoinsGiven,
+    hazardHints: hazardHints ?? this.hazardHints,
+    trophies: trophies ?? this.trophies,
+    newTrophies: newTrophies ?? this.newTrophies,
+    trophiesBackfilled: trophiesBackfilled ?? this.trophiesBackfilled,
+    weekly: weekly ?? this.weekly,
   );
 
   // ------------------------------------------------------------- rules
@@ -297,9 +350,35 @@ class Progress {
         falls: cause == null
             ? null
             : {...stats.falls, cause: (stats.falls[cause] ?? 0) + 1},
+        pigeonsDucked: stats.pigeonsDucked + run.pigeonsDucked,
+        gapsJumped: stats.gapsJumped + run.gapsJumped,
       ),
     );
   }
+
+  /// Unlocks those of [trophies] not unlocked yet, dated [now], marked new;
+  /// with [pay] their coins go to the balance (a climb pays its own).
+  /// Null when none is new.
+  Progress? unlockTrophies(
+    Iterable<Trophy> trophies,
+    DateTime now, {
+    required bool pay,
+  }) {
+    final fresh = [
+      for (final t in trophies)
+        if (!this.trophies.containsKey(t)) t,
+    ];
+    if (fresh.isEmpty) return null;
+    return copyWith(
+      trophies: {...this.trophies, for (final t in fresh) t: now},
+      newTrophies: {...newTrophies, ...fresh},
+      coins: pay ? coins + fresh.fold<int>(0, (n, t) => n + t.coins) : null,
+    );
+  }
+
+  /// TROPHIES was opened: its NEW ribbons and the SCORES dot are seen.
+  Progress? seeTrophies() =>
+      newTrophies.isEmpty ? null : copyWith(newTrophies: const {});
 
   /// The rank-up reward and three new missions, or null when the missions
   /// aren't all done.
@@ -363,6 +442,14 @@ class Progress {
     'shopSeenCoins': shopSeenCoins,
     'supporter': supporter,
     'supporterCoinsGiven': supporterCoinsGiven,
+    'hazardHints': {for (final e in hazardHints.entries) e.key.name: e.value},
+    'trophies': {
+      for (final e in trophies.entries)
+        e.key.name: e.value.millisecondsSinceEpoch,
+    },
+    'newTrophies': [for (final t in newTrophies) t.name],
+    'trophiesBackfilled': trophiesBackfilled,
+    'weekly': weekly.toJson(),
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -384,6 +471,8 @@ class Progress {
       for (final id in list('ownedClimbers'))
         if (id is String && climberById(id).id == id) id,
     };
+    final hazards = ZoneHazard.values.asNameMap();
+    final trophyNames = Trophy.values.asNameMap();
     final selected = j['selectedClimber'];
     return Progress(
       coins: math.max(0, jsonInt(j['coins']) ?? 0),
@@ -409,6 +498,24 @@ class Progress {
       shopSeenCoins: math.max(0, jsonInt(j['shopSeenCoins']) ?? 0),
       supporter: jsonBool(j['supporter']) ?? false,
       supporterCoinsGiven: jsonBool(j['supporterCoinsGiven']) ?? false,
+      hazardHints: {
+        for (final e in obj('hazardHints').entries)
+          if (hazards[e.key] != null && jsonInt(e.value) != null)
+            hazards[e.key]!: jsonInt(e.value)!,
+      },
+      trophies: {
+        for (final e in obj('trophies').entries)
+          if (trophyNames[e.key] != null && jsonInt(e.value) != null)
+            trophyNames[e.key]!: DateTime.fromMillisecondsSinceEpoch(
+              jsonInt(e.value)!,
+            ),
+      },
+      newTrophies: {
+        for (final n in list('newTrophies'))
+          if (trophyNames[n] != null) trophyNames[n]!,
+      },
+      trophiesBackfilled: jsonBool(j['trophiesBackfilled']) ?? false,
+      weekly: WeeklyState.fromJson(obj('weekly')),
     );
   }
 }

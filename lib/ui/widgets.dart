@@ -408,6 +408,33 @@ class NotificationDot extends StatelessWidget {
   );
 }
 
+/// Three pips under a square button (MISSIONS, WEEKLY): green for each
+/// goal done.
+class GoalPips extends StatelessWidget {
+  const GoalPips({super.key, required this.done});
+
+  final List<bool> done;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, d) in done.indexed) ...[
+        if (i > 0) const SizedBox(width: 3),
+        Container(
+          width: 14,
+          height: 4,
+          decoration: BoxDecoration(
+            color: d ? Palette.success : Palette.creamDeep,
+            borderRadius: BorderRadius.circular(2),
+            border: d ? null : Border.all(color: Palette.uiInk, width: 1),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 Widget _withDot(Widget child, bool dot) => !dot
     ? child
     : Stack(
@@ -491,18 +518,40 @@ class RoundIconButton extends StatelessWidget {
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.label,
     required this.semanticLabel,
     required this.onTap,
     this.color = Palette.uiCream,
+    this.ink = Palette.uiInk,
     this.dot = false,
     this.footer,
-  });
+    this.sizedLike,
+  }) : assert((icon == null) != (glyph == null));
 
   static const size = 72.0;
 
-  final IconData icon;
+  /// The widest label of the tile's row: every tile of the row sizes its
+  /// content as if its label were this one, so all labels scale the same.
+  final String? sizedLike;
+
+  /// Kept for the footer in every tile, so the content heights match.
+  static const _footerSlot = 7.0;
+
+  static const _labelStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w900,
+    height: 1.2,
+  );
+
+  final IconData? icon;
+
+  /// Drawn instead of [icon], 30 square.
+  final Widget? glyph;
+
+  /// The icon and label colour.
+  final Color ink;
   final String label;
   final String semanticLabel;
   final VoidCallback onTap;
@@ -526,28 +575,49 @@ class SquareIconButton extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 30, color: Palette.uiInk),
-              Text(
-                label,
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: Palette.uiInk,
-                  height: 1.2,
+          child: SizedBox(
+            width: _labelWidth(context),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                glyph ?? Icon(icon, size: 30, color: ink),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: _labelStyle.copyWith(color: ink),
                 ),
-              ),
-              if (footer != null) ...[const SizedBox(height: 3), footer!],
-            ],
+                SizedBox(
+                  height: _footerSlot,
+                  child: footer == null
+                      ? null
+                      : Align(alignment: Alignment.bottomCenter, child: footer),
+                ),
+              ],
+            ),
           ),
         ),
       ),
       dot,
     ),
   );
+
+  /// The content's width: [sizedLike]'s label at this text size.
+  double _labelWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: sizedLike ?? label,
+        style: DefaultTextStyle.of(context).style.merge(_labelStyle),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return math.max(width, 30);
+  }
 }
 
 // ------------------------------------------------------------ surfaces
@@ -1601,37 +1671,158 @@ const dialogTitleStyle = TextStyle(
 abstract final class Toast {
   static OverlayEntry? _current;
 
-  static void show(BuildContext context, String text, {double bottom = 24}) {
+  static void show(BuildContext context, String text, {double bottom = 24}) =>
+      _show(context, _ToastText(text), announcement: text, bottom: bottom);
+
+  /// The same, holding a [ToastPill] (a trophy unlocked outside a climb).
+  static void showPill(
+    BuildContext context,
+    ToastPill pill, {
+    required String announcement,
+    double bottom = 24,
+  }) => _show(context, pill, announcement: announcement, bottom: bottom);
+
+  static void _show(
+    BuildContext context,
+    Widget child, {
+    required String announcement,
+    required double bottom,
+  }) {
     _current?.remove();
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => _ToastView(
-        text: text,
         bottom: bottom,
         onDone: () {
           if (_current == entry) _current = null;
           entry.remove();
         },
+        child: child,
       ),
     );
     _current = entry;
     Overlay.of(context, rootOverlay: true).insert(entry);
     SemanticsService.sendAnnouncement(
       View.of(context),
-      text,
+      announcement,
       Directionality.of(context),
     );
   }
 }
 
+/// The ink pill of the toasts: a small tile, a bold line and a second one.
+/// Used by the toast slot under the HUD and by [Toast.showPill].
+class ToastPill extends StatelessWidget {
+  const ToastPill({
+    super.key,
+    required this.leading,
+    required this.title,
+    required this.line,
+    this.lineAlpha = 0.85,
+    this.trailing,
+  });
+
+  final Widget leading;
+  final String title;
+  final String line;
+  final double lineAlpha;
+
+  /// After the second line, such as a coin icon.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 340),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Palette.uiInk.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          leading,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Palette.uiCream,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        line,
+                        maxLines: large ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Palette.uiCream.withValues(alpha: lineAlpha),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 4),
+                      trailing!,
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToastText extends StatelessWidget {
+  const _ToastText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+    decoration: BoxDecoration(
+      color: Palette.uiInk.withValues(alpha: 0.9),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Palette.uiCream,
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+        decoration: TextDecoration.none,
+      ),
+    ),
+  );
+}
+
 class _ToastView extends StatefulWidget {
   const _ToastView({
-    required this.text,
+    required this.child,
     required this.bottom,
     required this.onDone,
   });
 
-  final String text;
+  final Widget child;
   final double bottom;
   final VoidCallback onDone;
 
@@ -1672,25 +1863,7 @@ class _ToastViewState extends State<_ToastView>
       child: ExcludeSemantics(
         child: FadeTransition(
           opacity: _fade,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              decoration: BoxDecoration(
-                color: Palette.uiInk.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                widget.text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Palette.uiCream,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-          ),
+          child: Center(child: widget.child),
         ),
       ),
     ),

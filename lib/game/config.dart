@@ -73,6 +73,9 @@ const double kDifficultyMeters = 2000;
 double difficultyFor(double meters) =>
     (meters / kDifficultyMeters).clamp(0.0, 1.0);
 
+/// The climb never goes faster (units per second).
+const double kMaxClimbSpeed = 760;
+
 /// Base climbing speed, units per second.
 double climbSpeedFor(double meters) {
   final d = difficultyFor(meters);
@@ -81,7 +84,7 @@ double climbSpeedFor(double meters) {
   final base = 260 + 380 * eased;
   // Keep a slow creep after max difficulty so it never feels flat.
   final extra = math.max(0.0, meters - kDifficultyMeters) * 0.02;
-  return math.min(base + extra, 760.0);
+  return math.min(base + extra, kMaxClimbSpeed);
 }
 
 /// Rows are generated this many floors above the top of the screen, so a
@@ -218,6 +221,45 @@ const double kShutterSwingTime = 0.18;
 /// Warnings pulse at this rate (never faster than 3 Hz: photosensitivity).
 const double kWarningPulseHz = 2.5;
 
+// --------------------------------------------------------- zone hazards
+
+/// Every zone hazard is telegraphed at least this long (seconds) before it
+/// reaches the climber at the current speed: an iPhone SE shows only about
+/// 0.69 s of climb above the climber at top speed.
+const double kTelegraphTime = 1.0;
+
+/// Hazards not on screen yet get a marker at the top edge from this long
+/// (seconds) before they reach the climber.
+const double kTopEdgeWarnTime = 1.2;
+
+/// The window-washer cradle slides this fast (units/s) and eases over
+/// [kCradleTurnTime] s at each end.
+const double kCradleSpeed = 90;
+const double kCradleTurnTime = 0.2;
+
+/// A gust warns for [kGustWarnTime] s, then pushes the climber one ladder
+/// over [kGustPushTime] s. A hit within [kGustBlameTime] s after the push
+/// is the gust's fault. A push never puts the climber within
+/// [kGustSafeFloors] floors of a hazard.
+const double kGustWarnTime = 0.9;
+const double kGustPushTime = 0.2;
+const double kGustBlameTime = 1.0;
+const double kGustSafeFloors = 1;
+
+/// The neon sign: lit, then dark, and over the last [kNeonRampTime] s of
+/// the dark phase it brightens once (0.625 Hz in all, under 3 Hz).
+const double kNeonOnTime = 0.8;
+const double kNeonOffTime = 0.8;
+const double kNeonRampTime = 0.3;
+
+/// Space junk lands this long (seconds) after its ring appears.
+const double kJunkWarnTime = 1.0;
+
+/// The hint pill shows on the first this many meetings of each hazard, and
+/// holds at most [kHintMaxHold] s.
+const int kHazardHintMeetings = 3;
+const double kHintMaxHold = 2.5;
+
 /// The climber is drawn this much bigger than its hit box.
 const double kClimberDrawScale = 1.15;
 
@@ -287,3 +329,24 @@ const int kSupporterCoins = 2000;
 /// `--dart-define=SCREENSHOTS=true`: the store screenshots mode (seeded
 /// progress, staged moments, caption bands; no prices, no videos).
 const bool kScreenshots = bool.fromEnvironment('SCREENSHOTS');
+
+// ---------------------------------------------------------- weekly climb
+
+/// Night Shift: the sky and the building's lights as at this height.
+const double kNightShiftSkyMeters = 1600;
+
+/// The twist banner waits for the start transition (seconds).
+const double kWeeklyBannerDelay = 0.5;
+
+/// No row in a gust's warning window: the floors kept clear below a gust
+/// row, enough for its whole warning at top speed plus one floor. While
+/// the climber holds into the wind, no dodge must be needed.
+final int kGustClearFloors =
+    (kGustWarnTime * kMaxClimbSpeed / kFloorHeight).ceil() + 1;
+
+/// The longest any hazard warns ahead, in seconds: a climb started
+/// mid-building places its first row beyond it, so no warning is cut.
+final double kLongestWarnTime = math.max(
+  kTopEdgeWarnTime,
+  kPotTimeToImpact + kPotWindupTime,
+);

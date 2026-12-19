@@ -5,7 +5,15 @@ enum FallCause {
   balcony('Crashed into a balcony'),
   gap('Missed the rungs and slipped'),
   pot('Bonked by a flower pot'),
-  pigeon('Ambushed by a pigeon');
+  pigeon('Ambushed by a pigeon'),
+  cradle('Scooped up by a window cradle'),
+
+  /// Any hit within `kGustBlameTime` of a gust's push: the wind put the
+  /// climber there.
+  gust('Blown off course'),
+  neonSign('Zapped by a neon sign'),
+  powerLine('Caught on a power line'),
+  spaceJunk('Clonked by space junk');
 
   const FallCause(this.message);
 

@@ -37,6 +37,11 @@ import 'widgets.dart';
     icon: Icons.landscape_rounded,
   ),
   MissionType.climbs => (tint: Palette.ledge, icon: Icons.replay_rounded),
+  MissionType.gusts => (tint: Palette.uiAccent, icon: Icons.air_rounded),
+  MissionType.neonSigns => (
+    tint: Palette.uiAccent,
+    icon: Icons.lightbulb_outline_rounded,
+  ),
 };
 
 /// One mission with its progress: [compact] inside the pause and

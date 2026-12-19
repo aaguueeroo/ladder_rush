@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -16,6 +17,8 @@ import 'missions_panel.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
 import 'supporter_pack_dialog.dart';
+import 'trophies_screen.dart';
+import 'weekly_ui.dart';
 import 'widgets.dart';
 
 /// The home screen over the idle building: start a climb in one tap. The
@@ -58,13 +61,43 @@ class _MenuOverlayState extends State<MenuOverlay>
     super.initState();
     game.status.addListener(_onStatus);
     game.pack?.celebrationDue.addListener(_celebrate);
+    game.trophiesOpen.addListener(_onTrophies);
     _shown.forward().whenComplete(_settled);
+  }
+
+  /// TROPHIES covers the whole screen, like the shop.
+  void _onTrophies() {
+    if (game.trophiesOpen.value) {
+      _shown.reverse();
+    } else if (game.status.value == GameStatus.menu) {
+      _shown.forward();
+    }
   }
 
   /// A purchase that went through later is thanked on the menu.
   void _celebrate() {
     if (mounted && game.status.value == GameStatus.menu) {
       showDueCelebration(context, game);
+    }
+  }
+
+  /// The square buttons' gap: four 72 tiles fit an iPhone SE's 327.
+  static const _tileGap = 12.0;
+
+  /// The tiles' widest label: all four labels are sized as this one.
+  static const _missionsLabel = 'MISSIONS';
+
+  /// The weekly dialog, then maybe a weekly climb. The menu steps aside
+  /// under it: the dialog stands where CLIMB! is.
+  Future<void> _openWeekly() async {
+    _shown.reverse();
+    final climb = await showWeeklyDialog(context, game);
+    if (!mounted) return;
+    if (climb) {
+      game.startRun(weekly: true);
+    } else if (game.status.value == GameStatus.menu &&
+        !game.trophiesOpen.value) {
+      _shown.forward();
     }
   }
 
@@ -80,6 +113,7 @@ class _MenuOverlayState extends State<MenuOverlay>
   void dispose() {
     game.status.removeListener(_onStatus);
     game.pack?.celebrationDue.removeListener(_celebrate);
+    game.trophiesOpen.removeListener(_onTrophies);
     _dailyTimer?.cancel();
     _shown.dispose();
     super.dispose();
@@ -113,6 +147,25 @@ class _MenuOverlayState extends State<MenuOverlay>
     for (final id in p.newUnlocks) {
       if (_toasted.add(id)) {
         Toast.show(context, '${climberById(id).name} unlocked!');
+      }
+    }
+    // Once after the update, before the daily reward: what past progress
+    // already earned.
+    if (!p.trophiesBackfilled) {
+      final best = await _best;
+      if (!mounted) return;
+      // The coins are banked now and fly in on COLLECT.
+      _coinChip.currentState?.hold();
+      final earned = game.progress.backfillTrophies(best: best);
+      if (earned.isEmpty) _coinChip.currentState?.release();
+      if (earned.isNotEmpty) {
+        await showBackfillPopup(
+          context,
+          game: game,
+          trophies: earned,
+          chip: _coinChip,
+        );
+        if (!mounted || game.status.value != GameStatus.menu) return;
       }
     }
     if (game.progress.dailyOffer != null && !p.supporter) {
@@ -177,8 +230,11 @@ class _MenuOverlayState extends State<MenuOverlay>
                   child: Column(
                     children: [
                       slide(0, _topBar(p, ready)),
-                      const SizedBox(height: 24),
-                      slide(-80, _title(p, ready ? best.data! : null)),
+                      const SizedBox(height: _titleGap),
+                      slide(
+                        -80,
+                        _fitAboveClimber(_title(p, ready ? best.data! : null)),
+                      ),
                       const Spacer(),
                       slide(120, _bottom(p)),
                       const SizedBox(height: 24),
@@ -193,8 +249,35 @@ class _MenuOverlayState extends State<MenuOverlay>
     );
   }
 
+  static const _topBarHeight = 56.0;
+  static const _titleGap = 24.0;
+
+  /// Keeps the title, chips and next-zone pill above the climber's head:
+  /// at large text sizes they scale down instead of covering it.
+  Widget _fitAboveClimber(Widget title) {
+    final headY = (game.playerScreenY - kPlayerHeight) * game.baseZoom;
+    final room =
+        headY -
+        // The screen's own inset: the State's context is above the
+        // SafeArea, which removes it below.
+        MediaQuery.paddingOf(context).top -
+        _topBarHeight -
+        _titleGap -
+        12;
+    return LayoutBuilder(
+      builder: (_, c) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(room, 0)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: c.maxWidth, child: title),
+        ),
+      ),
+    );
+  }
+
   Widget _topBar(Progress p, bool ready) => SizedBox(
-    height: 56,
+    height: _topBarHeight,
     child: Row(
       children: [
         AnimatedOpacity(
@@ -321,6 +404,7 @@ class _MenuOverlayState extends State<MenuOverlay>
     final done = p.missions.where((m) => m.isDone).length;
     final rankUp = p.rankUpReady;
     final shopDot = p.shopHasNews;
+    final trophyDot = p.newTrophies.isNotEmpty;
     return Column(
       children: [
         SizedBox(
@@ -338,36 +422,44 @@ class _MenuOverlayState extends State<MenuOverlay>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            WeeklyTile(
+              game: game,
+              onTap: _openWeekly,
+              sizedLike: _missionsLabel,
+            ),
+            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.storefront_rounded,
               label: 'SHOP',
+              sizedLike: _missionsLabel,
               semanticLabel: shopDot ? 'Shop, something new to buy' : 'Shop',
               dot: shopDot,
               onTap: _openShop,
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.checklist_rounded,
-              label: 'MISSIONS',
+              label: _missionsLabel,
+              sizedLike: _missionsLabel,
               color: Palette.uiGold,
               semanticLabel: rankUp
                   ? 'Missions, rank up ready'
                   : 'Missions, $done of 3 done',
               dot: rankUp,
-              footer: _MissionPips(
-                done: [for (final m in p.missions) m.isDone],
-              ),
+              footer: GoalPips(done: [for (final m in p.missions) m.isDone]),
               onTap: () => showMissionsPanel(
                 context,
                 progress: game.progress,
                 chip: _coinChip,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.emoji_events_rounded,
               label: 'SCORES',
-              semanticLabel: 'Scores',
+              sizedLike: _missionsLabel,
+              semanticLabel: trophyDot ? 'Scores, new trophy' : 'Scores',
+              dot: trophyDot,
               onTap: () => showLeaderboard(context, game),
             ),
           ],
@@ -375,30 +467,4 @@ class _MenuOverlayState extends State<MenuOverlay>
       ],
     );
   }
-}
-
-/// Three pips under MISSIONS: green for each mission done.
-class _MissionPips extends StatelessWidget {
-  const _MissionPips({required this.done});
-
-  final List<bool> done;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final (i, d) in done.indexed) ...[
-        if (i > 0) const SizedBox(width: 3),
-        Container(
-          width: 14,
-          height: 4,
-          decoration: BoxDecoration(
-            color: d ? Palette.success : Palette.creamDeep,
-            borderRadius: BorderRadius.circular(2),
-            border: d ? null : Border.all(color: Palette.uiInk, width: 1),
-          ),
-        ),
-      ],
-    ],
-  );
 }

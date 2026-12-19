@@ -62,7 +62,7 @@ class Building extends Component with HasGameReference<LadderRushGame> {
     final art = _artFor(scale, _zoneOf(game.distance / kFloorHeight));
     final top = game.topHeight + 40;
     final bottom = game.bottomHeight - 40;
-    final night = Sky.nightness(game.distance / kUnitsPerMeter);
+    final night = Sky.nightness(game.skyMeters);
 
     final firstFloor = math.max(0, (bottom / kFloorHeight).floor());
     final lastFloor = (top / kFloorHeight).ceil();
