@@ -1,10 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../game/config.dart';
 import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
+import '../game/progress.dart';
+import '../game/shop.dart';
+import 'daily_reward_popup.dart';
+import 'design.dart';
+import 'format.dart';
 import 'leaderboard_sheet.dart';
+import 'missions_panel.dart';
+import 'settings_sheet.dart';
+import 'shop_screen.dart';
 import 'widgets.dart';
 
+/// The home screen over the idle building: start a climb in one tap. The
+/// climber stands in the free middle, never covered.
 class MenuOverlay extends StatefulWidget {
   const MenuOverlay({super.key, required this.game});
 
@@ -14,141 +27,336 @@ class MenuOverlay extends StatefulWidget {
   State<MenuOverlay> createState() => _MenuOverlayState();
 }
 
-class _MenuOverlayState extends State<MenuOverlay> {
+class _MenuOverlayState extends State<MenuOverlay>
+    with SingleTickerProviderStateMixin {
+  static const _transition = Duration(milliseconds: 250);
+  static const _dailyDelay = Duration(milliseconds: 400);
+
+  /// Free unlocks already announced in this session.
+  static final _toasted = <String>{};
+
   LadderRushGame get game => widget.game;
 
+  /// 1 when shown; the start and return transitions run it.
+  late final _shown = AnimationController(vsync: this, duration: _transition);
+  final _coinChip = GlobalKey<CoinChipState>();
+
   /// Read once each time the menu opens, not on every rebuild.
-  late final _best = game.scores.bestScore();
+  late final Future<int> _best = game.scores.bestScore();
+  Timer? _dailyTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    game.status.addListener(_onStatus);
+    _shown.forward().whenComplete(_settled);
+  }
+
+  @override
+  void dispose() {
+    game.status.removeListener(_onStatus);
+    _dailyTimer?.cancel();
+    _shown.dispose();
+    super.dispose();
+  }
+
+  /// The run started: play the exit, then take the menu away.
+  void _onStatus() {
+    setState(() {}); // touches are off while the menu leaves
+    if (game.status.value == GameStatus.menu) {
+      _shown.forward();
+      return;
+    }
+    _dailyTimer?.cancel();
+    _shown.reverse().whenComplete(() {
+      if (game.status.value != GameStatus.menu) {
+        game.overlays.remove(LadderRushGame.overlayMenu);
+      }
+    });
+  }
+
+  /// Once the menu settles: announce a free unlock, then offer the daily
+  /// reward (only after the tutorial, never over another dialog).
+  Future<void> _settled() async {
+    if (!mounted || game.status.value != GameStatus.menu) return;
+    await game.progress.ready;
+    if (!mounted) return;
+    final p = game.progress.value;
+    for (final id in p.newUnlocks) {
+      if (_toasted.add(id)) {
+        Toast.show(context, '${climberById(id).name} unlocked!');
+      }
+    }
+    _dailyTimer = Timer(_dailyDelay, () {
+      final route = ModalRoute.of(context);
+      if (!mounted ||
+          game.status.value != GameStatus.menu ||
+          !(route?.isCurrent ?? true) ||
+          !game.progress.value.tutorialDone ||
+          game.progress.dailyOffer == null) {
+        return;
+      }
+      showDailyReward(context, progress: game.progress, chip: _coinChip);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0x99102040),
-            Color(0x00102040),
-            Color(0x00102040),
-            Color(0xAA102040),
-          ],
-          stops: [0, 0.4, 0.6, 1],
+    final reduce = reduceMotionOf(context);
+    final curve = CurvedAnimation(parent: _shown, curve: Curves.easeIn);
+    Widget slide(double dy, Widget child) => AnimatedBuilder(
+      animation: curve,
+      child: child,
+      builder: (_, child) => Opacity(
+        opacity: curve.value,
+        child: Transform.translate(
+          offset: Offset(0, reduce ? 0 : dy * (1 - curve.value)),
+          child: child,
         ),
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-              const OutlinedText('LADDER\nRUSH', size: 64, stroke: 10),
-              const SizedBox(height: 8),
-              const OutlinedText(
-                'How high can you climb?',
-                size: 18,
-                stroke: 4,
-                color: Palette.uiGold,
-              ),
-              const SizedBox(height: 20),
-              FutureBuilder(
-                future: _best,
-                builder: (context, snap) {
-                  final best = snap.data ?? 0;
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      StatChip(
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.flag_rounded,
-                              color: Palette.uiGold,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 6),
-                            Text('BEST ${best}m'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      StatChip(
-                        child: Row(
-                          children: [
-                            const CoinIcon(size: 18),
-                            const SizedBox(width: 6),
-                            ValueListenableBuilder(
-                              valueListenable: game.progress,
-                              builder: (_, p, _) => Text('${p.coins}'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const Spacer(),
-              ChunkyButton(
-                label: 'CLIMB!',
-                icon: Icons.play_arrow_rounded,
-                big: true,
-                onPressed: game.startRun,
-              ),
-              const SizedBox(height: 16),
-              ChunkyButton(
-                label: 'LEADERBOARD',
-                icon: Icons.emoji_events_rounded,
-                color: Palette.uiGold,
-                textColor: Palette.uiInk,
-                onPressed: () => showLeaderboard(context, game),
-              ),
-              const SizedBox(height: 24),
-              const _HowToPlay(),
+    );
+
+    return IgnorePointer(
+      ignoring: game.status.value != GameStatus.menu,
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0x99102040),
+              Color(0x00102040),
+              Color(0x00102040),
+              Color(0xAA102040),
             ],
+            stops: [0, 0.4, 0.6, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: ValueListenableBuilder(
+            valueListenable: game.progress,
+            builder: (context, p, _) => FutureBuilder(
+              future: _best,
+              builder: (context, best) {
+                // Nothing that counts shows before the saved numbers are in.
+                final ready = game.progress.isLoaded && best.hasData;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    children: [
+                      slide(0, _topBar(p, ready)),
+                      const SizedBox(height: 24),
+                      slide(-80, _title(p, ready ? best.data! : null)),
+                      const Spacer(),
+                      slide(120, _bottom(p)),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _topBar(Progress p, bool ready) => SizedBox(
+    height: 56,
+    child: Row(
+      children: [
+        AnimatedOpacity(
+          opacity: ready ? 1 : 0,
+          duration: Motion.small,
+          child: CoinChip(key: _coinChip, coins: p.coins),
+        ),
+        const Spacer(),
+        RoundIconButton(
+          icon: Icons.settings_rounded,
+          semanticLabel: 'Settings',
+          onTap: () => showSettingsSheet(context, game),
+        ),
+      ],
+    ),
+  );
+
+  Widget _title(Progress p, int? best) {
+    final next = best == null ? null : _nextZone(best);
+    return Column(
+      children: [
+        const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: OutlinedText('LADDER\nRUSH', size: 64, stroke: 10),
+        ),
+        const SizedBox(height: 12),
+        AnimatedOpacity(
+          opacity: best == null ? 0 : 1,
+          duration: Motion.small,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if ((best ?? 0) > 0)
+                Semantics(
+                  label: 'Best, $best meters',
+                  excludeSemantics: true,
+                  child: StatChip(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.flag_rounded,
+                          color: Palette.uiGold,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 6),
+                        Text('BEST ${best}m'),
+                      ],
+                    ),
+                  ),
+                ),
+              Semantics(
+                label: 'Rank ${p.rank} Climber',
+                excludeSemantics: true,
+                child: StatChip(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RankBadge(rank: p.rank),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text('Rank ${p.rank} Climber')),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (next != null) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            label: next.spoken,
+            excludeSemantics: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Palette.uiInk.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                next.text,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: bodyTextStyle.copyWith(color: Palette.uiCream),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The next zone above [best], or null when every zone is reached.
+  static ({String text, String spoken})? _nextZone(int best) {
+    final i = zoneIndexFor(best.toDouble()) + 1;
+    if (i >= kZones.length) return null;
+    final z = kZones[i];
+    if (best == 0) {
+      return (
+        text: 'Next zone: ${z.name} at ${z.startMeters}m',
+        spoken:
+            'Next zone, ${sentenceCase(z.name)}, at ${z.startMeters} meters',
+      );
+    }
+    final gap = z.startMeters - best;
+    return (
+      text: 'Next zone: ${z.name}, ${gap}m above your best',
+      spoken: 'Next zone, ${sentenceCase(z.name)}, $gap meters above your best',
+    );
+  }
+
+  Widget _bottom(Progress p) {
+    final done = p.missions.where((m) => m.isDone).length;
+    final rankUp = p.rankUpReady;
+    final shopDot = p.shopHasNews;
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: ChunkyButton(
+            label: 'CLIMB!',
+            semanticLabel: 'Climb, start climbing',
+            icon: Icons.play_arrow_rounded,
+            big: true,
+            onPressed: () => game.startRun(),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SquareIconButton(
+              icon: Icons.storefront_rounded,
+              label: 'SHOP',
+              semanticLabel: shopDot ? 'Shop, something new to buy' : 'Shop',
+              dot: shopDot,
+              onTap: () => showShop(context, game),
+            ),
+            const SizedBox(width: 16),
+            SquareIconButton(
+              icon: Icons.checklist_rounded,
+              label: 'MISSIONS',
+              color: Palette.uiGold,
+              semanticLabel: rankUp
+                  ? 'Missions, rank up ready'
+                  : 'Missions, $done of 3 done',
+              dot: rankUp,
+              footer: _MissionPips(
+                done: [for (final m in p.missions) m.isDone],
+              ),
+              onTap: () => showMissionsPanel(
+                context,
+                progress: game.progress,
+                chip: _coinChip,
+              ),
+            ),
+            const SizedBox(width: 16),
+            SquareIconButton(
+              icon: Icons.emoji_events_rounded,
+              label: 'SCORES',
+              semanticLabel: 'Scores',
+              onTap: () => showLeaderboard(context, game),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _HowToPlay extends StatelessWidget {
-  const _HowToPlay();
+/// Three pips under MISSIONS: green for each mission done.
+class _MissionPips extends StatelessWidget {
+  const _MissionPips({required this.done});
+
+  final List<bool> done;
 
   @override
-  Widget build(BuildContext context) {
-    Widget item(IconData icon, String text) => Expanded(
-      child: Column(
-        children: [
-          Icon(icon, color: Colors.white, size: 28),
-          const SizedBox(height: 4),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, d) in done.indexed) ...[
+        if (i > 0) const SizedBox(width: 3),
+        Container(
+          width: 14,
+          height: 4,
+          decoration: BoxDecoration(
+            color: d ? Palette.success : Palette.creamDeep,
+            borderRadius: BorderRadius.circular(2),
+            border: d ? null : Border.all(color: Palette.uiInk, width: 1),
           ),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Palette.uiInk.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          item(Icons.swap_horiz_rounded, 'Swipe ← →\nchange ladder'),
-          item(Icons.north_rounded, 'Swipe ↑\njump gaps'),
-          item(Icons.south_rounded, 'Swipe ↓\nduck pigeons'),
-          item(Icons.warning_amber_rounded, 'Watch out\nfor pots!'),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ],
+  );
 }
