@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/services/feedback.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
@@ -36,12 +38,18 @@ class FakeScoreRepository implements ScoreRepository {
 
 /// In-memory [ProgressRepository]: [saved] is what the store last wrote.
 class FakeProgressRepository implements ProgressRepository {
-  FakeProgressRepository([this.saved]);
+  FakeProgressRepository([this.saved, this.gate]);
 
   Progress? saved;
 
+  /// When set, the load waits for it: storage that is slow to open.
+  final Completer<void>? gate;
+
   @override
-  Future<Progress> load() async => saved ?? const Progress();
+  Future<Progress> load() async {
+    await gate?.future;
+    return saved ?? const Progress();
+  }
 
   @override
   Future<void> save(Progress progress) async => saved = progress;

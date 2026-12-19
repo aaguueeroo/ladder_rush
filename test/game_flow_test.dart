@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ladder_rush/game/config.dart';
 import 'package:ladder_rush/game/ladder_rush_game.dart';
 import 'package:ladder_rush/game/progress.dart';
+import 'package:ladder_rush/services/progress_repository.dart';
 
 import 'helpers/fakes.dart';
 import 'helpers/game_harness.dart';
@@ -92,6 +95,22 @@ void main() {
 
     expect(game.progress.value.coins, 7);
     expect(game.status.value, GameStatus.menu);
+  });
+
+  testWidgets('a climb waits for the saved progress to load', (tester) async {
+    final gate = Completer<void>();
+    final progress = ProgressStore(
+      FakeProgressRepository(const Progress(tutorialDone: true), gate),
+    );
+    final game = await pumpGame(tester, progress: progress);
+    game.startRun();
+    expect(game.status.value, GameStatus.menu);
+
+    gate.complete();
+    await tester.runAsync(() => progress.ready);
+    game.startRun();
+    expect(game.status.value, GameStatus.playing);
+    expect(game.inTutorial, isFalse);
   });
 }
 

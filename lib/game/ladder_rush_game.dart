@@ -400,6 +400,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
 
   /// Starts a climb at [startMeters] (debug builds: `START_METERS`).
   void startRun({int startMeters = kDebugMode ? kDebugStartMeters : 0}) {
+    // The climb needs the player's upgrades, climber and tutorial state.
+    if (!progress.isLoaded) return;
     _clearWorld();
     final p = progress.value;
     tuning = p.tuning;

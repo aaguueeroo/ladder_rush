@@ -302,6 +302,7 @@ class _MenuOverlayState extends State<MenuOverlay>
             semanticLabel: 'Climb, start climbing',
             icon: Icons.play_arrow_rounded,
             big: true,
+            enabled: game.progress.isLoaded,
             onPressed: () => game.startRun(),
           ),
         ),
