@@ -128,7 +128,7 @@ void main() {
       await store.ready;
       store
         ..addCoins(2000)
-        ..updateSettings((s) => s.copyWith(sound: false))
+        ..updateSettings((s) => s.copyWith(music: false))
         ..setTutorialDone(true);
       expect(store.buyUpgrade(UpgradeTrack.rocketFuel), isTrue);
       expect(store.buyClimber('washer'), isTrue);
@@ -141,9 +141,24 @@ void main() {
       expect(p.upgradeLevel(UpgradeTrack.rocketFuel), 1);
       expect(p.tuning.coinsForBoost, 23);
       expect(p.selectedClimber, 'washer');
-      expect(p.settings.sound, isFalse);
+      expect(p.settings.music, isFalse);
+      expect(p.settings.sfx, isTrue);
       expect(p.tutorialDone, isTrue);
       expect(p.missions, store.value.missions);
+    });
+
+    test('an old save with Sound off starts with Music and Sound effects '
+        'off', () async {
+      final json = const Progress(coins: 5).toJson()
+        ..['settings'] = {'sound': false, 'haptics': true};
+      SharedPreferences.setMockInitialValues({
+        LocalProgressRepository.key: jsonEncode(json),
+      });
+      final store = ProgressStore(LocalProgressRepository());
+      await store.ready;
+      expect(store.value.settings.music, isFalse);
+      expect(store.value.settings.sfx, isFalse);
+      expect(store.value.settings.haptics, isTrue);
     });
 
     test('an unreadable field keeps the rest', () async {

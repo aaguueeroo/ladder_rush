@@ -33,9 +33,11 @@ class FakeFeedback implements GameFeedback {
   final sounds = <Sfx>[];
   final haptics = <HapticLevel>[];
   int coins = 0;
+  int wakes = 0;
 
   @override
-  void play(Sfx sound) => sounds.add(sound);
+  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) =>
+      sounds.add(sound);
 
   @override
   void haptic(HapticLevel level) => haptics.add(level);
@@ -44,21 +46,56 @@ class FakeFeedback implements GameFeedback {
   void coin() => coins++;
 
   @override
+  void playMusic(String file, {Duration fade = Duration.zero}) {}
+
+  @override
+  void stopMusic({Duration fade = Duration.zero}) {}
+
+  @override
   Future<void> preload() async {}
+
+  @override
+  Future<void> wake() async => wakes++;
 
   @override
   bool muted = false;
 }
 
-/// Records the files a [FeedbackService] plays.
+/// One sound a [FakeSoundPlayer] played.
+typedef PlayedSound = ({String file, AudioBus bus, double pitch});
+
+/// Records what a [FeedbackService] sends to the engine.
 class FakeSoundPlayer implements SoundPlayer {
-  final played = <String>[];
+  final played = <PlayedSound>[];
+  final busVolumes = <AudioBus, double>{};
 
   @override
   Future<void> load(List<String> files) async {}
 
   @override
-  void play(String file) => played.add(file);
+  void play(
+    String file, {
+    AudioBus bus = AudioBus.sfx,
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  }) => played.add((file: file, bus: bus, pitch: pitch));
+
+  @override
+  Future<void> playLoop(String file, {Duration fade = Duration.zero}) async {}
+
+  @override
+  void stopLoop({Duration fade = Duration.zero}) {}
+
+  @override
+  void setBusVolume(
+    AudioBus bus,
+    double volume, {
+    Duration fade = Duration.zero,
+  }) => busVolumes[bus] = volume;
+
+  @override
+  Future<void> wake() async {}
 }
 
 /// Rewarded videos on demand: [ready] says whether one is loaded, [result]

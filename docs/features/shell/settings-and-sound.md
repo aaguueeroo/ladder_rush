@@ -10,7 +10,7 @@ updated: 2026-12-19
 
 ## Behavior
 
-**Audio engine:** `flutter_soloud` (pinned exact version) mixes everything natively, with an iOS **ambient** audio session set through `audio_session`: the silent switch mutes the game and other apps' music keeps playing. Android: game usage, no audio focus. `flame_audio` is gone. Three buses, each with its own volume: **music**, **sfx** (gameplay) and **ui**, into a master limiter at −1 dBFS. After a rewarded video and on every return to the foreground, the session is set active again and the audio device restarted if it stopped, so sound never goes silent for good.
+**Audio engine:** `flutter_soloud` (pinned exact version) mixes everything natively, with an iOS **ambient** audio session set through `audio_session`: the silent switch mutes the game and other apps' music keeps playing. Android: no audio focus, so other apps' music keeps playing too. `flame_audio` is gone. Three buses, each with its own volume: **music**, **sfx** (gameplay) and **ui**, into a master limiter at −1 dBFS. After a rewarded video and on every return to the foreground, the session is set active again and the audio device restarted if it stopped, so sound never goes silent for good.
 
 **Sound effects**, generated in code (no licences): `tool/gen_sfx.dart` synthesizes 16-bit 44.1 kHz mono WAVs into `assets/audio/` (committed). Sounds: `coin`, `swipe`, `jump`, `duck`, `helmet_get`, `helmet_break`, `magnet`, `rocket_start`, `close_call`, `pigeon_warn` (wing flutter and a low coo-coo), `duck_now` (the pigeon's duck sign), `pot_warn`, `crash`, `new_best`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `ui_tap`, `countdown`, `gust`, `buzz`, `crackle`, `trophy`.
 - Every play can set its own pitch (playback speed), volume and pan; sounds the player hears hundreds of times can vary a little each time.
@@ -228,6 +228,8 @@ Pause screen. iPhone 18 Pro, iOS simulator.
 ## Context for agents
 
 - Audio via `flutter_soloud`: sounds load once at startup without blocking the first frame; music streams from disk (`LoadMode.disk`) so decoded stems don't fill memory. Never bring back `flame_audio`/`audioplayers`: two engines fight over the iOS session.
+- `flutter_soloud` is pinned at 4.1.7: 5.x needs a newer Flutter than 3.44 (Dart 3.13 for `web` 1.1.2, `meta` 1.19 for its build hooks). Its iOS build compiles C++ with CMake (`brew install cmake`). SoLoud leaves the iOS session alone (miniaudio's session category is "none"), so `audio_session` alone sets it; on Android the session is never set active, because that would request audio focus and pause other apps' music. SoLoud can only tag its Android stream as media, not game.
+- Pitched sounds start paused and are unpaused after their speed is set, so no sample plays at the wrong pitch. The three bus voices are protected and keep ticking while silent: a bus that stops kills everything routed through it.
 - Known engine pitfalls: no sound after an AdMob video on iOS (reactivate the session and restart the device), lasting ducking if the session has duck options (it has none), an interruption that never ends on iOS 27 (restart the device on resume).
 - Old saves have one `sound` key: it seeds both `music` and `sfx`.
 - Settings live in the progress store (see [[shop]] context), not in separate prefs keys. The sheet and pause call `ProgressStore.updateSettings`, which changes the settings as they are at that moment (two quick toggles both stick); the feedback service reads the settings on every call, so a toggle applies at once.

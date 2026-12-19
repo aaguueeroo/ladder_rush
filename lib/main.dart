@@ -45,7 +45,10 @@ void main() {
     ParkourRushApp(
       scores: LocalScoreRepository(),
       progress: progress,
-      feedback: FeedbackService(settings: () => progress.value.settings),
+      feedback: FeedbackService(
+        settings: () => progress.value.settings,
+        settingsChanged: progress,
+      ),
       online: GamesServicesLeaderboard(),
       ads: AdsConfig.enabled
           ? GoogleRewardedAds(progress: progress)
@@ -66,7 +69,10 @@ void _runScreenshots() {
     ParkourRushApp(
       scores: MemoryScoreRepository(best: ScreenshotDirector.seedBest),
       progress: progress,
-      feedback: FeedbackService(settings: () => progress.value.settings),
+      feedback: FeedbackService(
+        settings: () => progress.value.settings,
+        settingsChanged: progress,
+      ),
       online: OfflineLeaderboard(),
       screenshots: ScreenshotDirector(),
     ),

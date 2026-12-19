@@ -114,12 +114,20 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               const SizedBox(height: 16),
               _rows([
                 ToggleRow(
-                  icon: Icons.volume_up_rounded,
-                  label: 'Sound',
-                  value: p.settings.sound,
+                  icon: Icons.music_note_rounded,
+                  label: 'Music',
+                  value: p.settings.music,
                   minHeight: 56,
                   onChanged: (v) =>
-                      game.progress.updateSettings((s) => s.copyWith(sound: v)),
+                      game.progress.updateSettings((s) => s.copyWith(music: v)),
+                ),
+                ToggleRow(
+                  icon: Icons.volume_up_rounded,
+                  label: 'Sound effects',
+                  value: p.settings.sfx,
+                  minHeight: 56,
+                  onChanged: (v) =>
+                      game.progress.updateSettings((s) => s.copyWith(sfx: v)),
                 ),
                 ToggleRow(
                   icon: Icons.vibration_rounded,

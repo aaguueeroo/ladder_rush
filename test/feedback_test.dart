@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/config.dart';
@@ -20,7 +21,8 @@ void main() {
     expect(chain.next(15 * 0.5 + kCoinChainGap + 0.01), 0);
   });
 
-  test('sound and haptic settings are obeyed; coin haptics are throttled', () {
+  test('settings are obeyed, each sound plays on its bus, coins climb a '
+      'semitone each and their haptics are throttled', () {
     var settings = const GameSettings();
     var now = 0.0;
     final sounds = FakeSoundPlayer();
@@ -38,18 +40,50 @@ void main() {
 
     feedback.coin();
     now += kCoinHapticGap / 2;
-    feedback.coin();
-    expect(sounds.played, ['coin_0', 'coin_1']);
+    feedback
+      ..coin()
+      ..play(Sfx.crash)
+      ..play(Sfx.uiTap);
+    expect(sounds.played, [
+      (file: coinSoundFile, bus: AudioBus.sfx, pitch: 1.0),
+      (file: coinSoundFile, bus: AudioBus.sfx, pitch: semitonePitch(1)),
+      (file: 'crash', bus: AudioBus.sfx, pitch: 1.0),
+      (file: 'ui_tap', bus: AudioBus.ui, pitch: 1.0),
+    ]);
+    expect(semitonePitch(12), closeTo(2, 1e-9));
     expect(haptics, hasLength(1));
 
-    settings = const GameSettings(sound: false, haptics: false);
+    settings = const GameSettings(sfx: false, haptics: false);
     now += 1;
     feedback
       ..coin()
       ..play(Sfx.crash)
       ..haptic(HapticLevel.heavy);
-    expect(sounds.played, hasLength(2));
+    expect(sounds.played, hasLength(4));
     expect(haptics, hasLength(1));
+  });
+
+  test('the music bus follows the Music setting and goes silent during a '
+      'video', () {
+    final settings = ValueNotifier(const GameSettings(music: false));
+    final sounds = FakeSoundPlayer();
+    final feedback = FeedbackService(
+      settings: () => settings.value,
+      settingsChanged: settings,
+      sounds: sounds,
+    );
+    expect(sounds.busVolumes[AudioBus.music], 0);
+
+    settings.value = const GameSettings();
+    expect(sounds.busVolumes[AudioBus.music], 1);
+
+    feedback.muted = true;
+    expect(sounds.busVolumes[AudioBus.music], 0);
+    feedback.muted = false;
+    expect(sounds.busVolumes[AudioBus.music], 1);
+    // Sound effects off leaves the music alone.
+    settings.value = const GameSettings(sfx: false);
+    expect(sounds.busVolumes[AudioBus.music], 1);
   });
 
   test('every sound file exists', () {
