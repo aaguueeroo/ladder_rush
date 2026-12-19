@@ -106,4 +106,4 @@ English only. Coins over 999 take a comma. `{n}` marks a number. "Day" is capita
 ## Context for agents
 
 - The date logic is pure and takes a clock, so it is tested without waiting for days.
-- State (`dailyDay`, `dailyLastClaim`) lives in the progress store (see [[shop]]).
+- State (`dailyDay`, `dailyLastClaim`) lives in the progress store (see [[shop]]). The popup reads `ProgressStore.dailyOffer()` (null when already claimed today) and calls `claimDaily()`.

@@ -156,4 +156,7 @@ English only. The arrows on screen are shorter than words; the screen reader get
 ## Context for agents
 
 - Slow motion is one `timeScale` on the game that scales the gameplay `dt` (distance, falling pots, pigeons, timers), never the UI.
-- Prompts come from a `ValueNotifier<String?>` on the game and render in `lib/ui/tutorial_overlay.dart`.
+- Slow motion, hit-stop and the death slow motion combine in one `TimeWarp` (`lib/game/time_warp.dart`); real-time timers (death delay, countdown, banners) never slow down.
+- The state machine is pure (`lib/game/tutorial.dart`). The prompt is a `ValueNotifier<TutorialPrompt?>` (`game.tutorialPrompt`: step and phase, not a string), so the copy stays in the UI (`lib/ui/tutorial_overlay.dart`) and the "Nice!" state is a phase. `game.tutorialMistakes` bumps on a wrong move or a hit (shake the card); `game.skipTutorial()` ends it; the end is a `TutorialFinished` event on `game.events`.
+- The tutorial pot thrower follows the climber's ladder until it throws, so a move before the pot is in the air can't skip the lesson.
+- Missions and close calls start counting when the tutorial ends, not during it.

@@ -240,6 +240,7 @@ Lucky finds shows only the chance in the card: it is the number players feel, an
 ## Context for agents
 
 - **Progress store:** `lib/services/progress_repository.dart`, one versioned JSON blob in SharedPreferences (`progress_v1`): coins (migrated once from the old `total_coins` key), upgrade levels, owned and selected climber, rank and missions, daily reward state, settings, tutorial done, player name, stats. Interface + SharedPreferences implementation + in-memory fake for tests.
-- The game reads the upgrade levels and climber into fields at `startRun()`; nothing reads the store mid-run.
+- The game reads the upgrade levels and climber into fields at `startRun()` (`game.tuning`, `player.look`); nothing reads the store mid-run.
+- The rules are pure on `Progress` (`lib/game/progress.dart`); the screens call `ProgressStore` (`buyUpgrade`, `buyClimber`, `selectClimber`, `markUnlocksSeen`) and listen to it (it is a `ValueListenable<Progress>`). A purchase before the store has loaded is refused rather than queued, so a stale balance can never buy.
 - Climber looks are data (a palette per climber) so the PNG art later replaces them without touching the game logic.
 - Real-money items (Supporter Pack, premium climbers) are Part 2.

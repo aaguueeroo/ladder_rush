@@ -331,6 +331,11 @@ The short names for the stats are in [[settings-and-sound]].
 - Every tuning number lives in `lib/game/config.dart`; keep it that way.
 - Close-call detection is a pure function (`lib/game/close_call.dart`) so its thresholds are testable; `Player` records `previousLane`, `lastLaneChangeAt`, `lastJumpAt`, `lastDuckAt` from `game.elapsed`.
 - Score stays height only, so the leaderboards stay comparable; coins are the reward for skill.
+- For the UI: `game.events` (a broadcast stream of `GameEvent`: zones, new best, rocket, close calls, missions, tutorial end), and notifiers `combo`, `countdown` (3, 2, 1, 0), `coins`, `boostCharge`. Banners, the mission toast and the countdown are in `lib/ui/run_banners.dart`; the Second Wind dialog is `lib/ui/second_wind_overlay.dart` and calls `acceptSecondWind()` / `declineSecondWind()` and reads `secondWindOffer`.
+- A close call is judged the first frame a hazard's lower edge passes the standing climber's head (a pigeon: when it overlaps them sideways); the dodge must have happened within the window before that.
+- New rows spawn `kSpawnAheadFloors` (3) floors above the screen, so at top speed the pot column still shows 0.85 s before impact; its windup can be shorter than 0.5 s there.
+- `GameStatus.isLive` (playing, paused, countdown, dying, Second Wind) decides the hidden status bar and when platform sign-in may show.
+- Debug builds can start high: `flutter run --dart-define=START_METERS=390`.
 - Feeds [[missions-and-rank]] (run stats and events) and [[settings-and-sound]] (every sound and haptic goes through the feedback service).
 - Warnings pulse rather than blink because of photosensitivity (no more than 3 flashes a second).
 - The mission toast has its own slot instead of using the `BannerQueue`, so a zone banner never delays it and it never covers the 30% banner line.

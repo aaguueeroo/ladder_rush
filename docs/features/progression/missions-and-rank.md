@@ -212,6 +212,8 @@ For the new-zone mission the count is 0 / 1 until it's done.
 
 ## Context for agents
 
-- Pure Dart in `lib/game/missions.dart`: `MissionGenerator(Random)` and `MissionTracker` with `onEvent(type, amount)` (called from coin pickups, close calls, dodges, power-ups) and `onRunEnd(RunStats)`.
+- Pure Dart in `lib/game/missions.dart`: `MissionGenerator(Random)` and `MissionTracker` with `check(RunStats)` (the game calls it whenever a stat changes; returns the newly completed) and `onRunEnd(RunStats)`. Reading stats instead of separate events keeps one source of truth.
+- Completions reach the UI as `MissionCompleted` on `game.events`; the text is `missionDescription()` in `lib/ui/mission_copy.dart`. The pause screen reads `game.missions` (this climb's progress).
+- The rank-up is claimed and banked by the game at run end (`RunResult.rankUp`), so it can't be lost if the app closes on the game-over screen; `ProgressStore.claimRankUp()` exists for the menu path.
 - `RunStats` lives on the game and resets in `startRun()`: jumps over gaps, pigeons ducked, pots dodged, close calls, max combo, boosts, helmets used, coins, meters, zone index.
 - State persists in the progress store (see [[shop]]).

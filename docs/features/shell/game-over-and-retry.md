@@ -172,4 +172,5 @@ The breakdown names the source in each part, so "50 zones" reads as "50 coins fr
 ## Context for agents
 
 - Saving at run end already exists from [[smooth-play]]; this feature only removes the per-run name entry.
+- `game.lastResult` (`RunResult`) carries the breakdown (`coinsPicked`, `closeCallCoins`, `zoneCoins`, `missionCoins`, `totalCoins`), `cause` (a `FallCause`, whose `message` is the cause line), `isNewBest`, `isFirstClimb`, `rankUp` and the missions before and after the climb. The Second Wind cost is already taken out of `coins`.
 - Taps are ignored for 300 ms rather than 0.45 s: with `kDeathDelay` at 0.9 s, 0.45 s would break the "PLAY AGAIN tappable within 1.2 s of impact" test.
