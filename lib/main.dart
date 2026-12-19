@@ -4,17 +4,22 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'game/config.dart';
 import 'game/ladder_rush_game.dart';
 import 'game/palette.dart';
+import 'services/ad_service.dart';
 import 'services/feedback.dart';
 import 'services/online_leaderboard.dart';
 import 'services/progress_repository.dart';
+import 'services/purchase_service.dart';
 import 'services/score_repository.dart';
+import 'services/supporter_pack.dart';
 import 'ui/design.dart';
 import 'ui/game_over_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/menu_overlay.dart';
 import 'ui/pause_overlay.dart';
+import 'ui/screenshot_mode.dart';
 import 'ui/second_wind_overlay.dart';
 import 'ui/swipe_detector.dart';
 import 'ui/tutorial_overlay.dart';
@@ -26,14 +31,39 @@ void main() {
   unawaited(
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
   );
+  if (kScreenshots) return _runScreenshots();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   final progress = ProgressStore(LocalProgressRepository());
+  final pack = SupporterPack(purchases: StorePurchases(), progress: progress);
+  // The store's purchase stream is listened to from launch, so a purchase
+  // finished in an earlier session is never missed.
+  unawaited(pack.start());
   runApp(
     LadderRushApp(
       scores: LocalScoreRepository(),
       progress: progress,
       feedback: FeedbackService(settings: () => progress.value.settings),
       online: GamesServicesLeaderboard(),
+      ads: GoogleRewardedAds(progress: progress),
+      pack: pack,
+    ),
+  );
+}
+
+/// Store screenshot mode: seeded progress in memory, nothing saved, no
+/// videos, no store, no sign-in.
+void _runScreenshots() {
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+  final progress = ProgressStore(
+    MemoryProgressRepository(ScreenshotDirector.seed(DateTime.now())),
+  );
+  runApp(
+    LadderRushApp(
+      scores: MemoryScoreRepository(best: ScreenshotDirector.seedBest),
+      progress: progress,
+      feedback: FeedbackService(settings: () => progress.value.settings),
+      online: OfflineLeaderboard(),
+      screenshots: ScreenshotDirector(),
     ),
   );
 }
@@ -45,12 +75,18 @@ class LadderRushApp extends StatelessWidget {
     required this.progress,
     required this.feedback,
     required this.online,
+    this.ads,
+    this.pack,
+    this.screenshots,
   });
 
   final ScoreRepository scores;
   final ProgressStore progress;
   final GameFeedback feedback;
   final OnlineLeaderboard online;
+  final RewardedAds? ads;
+  final SupporterPack? pack;
+  final ScreenshotDirector? screenshots;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -64,7 +100,7 @@ class LadderRushApp extends StatelessWidget {
         progress: progress,
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: kPanelMaxTextScale,
-          child: child!,
+          child: screenshots?.frame(child!) ?? child!,
         ),
       ),
     ),
@@ -73,6 +109,9 @@ class LadderRushApp extends StatelessWidget {
       progress: progress,
       feedback: feedback,
       online: online,
+      ads: ads,
+      pack: pack,
+      screenshots: screenshots,
     ),
   );
 }
@@ -107,12 +146,18 @@ class GameScreen extends StatefulWidget {
     required this.progress,
     required this.feedback,
     required this.online,
+    this.ads,
+    this.pack,
+    this.screenshots,
   });
 
   final ScoreRepository scores;
   final ProgressStore progress;
   final GameFeedback feedback;
   final OnlineLeaderboard online;
+  final RewardedAds? ads;
+  final SupporterPack? pack;
+  final ScreenshotDirector? screenshots;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -124,6 +169,8 @@ class _GameScreenState extends State<GameScreen> {
     progress: widget.progress,
     feedback: widget.feedback,
     online: widget.online,
+    ads: widget.ads,
+    pack: widget.pack,
   );
 
   /// Game Center / Play Games sign-in waits until the menu has settled, so
@@ -135,10 +182,14 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
-    // Sounds load after the first frame; nothing waits for them.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(_game.feedback.preload()),
-    );
+    // Sounds load after the first frame; nothing waits for them. The
+    // consent form (where required) opens over the menu's first frame,
+    // and videos load after it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_game.feedback.preload());
+      unawaited(_game.ads.start());
+      unawaited(widget.screenshots?.run(context, _game));
+    });
     _signInTimer = Timer(_signInDelay, _signInWhenIdle);
     _game.status.addListener(_applySystemUi);
     _applySystemUi();
@@ -179,7 +230,8 @@ class _GameScreenState extends State<GameScreen> {
   bool? _immersive;
 
   void _applySystemUi() {
-    final live = _game.status.value.isLive;
+    // Screenshots never show the status bar.
+    final live = _game.status.value.isLive || widget.screenshots != null;
     if (live == _immersive) return;
     _immersive = live;
     if (live) {

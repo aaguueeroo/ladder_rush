@@ -120,6 +120,12 @@ abstract final class Palette {
   static const astroSuitDark = Color(0xFFB0BEC5);
   static const astroBoots = Color(0xFF90A4AE);
 
+  // The Gold Climber (Supporter Pack), from the game's gold tones.
+  static const goldSuit = Color(0xFFFFC83D);
+  static const goldSuitDark = Color(0xFFE09B12);
+  static const goldSuitShade = Color(0xFFB97C0A);
+  static const helmetWhite = Color(0xFFECEFF1);
+
   // Pickups.
   static const coin = Color(0xFFFFC83D);
   static const coinEdge = Color(0xFFE09B12);

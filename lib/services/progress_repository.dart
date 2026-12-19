@@ -20,6 +20,19 @@ abstract class ProgressRepository {
   Future<void> save(Progress progress);
 }
 
+/// Progress kept in memory only: tests and store screenshot mode.
+class MemoryProgressRepository implements ProgressRepository {
+  MemoryProgressRepository([this.saved]);
+
+  Progress? saved;
+
+  @override
+  Future<Progress> load() async => saved ?? const Progress();
+
+  @override
+  Future<void> save(Progress progress) async => saved = progress;
+}
+
 /// One versioned JSON blob in SharedPreferences.
 class LocalProgressRepository implements ProgressRepository {
   /// Storage opens in the background, like [LocalScoreRepository].
@@ -199,13 +212,27 @@ class ProgressStore extends ChangeNotifier
   /// Today's daily reward, or null when it's claimed or not loaded yet.
   DailyOffer? get dailyOffer => _loaded ? _value.dailyOffer(clock()) : null;
 
-  /// Claims today's reward. Returns the coins added, 0 when none.
-  int claimDaily() {
+  /// Claims today's reward [times] over. Returns the coins added, 0 when
+  /// none.
+  int claimDaily({int times = 1}) {
     final offer = dailyOffer;
     if (offer == null) return 0;
-    return _update((p) => p.claimDaily(clock()), waitForLoad: false)
-        ? offer.coins
+    return _update(
+          (p) => p.claimDaily(clock(), times: times),
+          waitForLoad: false,
+        )
+        ? offer.coins * times
         : 0;
+  }
+
+  // ------------------------------------------------- the Supporter Pack
+
+  /// Grants the Supporter Pack (once loaded). Returns the coins it added:
+  /// 0 when this install already got them or the store isn't loaded yet.
+  int grantSupporter({required bool select}) {
+    final before = _value.coins;
+    _update((p) => p.grantSupporter(select: select));
+    return _loaded ? _value.coins - before : 0;
   }
 
   // ----------------------------------------------------------- settings

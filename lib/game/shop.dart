@@ -81,6 +81,7 @@ class Climber {
     required this.price,
     required this.look,
     this.freeAtZone,
+    this.supporterOnly = false,
   });
 
   /// Stable id stored in the progress; never change it.
@@ -94,9 +95,15 @@ class Climber {
 
   /// Owned for free once this zone (an index in [kZones]) is reached.
   final int? freeAtZone;
+
+  /// Only in the Supporter Pack: coins can't buy it.
+  final bool supporterOnly;
 }
 
 const kDefaultClimberId = 'builder';
+
+/// The Supporter Pack's climber.
+const kGoldClimberId = 'gold';
 
 const List<Climber> kClimbers = [
   Climber(
@@ -160,6 +167,19 @@ const List<Climber> kClimbers = [
       boots: Palette.astroBoots,
       headgear: Palette.astroSuit,
       visor: Palette.uiGold,
+    ),
+  ),
+  Climber(
+    id: kGoldClimberId,
+    name: 'Gold Climber',
+    flavour: 'Shines brighter the higher it goes.',
+    price: 0,
+    supporterOnly: true,
+    look: ClimberLook(
+      shirt: Palette.goldSuit,
+      overalls: Palette.goldSuitDark,
+      overallsDark: Palette.goldSuitShade,
+      headgear: Palette.helmetWhite,
     ),
   ),
 ];

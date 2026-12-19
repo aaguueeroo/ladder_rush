@@ -7,6 +7,7 @@ import '../game/ladder_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../services/ad_service.dart';
 import 'daily_reward_popup.dart';
 import 'design.dart';
 import 'format.dart';
@@ -14,6 +15,7 @@ import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
+import 'supporter_pack_dialog.dart';
 import 'widgets.dart';
 
 /// The home screen over the idle building: start a climb in one tap. The
@@ -32,6 +34,12 @@ class _MenuOverlayState extends State<MenuOverlay>
   static const _transition = Duration(milliseconds: 250);
   static const _dailyDelay = Duration(milliseconds: 400);
 
+  /// How long today's popup waits at most for a video that is still
+  /// loading, so
+  /// its ×2 row is there from the start: buttons never appear under the
+  /// thumb once a screen is open.
+  static const _videoWait = Duration(seconds: 3);
+
   /// Free unlocks already announced in this session.
   static final _toasted = <String>{};
 
@@ -49,7 +57,15 @@ class _MenuOverlayState extends State<MenuOverlay>
   void initState() {
     super.initState();
     game.status.addListener(_onStatus);
+    game.pack?.celebrationDue.addListener(_celebrate);
     _shown.forward().whenComplete(_settled);
+  }
+
+  /// A purchase that went through later is thanked on the menu.
+  void _celebrate() {
+    if (mounted && game.status.value == GameStatus.menu) {
+      showDueCelebration(context, game);
+    }
   }
 
   /// The shop covers the whole screen: the menu steps aside under it,
@@ -63,6 +79,7 @@ class _MenuOverlayState extends State<MenuOverlay>
   @override
   void dispose() {
     game.status.removeListener(_onStatus);
+    game.pack?.celebrationDue.removeListener(_celebrate);
     _dailyTimer?.cancel();
     _shown.dispose();
     super.dispose();
@@ -88,12 +105,19 @@ class _MenuOverlayState extends State<MenuOverlay>
   Future<void> _settled() async {
     if (!mounted || game.status.value != GameStatus.menu) return;
     await game.progress.ready;
+    // Google's consent form comes first: no popup opens over it.
+    await game.ads.consentSettled;
     if (!mounted) return;
+    _celebrate();
     final p = game.progress.value;
     for (final id in p.newUnlocks) {
       if (_toasted.add(id)) {
         Toast.show(context, '${climberById(id).name} unlocked!');
       }
+    }
+    if (game.progress.dailyOffer != null && !p.supporter) {
+      await game.ads.settledWithin(_videoWait);
+      if (!mounted) return;
     }
     _dailyTimer = Timer(_dailyDelay, () {
       final route = ModalRoute.of(context);
@@ -104,7 +128,7 @@ class _MenuOverlayState extends State<MenuOverlay>
           game.progress.dailyOffer == null) {
         return;
       }
-      showDailyReward(context, progress: game.progress, chip: _coinChip);
+      showDailyReward(context, game: game, chip: _coinChip);
     });
   }
 
@@ -230,7 +254,8 @@ class _MenuOverlayState extends State<MenuOverlay>
                   ),
                 ),
               Semantics(
-                label: 'Rank ${p.rank} Climber',
+                label:
+                    'Rank ${p.rank} Climber${p.supporter ? ', Supporter' : ''}',
                 excludeSemantics: true,
                 child: StatChip(
                   child: Row(
@@ -239,6 +264,10 @@ class _MenuOverlayState extends State<MenuOverlay>
                       RankBadge(rank: p.rank),
                       const SizedBox(width: 6),
                       Flexible(child: Text('Rank ${p.rank} Climber')),
+                      if (p.supporter) ...[
+                        const SizedBox(width: 6),
+                        const SupporterStar(),
+                      ],
                     ],
                   ),
                 ),

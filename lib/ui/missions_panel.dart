@@ -53,7 +53,6 @@ class MissionRow extends StatelessWidget {
     final done = m.isDone;
     final text = missionDescription(m);
     final count = done ? 'Done!' : '${m.progress} / ${m.goal}';
-    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
     final bar = ProgressBar(
       value: m.progress / m.goal,
       compact: compact,
@@ -62,7 +61,8 @@ class MissionRow extends StatelessWidget {
     );
     final description = Text(
       text,
-      maxLines: compact && !large ? 1 : 2,
+      // Two lines at any size, so a long description is never cut.
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: compact ? 13 : 15,

@@ -63,6 +63,37 @@ abstract class ScoreRepository {
   Future<void> rename(ScoreEntry entry, String name);
 }
 
+/// Scores kept in memory only: tests and store screenshot mode.
+class MemoryScoreRepository implements ScoreRepository {
+  MemoryScoreRepository({this.best = 0});
+
+  int best;
+  final entries = <ScoreEntry>[];
+
+  @override
+  Future<int> bestScore() async => best;
+
+  @override
+  Future<List<ScoreEntry>> topScores({int limit = 10}) async =>
+      (entries.toList()..sort((a, b) => b.meters.compareTo(a.meters)))
+          .take(limit)
+          .toList();
+
+  @override
+  Future<int?> submit(ScoreEntry entry) async {
+    if (entry.meters > best) best = entry.meters;
+    entries.add(entry);
+    final ranked = await topScores(limit: entries.length);
+    return ranked.indexOf(entry) + 1;
+  }
+
+  @override
+  Future<void> rename(ScoreEntry entry, String name) async {
+    final i = entries.indexWhere(entry.isSameRun);
+    if (i >= 0) entries[i] = entry.withName(name);
+  }
+}
+
 class LocalScoreRepository implements ScoreRepository {
   /// Storage opens in the background, so the app can draw its first frame
   /// without waiting for it; every call waits for it as needed.

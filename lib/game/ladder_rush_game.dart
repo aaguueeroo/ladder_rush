@@ -9,10 +9,12 @@ import 'package:flutter/services.dart'
     show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import '../services/ad_service.dart';
 import '../services/feedback.dart';
 import '../services/online_leaderboard.dart';
 import '../services/progress_repository.dart';
 import '../services/score_repository.dart';
+import '../services/supporter_pack.dart';
 import 'close_call.dart';
 import 'components/building.dart';
 import 'components/effects.dart';
@@ -102,6 +104,8 @@ class SecondWindOffer {
     required this.meters,
     required this.best,
     required this.balance,
+    this.video = false,
+    this.free = false,
   });
 
   final int meters;
@@ -109,6 +113,12 @@ class SecondWindOffer {
 
   /// Banked coins plus this climb's.
   final int balance;
+
+  /// A video was ready when the dialog opened: it offers one.
+  final bool video;
+
+  /// A Supporter Pack owner: one free CONTINUE, no coins, no video.
+  final bool free;
 
   int get cost => kSecondWindCost;
   bool get canAfford => balance >= cost;
@@ -123,8 +133,11 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     required this.progress,
     required this.feedback,
     OnlineLeaderboard? online,
+    RewardedAds? ads,
+    this.pack,
     math.Random? random,
   }) : online = online ?? OfflineLeaderboard(),
+       ads = ads ?? NoRewardedAds(),
        _rng = random ?? math.Random(),
        spawner = Spawner(random: random);
 
@@ -139,6 +152,10 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   final ProgressStore progress;
   final GameFeedback feedback;
   final OnlineLeaderboard online;
+  final RewardedAds ads;
+
+  /// The Supporter Pack, for the shop and Settings; null without a store.
+  final SupporterPack? pack;
   final Spawner spawner;
   final math.Random _rng;
 
@@ -244,6 +261,12 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   int _zoneCoins = 0;
   int _lastMilestone = 0;
   bool _usedSecondWind = false;
+
+  /// This climb's Second Wind video was watched to the end.
+  bool _secondWindEarned = false;
+
+  /// The game-over ×2 was given for this climb.
+  bool _coinsDoubled = false;
   Timer? _idleTicker;
 
   /// The finished run as saved, for its rank and a rename.
@@ -430,6 +453,8 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _coinsTowardBoost = 0;
     _coinsPicked = _closeCallCoins = _zoneCoins = 0;
     _usedSecondWind = false;
+    _secondWindEarned = false;
+    _coinsDoubled = false;
     _savedRun = null;
     secondWindOffer = null;
     _warp.reset();
@@ -1037,18 +1062,24 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
   /// Banked coins first, then the climb's.
   int get _balance => progress.value.coins + _unbankedCoins;
 
+  /// Supporters always get the offer; others when they can pay or watch.
   bool get _canOfferSecondWind =>
       !_usedSecondWind &&
       !inTutorial &&
       climbedMeters >= kSecondWindMinMeters &&
       progress.isLoaded &&
-      _balance >= kSecondWindCost;
+      (progress.value.supporter ||
+          _balance >= kSecondWindCost ||
+          ads.ready.value);
 
   void _offerSecondWind() {
+    final free = progress.value.supporter;
     secondWindOffer = SecondWindOffer(
       meters: climbedMeters,
       best: best,
       balance: _balance,
+      video: !free && ads.ready.value,
+      free: free,
     );
     _usedSecondWind = true;
     status.value = GameStatus.secondWind;
@@ -1056,15 +1087,19 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     pauseEngine();
   }
 
-  /// Pays for the Second Wind and carries on after a 3-2-1. False when
-  /// there is no offer open or it can't be paid.
+  /// Carries on after a 3-2-1: for free after the Second Wind video or for
+  /// a supporter, else paying its cost. False when there is no offer open
+  /// or it can't be paid.
   bool acceptSecondWind() {
     if (status.value != GameStatus.secondWind) return false;
-    final fromBank = math.min(kSecondWindCost, progress.value.coins);
-    final fromRun = kSecondWindCost - fromBank;
-    if (fromRun > _unbankedCoins) return false;
-    if (fromBank > 0 && !progress.spend(fromBank)) return false;
-    coins.value -= fromRun;
+    final free = _secondWindEarned || progress.value.supporter;
+    if (!free) {
+      final fromBank = math.min(kSecondWindCost, progress.value.coins);
+      final fromRun = kSecondWindCost - fromBank;
+      if (fromRun > _unbankedCoins) return false;
+      if (fromBank > 0 && !progress.spend(fromBank)) return false;
+      coins.value -= fromRun;
+    }
     overlays.remove(overlaySecondWind);
     _clearAroundClimber();
     _warp.reset();
@@ -1073,6 +1108,17 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     _startCountdown();
     resumeEngine();
     return true;
+  }
+
+  /// The Second Wind video, once per climb. When it is [VideoResult.earned]
+  /// the next [acceptSecondWind] is free.
+  Future<VideoResult> watchSecondWindVideo() async {
+    if (status.value != GameStatus.secondWind || _secondWindEarned) {
+      return VideoResult.failed;
+    }
+    final result = await watchVideo();
+    if (result == VideoResult.earned) _secondWindEarned = true;
+    return result;
   }
 
   void declineSecondWind() {
@@ -1148,6 +1194,49 @@ class LadderRushGame extends FlameGame with KeyboardEvents {
     // Nothing moves behind the game-over screen.
     pauseEngine();
     _savedRun = _saveRun(result);
+  }
+
+  // ------------------------------------------------------ rewarded videos
+
+  /// Plays a rewarded video with the world, its idle ticker and its sounds
+  /// stopped, and puts them back afterwards.
+  Future<VideoResult> watchVideo() async {
+    _stopIdle();
+    pauseEngine();
+    feedback.muted = true;
+    try {
+      return await ads.show();
+    } finally {
+      feedback.muted = false;
+      if (status.value == GameStatus.menu) _startIdle();
+    }
+  }
+
+  /// The game-over ×2 can be offered: the climb earned enough coins and
+  /// hasn't been doubled.
+  bool get canDoubleCoins {
+    final r = lastResult;
+    return status.value == GameStatus.gameOver &&
+        r != null &&
+        !_coinsDoubled &&
+        r.coins >= kDoubleCoinsMinCoins;
+  }
+
+  /// Banks the last climb's coins once more: after a video, or at once for
+  /// a supporter. Returns how it went; the coins are in on
+  /// [VideoResult.earned].
+  Future<VideoResult> doubleLastCoins() async {
+    final r = lastResult;
+    if (!canDoubleCoins || r == null) return VideoResult.failed;
+    final result = progress.value.supporter
+        ? VideoResult.earned
+        : await watchVideo();
+    if (result != VideoResult.earned || lastResult != r || _coinsDoubled) {
+      return result == VideoResult.earned ? VideoResult.failed : result;
+    }
+    _coinsDoubled = true;
+    progress.addCoins(r.coins);
+    return result;
   }
 
   /// Saves a finished run straight away, under the stored name, so it
