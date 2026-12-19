@@ -7,8 +7,6 @@ import 'package:ladder_rush/game/missions.dart';
 import 'package:ladder_rush/game/progress.dart';
 import 'package:ladder_rush/game/shop.dart';
 import 'package:ladder_rush/services/progress_repository.dart';
-import 'package:ladder_rush/services/score_repository.dart';
-import 'package:ladder_rush/ui/widgets.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
