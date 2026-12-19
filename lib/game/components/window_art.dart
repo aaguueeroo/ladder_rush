@@ -76,6 +76,44 @@ abstract final class WindowArt {
 
   static final _p = Paint();
 
+  // Every shape around the origin, built once: hazards draw a window
+  // every frame, so nothing is allocated while playing.
+  static final _glassBled = glass.inflate(_bleed);
+  static final _curtainLeft = Rect.fromLTWH(
+    glass.left,
+    glass.top,
+    _curtain,
+    glass.height,
+  );
+  static final _curtainRight = Rect.fromLTWH(
+    glass.right - _curtain,
+    glass.top,
+    _curtain,
+    glass.height,
+  );
+  static final _reflection = Path()
+    ..moveTo(glass.left, glass.top + 24)
+    ..lineTo(glass.left + 24, glass.top)
+    ..lineTo(glass.left + 36, glass.top)
+    ..lineTo(glass.left, glass.top + 36)
+    ..close();
+  static final _mullionV = Rect.fromCenter(
+    center: Offset.zero,
+    width: 3,
+    height: glass.height,
+  );
+  static final _mullionH = Rect.fromCenter(
+    center: Offset.zero,
+    width: glass.width,
+    height: 3,
+  );
+  static final _lintelStroke = lintel.inflate(1);
+  static final _sillStroke = sill.inflate(1);
+  static final _frameStrokeOuter = RRect.fromRectXY(frame.inflate(1), 0, 0);
+  static final _frameStrokeInner = RRect.fromRectXY(glass.deflate(1), 0, 0);
+  static final _frameOuter = RRect.fromRectXY(frame, 0, 0);
+  static final _frameInner = RRect.fromRectXY(glass, 0, 0);
+
   /// The pane at [centre]: dark with a reflection, or lit with [curtain]s
   /// on both sides, and the mullion cross.
   static void drawGlass(
@@ -84,38 +122,26 @@ abstract final class WindowArt {
     required bool lit,
     Color? curtain,
   }) {
-    final r = glass.shift(centre);
+    c
+      ..save()
+      ..translate(centre.dx, centre.dy);
     _p.color = lit ? Palette.glassLit : Palette.glassDark;
-    c.drawRect(r.inflate(_bleed), _p);
+    c.drawRect(_glassBled, _p);
     if (lit && curtain != null) {
       _p.color = curtain;
-      c.drawRect(Rect.fromLTWH(r.left, r.top, _curtain, r.height), _p);
-      c.drawRect(
-        Rect.fromLTWH(r.right - _curtain, r.top, _curtain, r.height),
-        _p,
-      );
+      c
+        ..drawRect(_curtainLeft, _p)
+        ..drawRect(_curtainRight, _p);
     }
     if (!lit) {
       _p.color = Palette.glassReflect;
-      c.drawPath(
-        Path()
-          ..moveTo(r.left, r.top + 24)
-          ..lineTo(r.left + 24, r.top)
-          ..lineTo(r.left + 36, r.top)
-          ..lineTo(r.left, r.top + 36)
-          ..close(),
-        _p,
-      );
+      c.drawPath(_reflection, _p);
     }
     _p.color = Palette.windowFrame;
-    c.drawRect(
-      Rect.fromCenter(center: r.center, width: 3, height: r.height),
-      _p,
-    );
-    c.drawRect(
-      Rect.fromCenter(center: r.center, width: r.width, height: 3),
-      _p,
-    );
+    c
+      ..drawRect(_mullionV, _p)
+      ..drawRect(_mullionH, _p)
+      ..restore();
   }
 
   /// The holds around the origin: the sill's shadow, the ink under-stroke
@@ -126,24 +152,16 @@ abstract final class WindowArt {
     if (!outlined) {
       _p.color = underStroke;
       c
-        ..drawRect(lintel.inflate(1), _p)
-        ..drawDRRect(
-          RRect.fromRectXY(frame.inflate(1), 0, 0),
-          RRect.fromRectXY(glass.deflate(1), 0, 0),
-          _p,
-        )
-        ..drawRect(sill.inflate(1), _p);
+        ..drawRect(_lintelStroke, _p)
+        ..drawDRRect(_frameStrokeOuter, _frameStrokeInner, _p)
+        ..drawRect(_sillStroke, _p);
     }
     _p.color = Palette.ledge;
     c
       ..drawRect(lintel, _p)
       ..drawRect(sill, _p);
     _p.color = Palette.windowFrame;
-    c.drawDRRect(
-      RRect.fromRectXY(frame, 0, 0),
-      RRect.fromRectXY(glass, 0, 0),
-      _p,
-    );
+    c.drawDRRect(_frameOuter, _frameInner, _p);
   }
 
   /// A whole window around the origin, as a hazard that sits in it draws
@@ -153,7 +171,7 @@ abstract final class WindowArt {
       drawGlass(c, Offset.zero, lit: true);
     } else {
       _p.color = room;
-      c.drawRect(glass.inflate(_bleed), _p);
+      c.drawRect(_glassBled, _p);
     }
     drawHolds(c, outlined: true);
   }

@@ -54,7 +54,7 @@ Flights never take input, never cover the climber's next floors for long, and st
 - Bare wall reads at a glance: the column's windows stop, the wall there is plain (no sill, no frame, no flower box) with a few cracks, and a small "jump" ↑ sign sits one floor below.
 - Hazards, pickups and the climber have the ink outline (`Palette.uiInk`); hazards also a soft drop shadow; decoration never does. The holds of the three climbing columns (sills and frames) get an ink under-stroke so they read at any speed and on every facade. No decorative flower boxes on a floor where a hazard is in the same column. The climber is drawn 1.15× bigger (hit box unchanged).
 
-**Game feel:** lane change leaves two dust puffs; jump squashes and stretches; a shield break throws the helmet off with a blue ring and "SAVED!"; the rocket shows speed lines and a slight zoom-out, and its flame flickers in the last 0.6 s; coins sparkle and the HUD coin chip bumps; "ROCKET!" banner when it fires. One banner at a time (queue), at 30% of the screen height.
+**Game feel:** lane change leaves two chalk puffs; jump squashes and stretches; a shield break throws the helmet off with a blue ring and "SAVED!"; the rocket shows speed lines and a slight zoom-out, and its flame flickers in the last 0.6 s; coins sparkle and the HUD coin chip bumps; "ROCKET!" banner when it fires. One banner at a time (queue), at 30% of the screen height.
 
 **Building zones:** the facade colour changes with the altitude zone (brick up to 400 m, sandstone `#D8B48A` to 900 m, glass office `#3E6A8A` to 1,600 m, night concrete `#6E7487` to 2,600 m, dark scaffold `#2A2F4A` above), alongside the sky.
 
