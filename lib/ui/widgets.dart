@@ -527,9 +527,23 @@ class SquareIconButton extends StatelessWidget {
     this.ink = Palette.uiInk,
     this.dot = false,
     this.footer,
+    this.sizedLike,
   }) : assert((icon == null) != (glyph == null));
 
   static const size = 72.0;
+
+  /// The widest label of the tile's row: every tile of the row sizes its
+  /// content as if its label were this one, so all labels scale the same.
+  final String? sizedLike;
+
+  /// Kept for the footer in every tile, so the content heights match.
+  static const _footerSlot = 7.0;
+
+  static const _labelStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w900,
+    height: 1.2,
+  );
 
   final IconData? icon;
 
@@ -561,28 +575,49 @@ class SquareIconButton extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              glyph ?? Icon(icon, size: 30, color: ink),
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: ink,
-                  height: 1.2,
+          child: SizedBox(
+            width: _labelWidth(context),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                glyph ?? Icon(icon, size: 30, color: ink),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: _labelStyle.copyWith(color: ink),
                 ),
-              ),
-              if (footer != null) ...[const SizedBox(height: 3), footer!],
-            ],
+                SizedBox(
+                  height: _footerSlot,
+                  child: footer == null
+                      ? null
+                      : Align(alignment: Alignment.bottomCenter, child: footer),
+                ),
+              ],
+            ),
           ),
         ),
       ),
       dot,
     ),
   );
+
+  /// The content's width: [sizedLike]'s label at this text size.
+  double _labelWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: sizedLike ?? label,
+        style: DefaultTextStyle.of(context).style.merge(_labelStyle),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return math.max(width, 30);
+  }
 }
 
 // ------------------------------------------------------------ surfaces

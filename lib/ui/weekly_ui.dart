@@ -251,10 +251,18 @@ Widget _flagTile(double size) => Container(
 /// The menu's WEEKLY tile: this week's tint and icon, the 3 goal pips,
 /// and a dot until the new week's dialog is opened.
 class WeeklyTile extends StatelessWidget {
-  const WeeklyTile({super.key, required this.game, required this.onTap});
+  const WeeklyTile({
+    super.key,
+    required this.game,
+    required this.onTap,
+    this.sizedLike,
+  });
 
   final LadderRushGame game;
   final VoidCallback onTap;
+
+  /// [SquareIconButton.sizedLike].
+  final String? sizedLike;
 
   @override
   Widget build(BuildContext context) {
@@ -266,6 +274,7 @@ class WeeklyTile extends StatelessWidget {
     return SquareIconButton(
       glyph: TwistGlyph(w.twist, size: 30),
       label: 'WEEKLY',
+      sizedLike: sizedLike,
       color: look.tint,
       ink: look.ink,
       semanticLabel:
@@ -388,8 +397,6 @@ class _WeeklyDialogState extends State<_WeeklyDialog> {
                     ),
                     Text(
                       copy.line,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,

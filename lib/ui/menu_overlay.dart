@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -83,10 +84,20 @@ class _MenuOverlayState extends State<MenuOverlay>
   /// The square buttons' gap: four 72 tiles fit an iPhone SE's 327.
   static const _tileGap = 12.0;
 
-  /// The weekly dialog, then maybe a weekly climb.
+  /// The tiles' widest label: all four labels are sized as this one.
+  static const _missionsLabel = 'MISSIONS';
+
+  /// The weekly dialog, then maybe a weekly climb. The menu steps aside
+  /// under it: the dialog stands where CLIMB! is.
   Future<void> _openWeekly() async {
-    if (await showWeeklyDialog(context, game) && mounted) {
+    _shown.reverse();
+    final climb = await showWeeklyDialog(context, game);
+    if (!mounted) return;
+    if (climb) {
       game.startRun(weekly: true);
+    } else if (game.status.value == GameStatus.menu &&
+        !game.trophiesOpen.value) {
+      _shown.forward();
     }
   }
 
@@ -219,8 +230,14 @@ class _MenuOverlayState extends State<MenuOverlay>
                   child: Column(
                     children: [
                       slide(0, _topBar(p, ready)),
-                      const SizedBox(height: 24),
-                      slide(-80, _title(p, ready ? best.data! : null)),
+                      const SizedBox(height: _titleGap),
+                      slide(
+                        -80,
+                        _fitAboveClimber(
+                          context,
+                          _title(p, ready ? best.data! : null),
+                        ),
+                      ),
                       const Spacer(),
                       slide(120, _bottom(p)),
                       const SizedBox(height: 24),
@@ -235,8 +252,33 @@ class _MenuOverlayState extends State<MenuOverlay>
     );
   }
 
+  static const _topBarHeight = 56.0;
+  static const _titleGap = 24.0;
+
+  /// Keeps the title, chips and next-zone pill above the climber's head:
+  /// at large text sizes they scale down instead of covering it.
+  Widget _fitAboveClimber(BuildContext context, Widget title) {
+    final headY = (game.playerScreenY - kPlayerHeight) * game.baseZoom;
+    final room =
+        headY -
+        MediaQuery.paddingOf(context).top -
+        _topBarHeight -
+        _titleGap -
+        12;
+    return LayoutBuilder(
+      builder: (_, c) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(room, 0)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: c.maxWidth, child: title),
+        ),
+      ),
+    );
+  }
+
   Widget _topBar(Progress p, bool ready) => SizedBox(
-    height: 56,
+    height: _topBarHeight,
     child: Row(
       children: [
         AnimatedOpacity(
@@ -381,11 +423,16 @@ class _MenuOverlayState extends State<MenuOverlay>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            WeeklyTile(game: game, onTap: _openWeekly),
+            WeeklyTile(
+              game: game,
+              onTap: _openWeekly,
+              sizedLike: _missionsLabel,
+            ),
             const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.storefront_rounded,
               label: 'SHOP',
+              sizedLike: _missionsLabel,
               semanticLabel: shopDot ? 'Shop, something new to buy' : 'Shop',
               dot: shopDot,
               onTap: _openShop,
@@ -393,7 +440,8 @@ class _MenuOverlayState extends State<MenuOverlay>
             const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.checklist_rounded,
-              label: 'MISSIONS',
+              label: _missionsLabel,
+              sizedLike: _missionsLabel,
               color: Palette.uiGold,
               semanticLabel: rankUp
                   ? 'Missions, rank up ready'
@@ -410,6 +458,7 @@ class _MenuOverlayState extends State<MenuOverlay>
             SquareIconButton(
               icon: Icons.emoji_events_rounded,
               label: 'SCORES',
+              sizedLike: _missionsLabel,
               semanticLabel: trophyDot ? 'Scores, new trophy' : 'Scores',
               dot: trophyDot,
               onTap: () => showLeaderboard(context, game),

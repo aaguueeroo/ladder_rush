@@ -409,12 +409,16 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
               semanticLabel: 'Back',
               onTap: () => Navigator.of(context).pop(),
             ),
+            // Scales down between the buttons, never touching them.
             Expanded(
-              child: Semantics(
-                header: true,
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: OutlinedText('TROPHIES', size: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Semantics(
+                  header: true,
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: OutlinedText('TROPHIES', size: 32),
+                  ),
                 ),
               ),
             ),
