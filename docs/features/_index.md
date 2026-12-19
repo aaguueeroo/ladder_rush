@@ -13,7 +13,12 @@ Every user-facing capability of Ladder Rush, grouped by area. Agents read this f
 
 ## progression
 
+- [[supporter-pack]]: one purchase: ad-free rewards, 2,000 coins, Gold Climber · `in-progress`
+
 ## shell
+
+- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `in-progress`
+- [[store-presence]]: icon, listing, screenshots, privacy policy · `in-progress`
 
 ## performance
 
