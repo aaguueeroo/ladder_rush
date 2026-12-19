@@ -98,7 +98,7 @@ Agility's description carries what its one number can't: quicker leaps and wider
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | Name label | always, under or on each button | {skill name} (Stamina, Strength, Agility, Income) | 8 |
-| Level | always | Lv {n} (Lv 0 … Lv 9) | 5 |
+| Level | always | Lv {n} (Lv 0 … Lv 10; at 10 the price strip says MAX) | 5 |
 | Price | levels 0–9 | (coin icon) {price} (120, 1,250) | 7 |
 | Price, can't afford | levels 0–9, coins short | (coin icon) {price}, dimmed | 7 |
 | Max chip | level 10 | MAX | 4 |
