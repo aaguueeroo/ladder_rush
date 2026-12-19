@@ -412,10 +412,7 @@ class _UpgradeCardState extends State<_UpgradeCard> {
                   details,
                   const SizedBox(width: 12),
                   // One width for every price and MAX, so cards line up.
-                  SizedBox(
-                    width: _actionWidth,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: action),
-                  ),
+                  SizedBox(width: _actionWidth, child: action),
                 ],
               ),
       ),
@@ -423,8 +420,9 @@ class _UpgradeCardState extends State<_UpgradeCard> {
   }
 }
 
-/// The buy button's width beside an upgrade's text: fits "6,000".
-const _actionWidth = 132.0;
+/// The buy button's width beside an upgrade's text; a longer price scales
+/// down inside it (ChunkyButton fits its label).
+const _actionWidth = 120.0;
 
 /// Past this text size a card puts its button under the text.
 bool _large(BuildContext context) =>
@@ -478,6 +476,7 @@ class _MaxChip extends StatelessWidget {
     ),
     child: const Text(
       'MAX',
+      textAlign: TextAlign.center,
       style: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w900,
@@ -691,7 +690,9 @@ double _nameScale(BuildContext context, BoxConstraints box) {
     widest = math.max(widest, painter.width);
     painter.dispose();
   }
-  return widest <= box.maxWidth ? 1 : box.maxWidth / widest;
+  // A hair of room, so rounding never pushes the longest over.
+  final room = box.maxWidth - 1;
+  return widest <= room ? 1 : room / widest;
 }
 
 class _ClimberCard extends StatelessWidget {
@@ -766,6 +767,8 @@ class _ClimberCard extends StatelessWidget {
             builder: (context, box) => Text(
               c.name,
               maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
               style: _nameStyle.copyWith(
                 fontSize: _nameStyle.fontSize! * _nameScale(context, box),
               ),
