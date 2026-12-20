@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-19
 ---
 
@@ -1036,3 +1036,75 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
   Not tuned: Stage 2 sits on the targets; Stage 2's Sky Palace (1,000 m, the first with every hazard) is the hard wall. Stage 3 is quicker on purpose (founder's decision): the Spare helmet from clearing Stage 2 forgives a hit every climb, and the gear doing its job is the reward. Without it, Stage 3 takes 56 climbs. Retune `kStage*` in `config.dart` only if real players say otherwise.
 - **The Weekly Climb keeps its layouts:** the rocket always works there at the levels bought, the Spare helmet and Glider apply as everywhere, and none of it draws a random number (the fingerprint test). A locked Rocket turns a rocket power-up into a helmet with the same draw, so building layouts don't shift either.
 - Related: [[climbing-run]], [[zone-hazards]], [[menu]], [[game-over-and-retry]], [[weekly-climb]], [[missions-and-rank]], [[achievements]], [[leaderboards]].
+
+![Stage reward card, the Rocket, COLLECT on screen](buildings-and-stages-screens/11-reward-card-collect-visible-17e.png)
+
+Stage reward card, the Rocket, COLLECT on screen. iPhone 17e, iOS simulator.
+
+![Stage reward card](buildings-and-stages-screens/12-reward-card-collect-visible-pro-max.png)
+
+Stage reward card. iPhone 17 Pro Max, iOS simulator.
+
+![Sky Palace cleared, Stage 2 up next](buildings-and-stages-screens/13-cleared-sky-palace-stage2-teaser.png)
+
+Sky Palace cleared, Stage 2 up next. iPhone 17e, iOS simulator.
+
+![City map welcome to Stage 2, Autumn](buildings-and-stages-screens/14-stage2-map-welcome-autumn.png)
+
+City map welcome to Stage 2, Autumn. iPhone 17e, iOS simulator.
+
+![Menu on Stage 2 after closing the app on the reward card](buildings-and-stages-screens/15-menu-stage2-autumn-after-kill.png)
+
+Menu on Stage 2 after closing the app on the reward card. iPhone 17e, iOS simulator.
+
+![GEAR tab with locked cards](buildings-and-stages-screens/16-shop-gear-locked-cards.png)
+
+GEAR tab with locked cards. iPhone 17e, iOS simulator.
+
+![GEAR tab, the Rocket owned and NEW](buildings-and-stages-screens/17-shop-gear-rocket-owned-new.png)
+
+GEAR tab, the Rocket owned and NEW. iPhone 17e, iOS simulator.
+
+![Winter, the Spare helmet toast](buildings-and-stages-screens/18-winter-spare-helmet-toast.png)
+
+Winter, the Spare helmet toast. iPhone 17e, iOS simulator.
+
+![Winter climb with the helmet badge and icicles](buildings-and-stages-screens/19-winter-climb-helmet-badge-icicles.png)
+
+Winter climb with the helmet badge and icicles. iPhone 17e, iOS simulator.
+
+![Menu on Stage 3, Winter](buildings-and-stages-screens/20-menu-winter-stage3.png)
+
+Menu on Stage 3, Winter. iPhone 17e, iOS simulator.
+
+![Rainy night climb, Stage 4](buildings-and-stages-screens/21-rainy-night-climb-stage4.png)
+
+Rainy night climb, Stage 4. iPhone 17e, iOS simulator.
+
+![Menu on Stage 4, Rainy night](buildings-and-stages-screens/22-menu-rainy-night-stage4.png)
+
+Menu on Stage 4, Rainy night. iPhone 17e, iOS simulator.
+
+![Office Tower cleared on Stage 4](buildings-and-stages-screens/23-office-tower-cleared-stage4.png)
+
+Office Tower cleared on Stage 4. iPhone 17e, iOS simulator.
+
+![Stage 1 climb, no Rocket meter](buildings-and-stages-screens/24-stage1-climb-no-rocket-meter.png)
+
+Stage 1 climb, no Rocket meter. iPhone 17e, iOS simulator.
+
+![Weekly Climb on Stage 1 with the Rocket meter](buildings-and-stages-screens/25-weekly-climb-stage1-rocket-meter.png)
+
+Weekly Climb on Stage 1 with the Rocket meter. iPhone 17e, iOS simulator.
+
+![Tutorial row 5, coins fill the grip](buildings-and-stages-screens/26-tutorial-grip-row-gold-ring.png)
+
+Tutorial row 5, coins fill the grip. iPhone 17e, iOS simulator.
+
+![Scores, MY BEST rows with building and stage](buildings-and-stages-screens/27-scores-three-line-rows-17e.png)
+
+Scores, MY BEST rows with building and stage. iPhone 17e, iOS simulator.
+
+![Stage reward card at the largest text size](buildings-and-stages-screens/28-reward-card-largest-text-17e.png)
+
+Stage reward card at the largest text size. iPhone 17e, iOS simulator.
