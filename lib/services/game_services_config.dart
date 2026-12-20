@@ -20,6 +20,12 @@ abstract final class GameServicesConfig {
   static const iosWeeklyLeaderboardId = '';
   static const androidWeeklyLeaderboardId = '';
 
+  /// Optional: the "Buildings Cleared" leaderboard, every building cleared
+  /// across all stages ((stage − 1) × 5 + the buildings cleared in it).
+  /// Empty: nothing is sent.
+  static const iosBuildingsLeaderboardId = '';
+  static const androidBuildingsLeaderboardId = '';
+
   /// Achievement IDs per trophy (App Store Connect > Game Center >
   /// Achievements; Play Console > Play Games Services > Achievements, the
   /// "in total" ones as incremental with the trophy's goal as steps).

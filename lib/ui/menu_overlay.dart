@@ -10,8 +10,10 @@ import '../services/ad_service.dart';
 import 'city_map.dart';
 import 'daily_reward_popup.dart';
 import 'design.dart';
+import 'gear_copy.dart';
 import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
+import 'season_copy.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
 import 'skills_row.dart';
@@ -44,6 +46,10 @@ class _MenuOverlayState extends State<MenuOverlay>
 
   /// Free unlocks already announced in this session.
   static final _toasted = <String>{};
+
+  /// A save from before stages loaded with Stage 1 cleared.
+  static final _stageClearedOnLoad =
+      'Stage 1 cleared! ${gearLook(Gear.rocket).name} unlocked';
 
   ParkourRushGame get game => widget.game;
 
@@ -176,9 +182,13 @@ class _MenuOverlayState extends State<MenuOverlay>
         Toast.show(context, '${climberById(id).name} unlocked!');
       }
     }
+    if (p.stageClearUntold) {
+      Toast.show(context, _stageClearedOnLoad);
+      game.progress.markStageClearTold();
+    }
     // Once after the update, before the daily reward: what past progress
     // already earned.
-    if (!p.trophiesBackfilled) {
+    if (p.needsBackfill) {
       final best = await _best;
       if (!mounted) return;
       // The coins are banked now and fly in on COLLECT; the chip keeps
@@ -505,25 +515,21 @@ class _BuildingButton extends StatelessWidget {
   final Progress progress;
   final VoidCallback onTap;
 
-  /// "Apartment Block · best 62%", and how the screen reader says it.
+  /// "Apartment Block · best 62%" (under "Stage 2"), and how the screen
+  /// reader says the whole line.
   static ({String text, String spoken}) lineOf(Progress p) {
     final b = p.building;
     final best = p.bestOn(p.buildingIndex);
-    if (p.stageCleared) {
-      return (
-        text: '${b.name} · Stage ${p.stage} cleared',
-        spoken: '${b.name}, Stage ${p.stage} cleared',
-      );
-    }
+    final stage = 'Stage ${p.stage}';
     if (best > 0) {
       return (
         text: '${b.name} · best ${b.percentOf(best)}%',
-        spoken: '${b.name}, best ${b.percentOf(best)} percent',
+        spoken: '$stage, ${b.name}, best ${b.percentOf(best)} percent',
       );
     }
     return (
       text: '${b.name} · roof at ${b.roofMeters}m',
-      spoken: '${b.name}, roof at ${b.roofMeters} meters',
+      spoken: '$stage, ${b.name}, roof at ${b.roofMeters} meters',
     );
   }
 
@@ -531,10 +537,11 @@ class _BuildingButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = progress;
     final line = lineOf(p);
-    final dot = p.mapClearPending;
+    final dot = p.mapClearPending || p.mapWelcomePending;
     final map =
-        'City map, Stage ${p.stage}, ${p.buildingsCleared} of '
+        'City map, ${stageSpoken(p.stage)}, ${p.buildingsCleared} of '
         '${p.stageDef.length} buildings cleared';
+    final cream = bodyTextStyle.copyWith(color: Palette.uiCream);
     return Semantics(
       button: true,
       label: '${line.spoken}. $map${dot ? ', something new' : ''}',
@@ -546,7 +553,7 @@ class _BuildingButton extends StatelessWidget {
           duration: Motion.press,
           transform: Matrix4.translationValues(0, down ? 2 : 0, 0),
           constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: Palette.uiInk.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(12),
@@ -555,11 +562,26 @@ class _BuildingButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
-                child: Text(
-                  line.text,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: bodyTextStyle.copyWith(color: Palette.uiCream),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Stage ${p.stage}',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: cream.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: Palette.uiCream.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    Text(
+                      line.text,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: cream,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),

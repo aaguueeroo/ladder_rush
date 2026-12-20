@@ -109,7 +109,10 @@ class _PauseOverlayState extends State<PauseOverlay>
                       ),
                     ),
                     const SizedBox(height: 16),
-                    MissionsWell(missions: game.missions),
+                    MissionsWell(
+                      missions: game.missions,
+                      building: game.progress.value.building.name,
+                    ),
                     const SizedBox(height: 20),
                     ChunkyButton(
                       label: 'RESUME',

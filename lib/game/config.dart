@@ -141,6 +141,10 @@ const double kGripMetersPerCoin = 1.0;
 /// Below this share the grip is low: the bar pulses, GRIP LOW.
 const double kGripLowShare = 0.2;
 
+/// The tutorial's coin row starts the (frozen) grip here, so its coins
+/// visibly fill it.
+const double kTutorialGripShare = 0.5;
+
 /// The slip when the grip runs out, before the fall (seconds).
 const double kGripSlipTime = 0.6;
 
@@ -261,6 +265,56 @@ const double kHudFadeTime = 0.15;
 /// Where the camera holds the climber on the rooftop (share of the screen
 /// height from the top).
 const double kRoofPlayerScreenFraction = 0.60;
+
+// -------------------------------------------------------------- stages
+
+/// Each stage after the first makes the roofs this share of Stage 1's
+/// taller, up to [kStageHeightCap] times, rounded to [kStageHeightRound]
+/// meters.
+const double kStageHeightStep = 0.25;
+const double kStageHeightCap = 2.5;
+const int kStageHeightRound = 5;
+
+/// Each stage after the first adds this to the difficulty at the foot and
+/// at the roof (each capped at 1).
+const double kStagePaceStep = 0.08;
+
+/// Once a building's pace is 1 at its foot, each further stage climbs
+/// this much faster (up to [kMaxClimbSpeed]).
+const double kStageTopSpeedStep = 0.03;
+
+/// Skill prices grow by this share of Stage 1's per stage after the first.
+const double kStageSkillPriceStep = 0.5;
+
+/// Space junk joins the buildings from this index (the Grand Hotel) from
+/// this stage on.
+const int kSpaceJunkFromStage = 2;
+const int kSpaceJunkFromBuilding = 3;
+
+/// The stage reward's coins for Stages 1, 2 and 3; then this times the
+/// stage (with a stage badge).
+const List<int> kStageRewardCoins = [1000, 2000, 3000];
+const int kStageBadgeCoinsPerStage = 1000;
+
+// ----------------------------------------------------------------- gear
+
+/// The Glider's second glide costs this.
+const int kGliderLevel2Cost = 6000;
+
+/// The Glider's levels: glides a climb.
+const int kGliderMaxLevel = 2;
+
+/// The glide (seconds from the hit): the wing opens, the climber glides
+/// and grabs the wall again, then is invulnerable for
+/// [kGlideInvulnerableTime].
+const double kGlideHitStopTime = 0.08;
+const double kGlideWingTime = 0.15;
+const double kGlideTime = 0.7;
+const double kGlideFoldTime = 0.85;
+const double kGlideInvulnerableTime = 1.5;
+
+/// The world's speed during the glide eases to this share and back.
+const double kGlideSlowShare = 0.4;
 
 // --------------------------------------------------- close calls, combo
 
@@ -568,6 +622,12 @@ const double kMissionScaleCap = 4;
 const int kRankUpCoinsPerRank = 100;
 const int kRankUpMaxCoins = 1000;
 
+/// "Clear {n} buildings in total" asks at most this many.
+const int kBuildingsMissionCap = 5;
+
+/// "Reach 75% of the {building}": the share of its roof, in percent.
+const int kThreeQuartersPercent = 75;
+
 // --------------------------------------------------------- daily reward
 
 /// Coins for each day of the 7-day streak.
@@ -605,6 +665,10 @@ const int kDebugStartMeters = int.fromEnvironment('START_METERS');
 /// Debug builds climb this building (0 to 4) instead of the current one:
 /// `flutter run --dart-define=BUILDING=3`. -1: the current one.
 const int kDebugBuilding = int.fromEnvironment('BUILDING', defaultValue: -1);
+
+/// Debug builds make this stage the current one, as if the stages before
+/// it were cleared: `flutter run --dart-define=STAGE=2`. 0: as saved.
+const int kDebugStage = int.fromEnvironment('STAGE');
 
 // ------------------------------------------------------- monetization
 

@@ -289,6 +289,10 @@ class Building extends Component with HasGameReference<ParkourRushGame> {
       if (art.streaks.isNotEmpty) {
         _drawSprite(canvas, art.streaks[_hash(f, 7) % art.streaks.length]);
       }
+      if (art.sideDecor.isNotEmpty &&
+          _hash(f, 11) % art.style.sideDecorEvery == 0) {
+        _drawSprite(canvas, art.sideDecor[_hash(f, 13) % art.sideDecor.length]);
+      }
       final bare = _bitsAt(_bareLanes, f, firstFloor);
       final broken = _bitsAt(_brokenLanes, f, firstFloor);
       for (var l = 0; l < kLaneCount; l++) {

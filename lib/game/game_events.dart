@@ -26,6 +26,8 @@ sealed class GameEvent {
     MissionCompleted() ||
     HazardHintShown() ||
     GripLow() ||
+    SpareHelmetOn() ||
+    Glided() ||
     WeeklyStarted() => 0,
   };
 }
@@ -54,6 +56,21 @@ class RoofReached extends GameEvent {
   const RoofReached(this.coins);
 
   final int coins;
+}
+
+/// The Spare helmet went on at the climb's start; [firstTime]: the first
+/// climb since it was unlocked (its one-time toast).
+class SpareHelmetOn extends GameEvent {
+  const SpareHelmetOn({required this.firstTime});
+
+  final bool firstTime;
+}
+
+/// The Glider turned a hit into a glide; [left] glides remain.
+class Glided extends GameEvent {
+  const Glided(this.left);
+
+  final int left;
 }
 
 /// Passed the best height in this climb.
@@ -95,9 +112,12 @@ class GripLow extends GameEvent {
 
 /// A mission finished mid-climb ("Mission complete!").
 class MissionCompleted extends GameEvent {
-  const MissionCompleted(this.mission);
+  const MissionCompleted(this.mission, {this.building = ''});
 
   final Mission mission;
+
+  /// The building climbed, for "Reach 75% of the {building}".
+  final String building;
 }
 
 /// The tutorial was finished (not skipped): "You're ready!" and coins.

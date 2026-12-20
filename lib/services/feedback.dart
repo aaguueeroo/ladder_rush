@@ -35,6 +35,10 @@ enum Sfx {
   /// A hand on a sill, once per hand-over-hand cycle.
   climbTap('climb_tap', priority: SfxPriority.movement, varied: true),
   helmetGet('helmet_get'),
+
+  /// The Glider's wing opening on a hit that would end the climb: the
+  /// leap's whoosh, never dropped for the voices.
+  glide('leap', priority: SfxPriority.danger, varied: true),
   helmetBreak('helmet_break', priority: SfxPriority.danger),
   magnet('magnet'),
   magnetEnd('magnet_end'),

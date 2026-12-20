@@ -24,24 +24,62 @@ import 'facade_art.dart';
 abstract class BuildingLook {
   const BuildingLook();
 
-  static BuildingLook of(BuildingStyle style) => switch (style) {
-    BuildingStyle.cornerHouse => const _CornerHouse(),
-    BuildingStyle.apartmentBlock => const _ApartmentBlock(),
-    BuildingStyle.officeTower => const _OfficeTower(),
-    BuildingStyle.grandHotel => const _GrandHotel(),
-    BuildingStyle.skyPalace => const _SkyPalace(),
+  /// [style]'s own look; in a [season], with that season's details of
+  /// this building (the pumpkin, the snowman...). The season's wall,
+  /// sky and the decoration every building shares are [SeasonalLook]'s.
+  /// One instance each, kept for the app's life (its pictures are
+  /// recorded once).
+  static BuildingLook of(
+    BuildingStyle style, [
+    Season season = Season.summer,
+  ]) => _instances[slot(style, season)] ??= switch (style) {
+    BuildingStyle.cornerHouse => _CornerHouse(season),
+    BuildingStyle.apartmentBlock => _ApartmentBlock(season),
+    BuildingStyle.officeTower => _OfficeTower(season),
+    BuildingStyle.grandHotel => _GrandHotel(season),
+    BuildingStyle.skyPalace => _SkyPalace(season),
   };
+  static final _instances = List<BuildingLook?>.filled(slots, null);
+
+  /// The looks are kept in fixed tables by style and season, so a lookup
+  /// builds no key.
+  static final slots = BuildingStyle.values.length * Season.values.length;
+  static int slot(BuildingStyle style, Season season) =>
+      style.index * Season.values.length + season.index;
+
+  /// The season this look is drawn in.
+  Season get season;
 
   FacadeStyle get facade;
 
-  /// The sky for the whole climb: [top, bottom].
-  List<Color> get sky;
+  /// The building's place in its stage.
+  BuildingStyle get style;
 
-  /// How much dusk dims the wall and lights the windows: 0 to 1.
-  double get night => 0;
+  /// The sky for the whole climb: [top, bottom]; in a season, the
+  /// season's (each building its own, the same on a rainy night).
+  List<Color> get sky => switch (season) {
+    Season.summer => summerSky,
+    Season.autumn => Palette.skyAutumn[style.index],
+    Season.winter => Palette.skyWinter[style.index],
+    Season.rainyNight => Palette.skyRainNight,
+  };
+  List<Color> get summerSky;
 
-  /// Stars over the sky (the margins and above the roof).
-  bool get stars => false;
+  /// How much dusk dims the wall and lights the windows: 0 to 1. A rainy
+  /// night is darker, the Sky Palace's darkest.
+  double get night => season != Season.rainyNight
+      ? summerNight
+      : style == BuildingStyle.values.last
+      ? _rainNightLast
+      : _rainNight;
+  double get summerNight => 0;
+  static const _rainNight = 0.6;
+  static const _rainNightLast = 0.8;
+
+  /// Stars over the sky (the margins and above the roof); none on an
+  /// overcast rainy night.
+  bool get stars => season != Season.rainyNight && summerStars;
+  bool get summerStars => false;
 
   /// Where the climber stands on the rooftop, above the roof line, per
   /// column.
@@ -99,6 +137,29 @@ abstract class BuildingLook {
   void moveRooftopBehind(Canvas c, double t, {required bool still}) {}
   void drawRooftop(Canvas c);
   void moveRooftop(Canvas c, double t, {required bool still}) {}
+
+  // The building's own season details, drawn over the season's shared
+  // decoration ([SeasonalLook]); nothing in Summer.
+
+  void drawStreetDetails(Canvas c) {}
+  void drawRooftopDetails(Canvas c) {}
+
+  /// Over the ground floor, in floor space.
+  void drawGroundDetails(Canvas c) {}
+
+  /// The flower box in this season, if the building's own differs from
+  /// the shared one.
+  void Function(Canvas, Offset)? get seasonFlowerBox => null;
+
+  bool get _wet => season == Season.rainyNight;
+
+  /// False for a sloped roof: the season's rooftop snow, leaves and
+  /// puddles are for flat ones (a gable gets its own snow).
+  bool get flatRoof => true;
+
+  /// The rainy night's puddles on the sidewalk, (centre x, width), clear
+  /// of the street's props.
+  List<(double, double)> get puddles => const [(90, 50), (300, 64)];
 
   _LookPictures get _pictures => _cache[this] ??= _LookPictures();
   static final _cache = Expando<_LookPictures>();
@@ -171,14 +232,24 @@ final _joints = () {
   return path;
 }();
 
-/// The sidewalk and the road, with the centre dashes or a plaza's joints.
-void _pavement(Canvas c, {bool dashes = true, bool joints = false}) {
+/// The sidewalk and the road (wet on a rainy night), with the centre
+/// dashes or a plaza's joints.
+void _pavement(
+  Canvas c, {
+  required bool wet,
+  bool dashes = true,
+  bool joints = false,
+}) {
   _fill(
     c,
     const Rect.fromLTRB(-20, 0, kDesignWidth + 20, 36),
     Palette.sidewalk,
   );
-  _fill(c, const Rect.fromLTRB(-20, 36, kDesignWidth + 20, 2000), Palette.road);
+  _fill(
+    c,
+    const Rect.fromLTRB(-20, 36, kDesignWidth + 20, 2000),
+    wet ? Palette.roadWet : Palette.road,
+  );
   if (joints) {
     _p.color = Palette.brickLine;
     c.drawPath(_joints, _p);
@@ -258,6 +329,101 @@ void _revolvingDoor(Canvas c, Color glass, Color bars, int count) {
   }
 }
 
+// ------------------------------------------------- season details
+
+/// A lit thing's reflection on a wet road or roof: a `glassLit` strip at
+/// 20%, 8 wide, 24 long from [y], broken in three.
+void _reflection(Canvas c, double x, double y) {
+  for (var i = 0; i < 3; i++) {
+    _fill(c, Rect.fromLTWH(x - 4, y + i * 9, 8, 6), _reflectionColour);
+  }
+}
+
+final _reflectionColour = Palette.glassLit.withAlpha(51);
+
+/// A 4-tall snow cap on a prop's top edge, from [left] to [right] at [y].
+void _snowCap(Canvas c, double left, double right, double y) => _rrect(
+  c,
+  Rect.fromLTRB(left - 1, y - 4, right + 1, y + 1),
+  2,
+  Palette.snow,
+);
+
+/// Snow on the top third of a round shrub or canopy circle.
+void _snowTop(Canvas c, double x, double y, double radius) {
+  c
+    ..save()
+    ..clipRect(
+      Rect.fromLTRB(x - radius, y - radius, x + radius, y - radius / 3),
+    );
+  _circle(c, x, y, radius, Palette.snow);
+  c.restore();
+}
+
+/// Snow [depth] deep along [slopes], inside [roof].
+void _snowOnSlopes(Canvas c, Path roof, Path slopes, double depth) {
+  _stroke
+    ..color = Palette.snow
+    ..strokeWidth = depth * 2;
+  c
+    ..save()
+    ..clipPath(roof)
+    ..drawPath(slopes, _stroke)
+    ..restore();
+}
+
+/// A string of bulbs (r 2, every 14, four colours in turn, no glow).
+void _bulbString(Canvas c, double from, double to, double y) {
+  var i = 0;
+  for (var x = from; x <= to; x += 14, i++) {
+    _circle(c, x, y, 2, _bulbColours[i % _bulbColours.length]);
+  }
+}
+
+const _bulbColours = [
+  Palette.curtainA,
+  Palette.curtainB,
+  Palette.glassLit,
+  Palette.warning,
+];
+
+/// A far skyline [shape] in [colour]: in Winter a 3-tall snow line along
+/// every top; on a rainy night [windows] (or, without them, windows laid
+/// over [blocks]) lit at 40%, else [windows] in [windowPaint].
+void _skyline(
+  Canvas c,
+  Season season,
+  Path shape,
+  Color colour, {
+  Path? windows,
+  Paint? windowPaint,
+  Path? rainWindows,
+}) {
+  if (season == Season.winter) {
+    _p.color = Palette.snow;
+    c
+      ..drawPath(shape, _p)
+      ..save()
+      ..clipRect(const Rect.fromLTRB(-40, -2000, kDesignWidth + 40, 0))
+      ..translate(0, 3);
+  }
+  _p.color = colour;
+  c.drawPath(shape, _p);
+  if (season == Season.winter) c.restore();
+  final lit = season == Season.rainyNight ? (rainWindows ?? windows) : windows;
+  if (lit == null) return;
+  c
+    ..save()
+    ..clipPath(shape)
+    ..drawPath(
+      lit,
+      season == Season.rainyNight ? _rainWindowPaint : windowPaint!,
+    )
+    ..restore();
+}
+
+final _rainWindowPaint = Paint()..color = Palette.glassLit.withAlpha(102);
+
 /// Text laid out once, for the rooftop signs.
 TextPainter _sign(String text, double size, Color color, {double stroke = 0}) {
   final style = TextStyle(
@@ -323,7 +489,10 @@ Path _blockWindows(
 // ------------------------------------------------------- 1. Corner House
 
 class _CornerHouse extends BuildingLook {
-  const _CornerHouse();
+  const _CornerHouse(this.season);
+
+  @override
+  final Season season;
 
   static final _facade = FacadeStyle(
     colors: FacadeColors.of(Palette.facadePlaster),
@@ -345,10 +514,16 @@ class _CornerHouse extends BuildingLook {
   FacadeStyle get facade => _facade;
 
   @override
-  List<Color> get sky => Palette.skyMorning;
+  BuildingStyle get style => BuildingStyle.cornerHouse;
+
+  @override
+  List<Color> get summerSky => Palette.skyMorning;
 
   @override
   List<double> get standHeights => const [44, 88, 44];
+
+  @override
+  bool get flatRoof => false;
 
   static void _box(Canvas c, Offset o) {
     _fill(c, FacadeArt.boxRect.shift(o), Palette.woodTrim);
@@ -448,19 +623,49 @@ class _CornerHouse extends BuildingLook {
     ..moveTo(0, 0)
     ..quadraticBezierTo(10, 2, 9, -8);
 
+  /// The tree's canopy: (x, y, radius), and its colours in the season.
+  static const _canopy = [
+    (-4.0, -70.0, 30.0),
+    (18.0, -88.0, 22.0),
+    (-14.0, -98.0, 18.0),
+  ];
+
+  List<Color> get _canopyColours => switch (season) {
+    Season.autumn => const [
+      Palette.leafOrange,
+      Palette.leafRust,
+      Palette.leafGold,
+    ],
+    Season.winter => const [
+      Palette.plantDark,
+      Palette.plantDark,
+      Palette.plantDark,
+    ],
+    _ => const [Palette.plant, Palette.plantDark, Palette.plant],
+  };
+
+  /// On a rainy night the cat sits under the porch roof, on the step.
+  double get _catShift => _wet ? 200.0 - 330 : 0;
+
   @override
   void drawStreet(Canvas c) {
-    _pavement(c, dashes: false);
+    _pavement(c, wet: _wet, dashes: false);
     // The tree, mostly in the sky margin.
     _fill(c, const Rect.fromLTRB(2, -44, 12, 0), Palette.door);
-    _circle(c, -4, -70, 30, Palette.plant);
-    _circle(c, 18, -88, 22, Palette.plantDark);
-    _circle(c, -14, -98, 18, Palette.plant);
+    final colours = _canopyColours;
+    for (var i = 0; i < _canopy.length; i++) {
+      final (x, y, r) = _canopy[i];
+      _circle(c, x, y, r, colours[i]);
+    }
     _p.color = Palette.trimWhite;
     c.drawPath(_fence, _p);
     // The cat on the fence; every 4 s its tail flicks.
     _p.color = Palette.uiInk;
-    c.drawPath(_catBody, _p);
+    c
+      ..save()
+      ..translate(_catShift, 0)
+      ..drawPath(_catBody, _p)
+      ..restore();
   }
 
   @override
@@ -472,15 +677,107 @@ class _CornerHouse extends BuildingLook {
     _stroke
       ..color = Palette.uiInk
       ..strokeWidth = 2;
+    final dx = _catShift;
     c
       ..save()
-      ..translate(337, 14)
+      ..translate(337 + dx, 14)
       ..rotate(-flick)
       ..drawPath(_catTail, _stroke)
       ..restore();
-    _circle(c, 332.5, 2.5, 1.2, Palette.glassLit);
-    _circle(c, 335.5, 2.5, 1.2, Palette.glassLit);
+    _circle(c, 332.5 + dx, 2.5, 1.2, Palette.glassLit);
+    _circle(c, 335.5 + dx, 2.5, 1.2, Palette.glassLit);
   }
+
+  /// Where the porch lamp hangs on a rainy night: the door's left.
+  static double get _lampX => FacadeFrame.door.left - 10;
+
+  @override
+  void drawStreetDetails(Canvas c) {
+    switch (season) {
+      case Season.autumn:
+        // A pumpkin beside the door.
+        _p.color = Palette.leafOrange;
+        c
+          ..drawOval(const Rect.fromLTRB(132, 0, 146, 14), _p)
+          ..drawOval(const Rect.fromLTRB(138, 0, 152, 14), _p);
+        _fill(c, const Rect.fromLTRB(140.5, -4, 143.5, 0), Palette.plantDark);
+      case Season.winter:
+        for (final (a, b) in const [(-20.0, 160.0), (240.0, 420.0)]) {
+          _snowCap(c, a, b, 18);
+        }
+        for (final (x, y, r) in _canopy) {
+          _snowTop(c, x, y, r);
+        }
+      case Season.rainyNight:
+        _reflection(c, _lampX, 40);
+      case Season.summer:
+        break;
+    }
+  }
+
+  /// The porch roof over the door, in floor space.
+  static final _porch = () {
+    final x = FacadeFrame.door.center.dx;
+    const top = FacadeFrame.top;
+    return (
+      roof: Path()
+        ..moveTo(x - 38, top + 58)
+        ..lineTo(x + 38, top + 58)
+        ..lineTo(x, top + 40)
+        ..close(),
+      slopes: Path()
+        ..moveTo(x - 38, top + 58)
+        ..lineTo(x, top + 40)
+        ..lineTo(x + 38, top + 58),
+    );
+  }();
+
+  @override
+  void drawGroundDetails(Canvas c) {
+    const top = FacadeFrame.top;
+    final x = FacadeFrame.door.center.dx;
+    switch (season) {
+      case Season.autumn:
+        SeasonalLook._drift(c, x + 16, top + 54);
+      case Season.winter:
+        _snowOnSlopes(c, _porch.roof, _porch.slopes, 5);
+      case Season.rainyNight:
+        _circle(c, _lampX, top + 70, 14, _glow30);
+        _circle(c, _lampX, top + 70, 4, Palette.glassLit);
+      case Season.summer:
+        break;
+    }
+  }
+
+  static final _glow30 = Palette.glassLit.withAlpha(77);
+
+  static final _gable = Path()
+    ..moveTo(4, -8)
+    ..lineTo(200, -88)
+    ..lineTo(396, -8);
+
+  @override
+  void drawRooftopDetails(Canvas c) {
+    if (season != Season.winter) return;
+    _snowOnSlopes(c, _tiles, _gable, 10);
+    _snowCap(c, 292, 332, -148);
+    _bulbString(c, 10, 390, -4);
+  }
+
+  /// Windows for the far roofs on a rainy night, inside their shapes.
+  static final _farWindows = _blockWindows(
+    const [
+      Rect.fromLTRB(-30, -46, 80, 0),
+      Rect.fromLTRB(310, -50, 430, 0),
+      Rect.fromLTRB(150, -30, 250, 0),
+      Rect.fromLTRB(74, -36, 118, 0),
+      Rect.fromLTRB(278, -28, 314, 0),
+    ],
+    2,
+    0.4,
+    4,
+    5,
+  );
 
   static final _tiles = Path()
     ..moveTo(4, -8)
@@ -520,10 +817,8 @@ class _CornerHouse extends BuildingLook {
     ..addOval(Rect.fromCircle(center: const Offset(296, -10), radius: 18));
 
   @override
-  void drawSkyline(Canvas c) {
-    _p.color = skylineColor;
-    c.drawPath(_farRoofs, _p);
-  }
+  void drawSkyline(Canvas c) =>
+      _skyline(c, season, _farRoofs, skylineColor, rainWindows: _farWindows);
 
   @override
   void drawRooftop(Canvas c) {
@@ -570,7 +865,10 @@ class _CornerHouse extends BuildingLook {
 // ---------------------------------------------------- 2. Apartment Block
 
 class _ApartmentBlock extends BuildingLook {
-  const _ApartmentBlock();
+  const _ApartmentBlock(this.season);
+
+  @override
+  final Season season;
 
   static const _facade = FacadeStyle(
     colors: FacadeColors.brick,
@@ -581,22 +879,83 @@ class _ApartmentBlock extends BuildingLook {
   FacadeStyle get facade => _facade;
 
   @override
-  List<Color> get sky => Palette.skyDay;
+  BuildingStyle get style => BuildingStyle.apartmentBlock;
+
+  @override
+  List<Color> get summerSky => Palette.skyDay;
 
   @override
   List<double> get standHeights => const [26, 26, 26];
 
   @override
+  List<(double, double)> get puddles => const [(140, 50), (210, 40)];
+
+  @override
   void drawStreet(Canvas c) {
-    _pavement(c);
+    _pavement(c, wet: _wet);
     // The bus shelter.
     _fill(c, const Rect.fromLTRB(28, -36, 92, 8), Palette.glassReflect);
+    // Lit on a rainy night.
+    if (_wet) _fill(c, const Rect.fromLTRB(28, -36, 92, 8), _shelterLit);
     _fill(c, const Rect.fromLTRB(24, -42, 96, -36), Palette.bracket);
     _fill(c, const Rect.fromLTRB(24, -36, 27, _sidewalkFeet), Palette.bracket);
     _fill(c, const Rect.fromLTRB(93, -36, 96, _sidewalkFeet), Palette.bracket);
     _fill(c, const Rect.fromLTRB(40, 10, 80, 14), Palette.balconyFloor);
     _car(c, 250, Palette.awningA);
   }
+
+  static final _shelterLit = Palette.glassLit.withAlpha(77);
+
+  @override
+  void drawStreetDetails(Canvas c) {
+    switch (season) {
+      case Season.autumn:
+        SeasonalLook._drift(c, 60, -42);
+      case Season.winter:
+        _snowCap(c, 24, 96, -42);
+        _snowCap(c, 275, 345, 18);
+      case Season.rainyNight:
+        _reflection(c, 60, 40);
+      case Season.summer:
+        break;
+    }
+  }
+
+  static final _tankSlopes = Path()
+    ..moveTo(262, -130)
+    ..lineTo(300, -150)
+    ..lineTo(338, -130);
+
+  @override
+  void drawRooftopDetails(Canvas c) {
+    switch (season) {
+      case Season.autumn:
+        for (final (x, y, turn) in const [
+          (284.0, -136.0, 0.4),
+          (300.0, -144.0, -0.3),
+          (318.0, -135.0, 0.7),
+        ]) {
+          SeasonalLook._leafAt(c, x, y, turn, Palette.leafRust);
+        }
+      case Season.winter:
+        _snowOnSlopes(c, _tankTop, _tankSlopes, 5);
+        // A snowman on the roof.
+        _circle(c, 190, -36, 10, Palette.snow);
+        _circle(c, 190, -53, 7, Palette.snow);
+        _circle(c, 187.5, -55, 1, Palette.uiInk);
+        _circle(c, 192.5, -55, 1, Palette.uiInk);
+        _p.color = Palette.warning;
+        c.drawPath(_nose, _p);
+      case Season.rainyNight || Season.summer:
+        break;
+    }
+  }
+
+  static final _nose = Path()
+    ..moveTo(190, -53.5)
+    ..lineTo(194, -52)
+    ..lineTo(190, -50.5)
+    ..close();
 
   static final _courses = () {
     final path = Path();
@@ -618,12 +977,14 @@ class _ApartmentBlock extends BuildingLook {
   static final _windowPaint = Paint()..color = Palette.glassLit.withAlpha(102);
 
   @override
-  void drawSkyline(Canvas c) {
-    _p.color = skylineColor;
-    c
-      ..drawPath(_blocksPath, _p)
-      ..drawPath(_windows, _windowPaint);
-  }
+  void drawSkyline(Canvas c) => _skyline(
+    c,
+    season,
+    _blocksPath,
+    skylineColor,
+    windows: _windows,
+    windowPaint: _windowPaint,
+  );
 
   static const _pieces = [
     Palette.curtainA,
@@ -668,9 +1029,10 @@ class _ApartmentBlock extends BuildingLook {
     c.drawPath(_line, _stroke);
   }
 
-  /// What hangs on the laundry line, swaying.
+  /// What hangs on the laundry line, swaying; taken in on a rainy night.
   @override
   void moveRooftop(Canvas c, double t, {required bool still}) {
+    if (_wet) return;
     for (var i = 0; i < _pieces.length; i++) {
       final x = 66.0 + i * 27;
       final sag = 8 * (1 - math.pow((x - 106.5) / 65, 2).toDouble());
@@ -700,7 +1062,10 @@ class _ApartmentBlock extends BuildingLook {
 // ------------------------------------------------------- 3. Office Tower
 
 class _OfficeTower extends BuildingLook {
-  const _OfficeTower();
+  const _OfficeTower(this.season);
+
+  @override
+  final Season season;
 
   static final _facade = FacadeStyle(
     colors: FacadeColors.of(Palette.facadeGlass, pillar: Palette.steel),
@@ -723,10 +1088,16 @@ class _OfficeTower extends BuildingLook {
   FacadeStyle get facade => _facade;
 
   @override
-  List<Color> get sky => Palette.skyAfternoon;
+  BuildingStyle get style => BuildingStyle.officeTower;
+
+  @override
+  List<Color> get summerSky => Palette.skyAfternoon;
 
   @override
   List<double> get standHeights => const [20, 20, 20];
+
+  @override
+  List<(double, double)> get puddles => const [(180, 50), (240, 30)];
 
   static void _lobby(Canvas c) {
     const top = FacadeFrame.top;
@@ -752,7 +1123,7 @@ class _OfficeTower extends BuildingLook {
 
   @override
   void drawStreet(Canvas c) {
-    _pavement(c, joints: true);
+    _pavement(c, wet: _wet, joints: true);
     // The taxi.
     _car(c, 20, Palette.warning);
     _fill(c, const Rect.fromLTRB(20, 47, 140, 53), Palette.uiCream);
@@ -765,8 +1136,53 @@ class _OfficeTower extends BuildingLook {
       const Rect.fromLTRB(270, 8, 370, _sidewalkFeet),
       Palette.facadeConcrete,
     );
-    for (final x in const [295.0, 320.0, 345.0]) {
-      _circle(c, x, 4, 10, Palette.plant);
+    for (var i = 0; i < _shrubs.length; i++) {
+      _circle(c, _shrubs[i], 4, 10, switch (season) {
+        Season.autumn => i.isEven ? Palette.leafRust : Palette.leafOrange,
+        _ => Palette.plant,
+      });
+    }
+  }
+
+  static const _shrubs = [295.0, 320.0, 345.0];
+
+  @override
+  void drawStreetDetails(Canvas c) {
+    switch (season) {
+      case Season.autumn:
+        SeasonalLook._leafAt(c, 282, 9, 0.5, Palette.leafGold);
+        SeasonalLook._leafAt(c, 358, 10, -0.4, Palette.leafRust);
+      case Season.winter:
+        _snowCap(c, 270, 370, 8);
+        for (final x in _shrubs) {
+          _snowTop(c, x, 4, 10);
+        }
+        _snowCap(c, 45, 115, 18);
+        _snowCap(c, 72, 88, 10);
+      case Season.rainyNight:
+        // The lobby's lit glass on the plaza.
+        for (final r in [...FacadeFrame.shopWindows, FacadeFrame.door]) {
+          _reflection(c, r.center.dx, 40);
+        }
+      case Season.summer:
+        break;
+    }
+  }
+
+  @override
+  void drawGroundDetails(Canvas c) {
+    if (season == Season.winter) _snowCap(c, _l, _r, FacadeFrame.top + 40);
+  }
+
+  @override
+  void drawRooftopDetails(Canvas c) {
+    switch (season) {
+      case Season.winter:
+        _snowCap(c, _l, _r, -20);
+      case Season.rainyNight:
+        _reflection(c, 300, -18);
+      case Season.autumn || Season.summer:
+        break;
     }
   }
 
@@ -782,12 +1198,14 @@ class _OfficeTower extends BuildingLook {
   static final _windowPaint = Paint()..color = Palette.glassCold.withAlpha(128);
 
   @override
-  void drawSkyline(Canvas c) {
-    _p.color = skylineColor;
-    c
-      ..drawPath(_towersPath, _p)
-      ..drawPath(_windows, _windowPaint);
-  }
+  void drawSkyline(Canvas c) => _skyline(
+    c,
+    season,
+    _towersPath,
+    skylineColor,
+    windows: _windows,
+    windowPaint: _windowPaint,
+  );
 
   /// The mast's legs and its X-bracing every 30.
   static final _mast = () {
@@ -856,7 +1274,10 @@ class _OfficeTower extends BuildingLook {
 // -------------------------------------------------------- 4. Grand Hotel
 
 class _GrandHotel extends BuildingLook {
-  const _GrandHotel();
+  const _GrandHotel(this.season);
+
+  @override
+  final Season season;
 
   static final _facade = FacadeStyle(
     colors: FacadeColors.of(Palette.facadeSandstone),
@@ -876,18 +1297,83 @@ class _GrandHotel extends BuildingLook {
   FacadeStyle get facade => _facade;
 
   @override
-  List<Color> get sky => Palette.skySunset;
+  BuildingStyle get style => BuildingStyle.grandHotel;
 
   @override
-  double get night => 0.25;
+  List<Color> get summerSky => Palette.skySunset;
+
+  @override
+  double get summerNight => 0.25;
 
   @override
   List<double> get standHeights => const [24, 24, 24];
 
-  static void _planter(Canvas c, Offset o) {
+  static void _planter(Canvas c, Offset o) =>
+      _planterIn(c, o, Palette.plantDark);
+
+  static void _planterIn(Canvas c, Offset o, Color topiary) {
     _fill(c, FacadeArt.boxRect.shift(o), Palette.sandstoneDeep);
     for (final x in const [-14.0, 0.0, 14.0]) {
-      _circle(c, o.dx + x, o.dy - 4, 7, Palette.plantDark);
+      _circle(c, o.dx + x, o.dy - 4, 7, topiary);
+    }
+  }
+
+  @override
+  void Function(Canvas, Offset)? get seasonFlowerBox => switch (season) {
+    Season.autumn => (c, o) => _planterIn(c, o, Palette.leafGold),
+    Season.winter => (c, o) {
+      _planter(c, o);
+      _berries(c, o);
+    },
+    _ => null,
+  };
+
+  @override
+  void drawStreetDetails(Canvas c) {
+    switch (season) {
+      case Season.autumn:
+        for (final (x, y, turn) in const [
+          (176.0, 8.0, 0.5),
+          (175.0, 26.0, -0.6),
+          (224.0, 14.0, -0.4),
+          (225.0, 30.0, 0.8),
+        ]) {
+          SeasonalLook._leafAt(c, x, y, turn, Palette.leafGold);
+        }
+      case Season.rainyNight:
+        for (final x in [
+          40.0,
+          360.0,
+          for (final r in [...FacadeFrame.shopWindows, FacadeFrame.door])
+            r.center.dx,
+        ]) {
+          _reflection(c, x, 40);
+        }
+      case Season.winter || Season.summer:
+        break;
+    }
+  }
+
+  @override
+  void drawGroundDetails(Canvas c) {
+    if (season != Season.winter) return;
+    const top = FacadeFrame.top;
+    _snowCap(c, 140, 260, top + 28);
+    _bulbString(c, 136, 264, top + 56.5);
+  }
+
+  @override
+  void drawRooftopDetails(Canvas c) {
+    switch (season) {
+      case Season.winter:
+        _snowCap(c, _l, _r, -24);
+        _snowCap(c, _board.left, _board.right, _board.top);
+      case Season.rainyNight:
+        for (final x in const [140.0, 200.0, 260.0]) {
+          _reflection(c, x, -20);
+        }
+      case Season.autumn || Season.summer:
+        break;
     }
   }
 
@@ -933,7 +1419,7 @@ class _GrandHotel extends BuildingLook {
 
   @override
   void drawStreet(Canvas c) {
-    _pavement(c);
+    _pavement(c, wet: _wet);
     _fill(c, const Rect.fromLTRB(172, 0, 228, 36), Palette.hotelRed);
     _fill(c, const Rect.fromLTRB(172, 0, 174, 36), Palette.trimGold);
     _fill(c, const Rect.fromLTRB(226, 0, 228, 36), Palette.trimGold);
@@ -950,11 +1436,11 @@ class _GrandHotel extends BuildingLook {
     return path;
   }();
 
+  static final _rainWindows = _blockWindows(_towers, 32, 0.4, 4, 5);
+
   @override
-  void drawSkyline(Canvas c) {
-    _p.color = skylineColor;
-    c.drawPath(_towersPath, _p);
-  }
+  void drawSkyline(Canvas c) =>
+      _skyline(c, season, _towersPath, skylineColor, rainWindows: _rainWindows);
 
   static final _balusters = () {
     final path = Path();
@@ -1047,7 +1533,8 @@ class _GrandHotel extends BuildingLook {
       final b = _bulbs[i];
       _circle(c, b.dx, b.dy, 2.5, i % 3 == step ? _dimBulb : Palette.glassLit);
     }
-    final wave = still ? 0.0 : t * 1.2 * 2 * math.pi;
+    // On a rainy night the flag hangs.
+    final wave = still || _wet ? 0.0 : t * 1.2 * 2 * math.pi;
     _flag
       ..reset()
       ..moveTo(351.5, -144);
@@ -1066,7 +1553,10 @@ class _GrandHotel extends BuildingLook {
 // --------------------------------------------------------- 5. Sky Palace
 
 class _SkyPalace extends BuildingLook {
-  const _SkyPalace();
+  const _SkyPalace(this.season);
+
+  @override
+  final Season season;
 
   static final _facade = FacadeStyle(
     colors: FacadeColors.of(Palette.facadePalace, pillar: Palette.marble),
@@ -1093,20 +1583,26 @@ class _SkyPalace extends BuildingLook {
   FacadeStyle get facade => _facade;
 
   @override
-  List<Color> get sky => Palette.skyDusk;
+  BuildingStyle get style => BuildingStyle.skyPalace;
 
   @override
-  double get night => 0.7;
+  List<Color> get summerSky => Palette.skyDusk;
 
   @override
-  bool get stars => true;
+  double get summerNight => 0.7;
+
+  @override
+  bool get summerStars => true;
 
   @override
   List<double> get standHeights => const [18, 18, 18];
 
-  static void _planter(Canvas c, Offset o) {
+  static void _planter(Canvas c, Offset o) =>
+      _planterIn(c, o, Palette.plantDark);
+
+  static void _planterIn(Canvas c, Offset o, Color cone) {
     _fill(c, FacadeArt.boxRect.shift(o), Palette.marble);
-    _p.color = Palette.plantDark;
+    _p.color = cone;
     for (final x in const [-10.0, 10.0]) {
       c.drawPath(
         Path()
@@ -1118,6 +1614,16 @@ class _SkyPalace extends BuildingLook {
       );
     }
   }
+
+  @override
+  void Function(Canvas, Offset)? get seasonFlowerBox => switch (season) {
+    Season.autumn => (c, o) => _planterIn(c, o, Palette.leafRust),
+    Season.winter => (c, o) {
+      _planter(c, o);
+      _berries(c, o);
+    },
+    _ => null,
+  };
 
   static void _ground(Canvas c) {
     const top = FacadeFrame.top;
@@ -1143,7 +1649,7 @@ class _SkyPalace extends BuildingLook {
 
   @override
   void drawStreet(Canvas c) {
-    _pavement(c, joints: true);
+    _pavement(c, wet: _wet, joints: true);
     _lampPost(c, 40);
     _lampPost(c, 360);
     for (var x = 0.0; x <= kDesignWidth; x += 40) {
@@ -1159,6 +1665,9 @@ class _SkyPalace extends BuildingLook {
     return Offset(-10 + r.nextDouble() * 420, -4 - r.nextDouble() * 22);
   }, growable: false);
 
+  static final _band = Path()
+    ..addRect(const Rect.fromLTRB(-20, -30, kDesignWidth + 20, 0));
+
   @override
   void drawSkyline(Canvas c) {
     _fill(
@@ -1166,7 +1675,56 @@ class _SkyPalace extends BuildingLook {
       const Rect.fromLTRB(-20, -50, kDesignWidth + 20, -30),
       sky[1].withAlpha(153),
     );
-    _fill(c, const Rect.fromLTRB(-20, -30, kDesignWidth + 20, 0), skylineColor);
+    _skyline(c, season, _band, skylineColor);
+  }
+
+  @override
+  void drawStreetDetails(Canvas c) {
+    if (!_wet) return;
+    for (final x in const [40.0, 360.0]) {
+      _reflection(c, x, 40);
+    }
+    for (var x = 0.0; x <= kDesignWidth; x += 40) {
+      _reflection(c, x, 44);
+    }
+  }
+
+  @override
+  void drawRooftopDetails(Canvas c) {
+    switch (season) {
+      case Season.winter:
+        _snowCap(c, 40, 200, -88);
+      case Season.rainyNight:
+        _reflection(c, 120, -16);
+      case Season.autumn || Season.summer:
+        break;
+    }
+  }
+
+  /// Rain rings on the pool: a unit ring, scaled as it grows.
+  static const _ring = Rect.fromLTRB(-0.5, -1.5, 0.5, 1.5);
+  static final _ringPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1
+    ..color = Palette.rainSheen;
+  static const _ringTime = 0.8;
+  static const _ringWidth = 20.0;
+
+  /// Two rings at a time, each growing 0 → 20 wide over 0.8 s, at a new
+  /// place on the pool each time.
+  void _rainRings(Canvas c, double t) {
+    for (var i = 0; i < 2; i++) {
+      final phase = t / _ringTime + i / 2;
+      final n = phase.floor();
+      final k = phase - n;
+      final x = 244 + (n * 37 + i * 53) % 128;
+      c
+        ..save()
+        ..translate(x.toDouble(), -48)
+        ..scale(math.max(k * _ringWidth, 0.01), 1)
+        ..drawOval(_ring, _ringPaint)
+        ..restore();
+    }
   }
 
   static final _moon = Path.combine(
@@ -1216,11 +1774,20 @@ class _SkyPalace extends BuildingLook {
     _rrect(c, const Rect.fromLTRB(100, -76, 140, -46), 4, Palette.uiInk);
     _p.color = Palette.uiCream;
     c.drawPath(_h, _p);
-    // The infinity pool.
+    // The infinity pool; frozen in Winter (no overflow).
+    final frozen = season == Season.winter;
     _fill(c, const Rect.fromLTRB(230, -54, _r, -18), Palette.glassTinted);
-    _fill(c, const Rect.fromLTRB(230, -54, _r, -18), _poolGlass);
-    _fill(c, const Rect.fromLTRB(_r - 3, -18, _r, 2), Palette.pool);
+    _fill(
+      c,
+      const Rect.fromLTRB(230, -54, _r, -18),
+      frozen ? _ice : _poolGlass,
+    );
+    if (!frozen) {
+      _fill(c, const Rect.fromLTRB(_r - 3, -18, _r, 2), Palette.pool);
+    }
   }
+
+  static final _ice = Palette.ice.withAlpha(179);
 
   /// The helipad's lights swapping, and the pool's surface rippling.
   @override
@@ -1230,6 +1797,8 @@ class _SkyPalace extends BuildingLook {
     for (var x = 48.0; x <= 192; x += 16, i++) {
       if (still || i % 2 == swap) _circle(c, x, -78, 2.5, Palette.warning);
     }
+    if (season == Season.winter) return;
+    if (_wet && !still) _rainRings(c, t);
     final scroll = still ? 0.0 : t * 20;
     _surface
       ..reset()
@@ -1241,5 +1810,302 @@ class _SkyPalace extends BuildingLook {
       ..color = Palette.uiCream
       ..strokeWidth = 2;
     c.drawPath(_surface, _stroke);
+  }
+}
+
+// ------------------------------------------------------------ seasons
+
+/// Two red berries on a winter flower box, centred on [o].
+void _berries(Canvas c, Offset o) {
+  _circle(c, o.dx - 6, o.dy - 2, 1.5, Palette.hotelRed);
+  _circle(c, o.dx + 8, o.dy - 1, 1.5, Palette.hotelRed);
+}
+
+/// A [Season] laid over a building's look (buildings-and-stages spec,
+/// Seasons): the shapes, ground floor, rooftop and props stay; the wall's
+/// colour, the sky, the night and the season's decoration change. The
+/// holds, the cornice and the hazards are never touched. Summer is the
+/// look itself.
+class SeasonalLook extends BuildingLook {
+  SeasonalLook._(this.base, this.season) : facade = _seasonFacade(base, season);
+
+  /// [style]'s look in [season]: one instance each, kept for the app's
+  /// life (its pictures are recorded once).
+  static BuildingLook of(BuildingStyle style, Season season) {
+    if (season == Season.summer) return BuildingLook.of(style);
+    return _looks[BuildingLook.slot(style, season)] ??= SeasonalLook._(
+      BuildingLook.of(style, season),
+      season,
+    );
+  }
+
+  static final _looks = List<SeasonalLook?>.filled(BuildingLook.slots, null);
+
+  final BuildingLook base;
+  @override
+  final Season season;
+
+  @override
+  final FacadeStyle facade;
+
+  @override
+  BuildingStyle get style => base.style;
+
+  @override
+  List<Color> get summerSky => base.summerSky;
+
+  @override
+  double get summerNight => base.summerNight;
+
+  @override
+  bool get summerStars => base.summerStars;
+
+  @override
+  List<double> get standHeights => base.standHeights;
+
+  /// The wall's colour lerped toward the season's tint; a pillar colour
+  /// of the look's own (steel, marble) is kept.
+  static FacadeColors _wall(FacadeColors c, Season s) {
+    final (tint, share) = switch (s) {
+      Season.summer => (Palette.uiInk, 0.0),
+      Season.autumn => (Palette.autumnTint, 0.12),
+      Season.winter => (Palette.winterTint, 0.15),
+      Season.rainyNight => (Palette.rainTint, 0.25),
+    };
+    final facade = Color.lerp(c.facade, tint, share)!;
+    final derived = FacadeColors.of(c.facade);
+    final ownPillar = c.pillar != derived.pillar ? c.pillar : null;
+    return FacadeColors.of(facade, pillar: ownPillar);
+  }
+
+  static FacadeStyle _seasonFacade(BuildingLook base, Season s) {
+    final f = base.facade;
+    final glass = base is _OfficeTower || base is _SkyPalace;
+    final box = f.flowerBox;
+    return f.inSeason(
+      colors: _wall(f.colors, s),
+      sideDecor: switch (s) {
+        Season.autumn => glass ? _caughtLeaf : _ivy,
+        Season.winter => _icicles,
+        _ => _sheen,
+      },
+      sideDecorEvery: switch (s) {
+        Season.autumn => glass ? 4 : 3,
+        _ => 2,
+      },
+      sideDecorOnPillars: s == Season.autumn && !glass,
+      groundDetails: base.drawGroundDetails,
+      flowerBox: box == null
+          ? null
+          : base.seasonFlowerBox ??
+                switch (s) {
+                  Season.autumn => (c, o) {
+                    box(c, o);
+                    _plants(c, o, _leafColours);
+                  },
+                  Season.winter => (c, o) {
+                    box(c, o);
+                    _plants(c, o, const [Palette.plantDark]);
+                    _circle(c, o.dx - 6, o.dy - 2, 1.5, Palette.hotelRed);
+                    _circle(c, o.dx + 8, o.dy - 1, 1.5, Palette.hotelRed);
+                  },
+                  _ => box,
+                },
+    );
+  }
+
+  static const _leafColours = [
+    Palette.leafOrange,
+    Palette.leafRust,
+    Palette.leafGold,
+  ];
+
+  /// The season's plants over a flower box's, in the same circles.
+  static void _plants(Canvas c, Offset o, List<Color> colours) {
+    var i = 0;
+    for (
+      var x = -FacadeArt.boxWidth / 2 + 6;
+      x < FacadeArt.boxWidth / 2;
+      x += 12, i++
+    ) {
+      _circle(c, o.dx + x, o.dy, 6.5, colours[i % colours.length]);
+    }
+  }
+
+  /// The leaf: an almond 7 × 4, centred on the origin.
+  static final leaf = Path()
+    ..moveTo(-3.5, 0)
+    ..quadraticBezierTo(0, -4, 3.5, 0)
+    ..quadraticBezierTo(0, 4, -3.5, 0)
+    ..close();
+
+  static void _leafAt(Canvas c, double x, double y, double turn, Color colour) {
+    _p.color = colour;
+    c
+      ..save()
+      ..translate(x, y)
+      ..rotate(turn)
+      ..drawPath(leaf, _p)
+      ..restore();
+  }
+
+  /// Autumn: ivy up the pillar (the span's middle), six leaves on a stem
+  /// inside its 18 width.
+  static void _ivy(Canvas c, Rect span) {
+    final x = span.center.dx;
+    _fill(
+      c,
+      Rect.fromLTRB(x - 0.75, span.top + 20, x + 0.75, span.bottom),
+      Palette.woodTrim,
+    );
+    for (var i = 0; i < 6; i++) {
+      final y = span.bottom - 8 - i * 14;
+      final side = i.isEven ? -1.0 : 1.0;
+      _leafAt(
+        c,
+        x + side * 4,
+        y,
+        side * 0.6,
+        i.isEven ? Palette.leafRust : Palette.leafOrange,
+      );
+    }
+  }
+
+  /// Autumn on glass walls: a leaf caught on the wall's edge.
+  static void _caughtLeaf(Canvas c, Rect span) =>
+      _leafAt(c, span.center.dx, span.top + 60, 0.5, Palette.leafOrange);
+
+  /// Winter: three icicles under the cornice, centred in the span.
+  static void _icicles(Canvas c, Rect span) {
+    _p.color = Palette.ice.withAlpha(204);
+    final x = span.center.dx;
+    final top = span.top + 4;
+    for (final (dx, length) in const [(-5.0, 6.0), (0.0, 12.0), (5.0, 8.0)]) {
+      c.drawPath(
+        Path()
+          ..moveTo(x + dx - 1.5, top)
+          ..lineTo(x + dx + 1.5, top)
+          ..lineTo(x + dx, top + length)
+          ..close(),
+        _p,
+      );
+    }
+  }
+
+  /// Rainy night: two wet streaks and three drops under the cornice.
+  static void _sheen(Canvas c, Rect span) {
+    final x = span.center.dx;
+    _fill(c, Rect.fromLTWH(x - 6, span.top + 20, 1.5, 40), Palette.rainSheen);
+    _fill(c, Rect.fromLTWH(x + 4, span.top + 12, 1, 64), Palette.rainSheen);
+    final drop = Palette.rainStreak.withAlpha(153);
+    for (final dx in const [-6.0, 0.0, 6.0]) {
+      _circle(c, x + dx, span.top + 6, 1.5, drop);
+    }
+  }
+
+  @override
+  void drawStreet(Canvas c) {
+    base.drawStreet(c);
+    switch (season) {
+      case Season.autumn:
+        for (final x in const [30.0, 150.0, 262.0, 368.0]) {
+          _drift(c, x, 34);
+        }
+        for (final (x, y) in const [
+          (60.0, 52.0),
+          (210.0, 96.0),
+          (330.0, 70.0),
+        ]) {
+          _leafAt(c, x, y, 0.4, Palette.leafRust);
+        }
+      case Season.winter:
+        _snowBand(c, -20, kDesignWidth + 20, 0);
+      case Season.rainyNight:
+        for (final (i, (x, width)) in base.puddles.indexed) {
+          _puddle(c, x, 22 + 4.0 * i, width);
+        }
+      case Season.summer:
+        break;
+    }
+    base.drawStreetDetails(c);
+  }
+
+  @override
+  void moveStreet(Canvas c, double t, {required bool still}) =>
+      base.moveStreet(c, t, still: still);
+
+  @override
+  void drawFrieze(Canvas c, double height) => base.drawFrieze(c, height);
+
+  @override
+  void drawSkyline(Canvas c) => base.drawSkyline(c);
+
+  @override
+  void drawRooftopBehind(Canvas c) => base.drawRooftopBehind(c);
+
+  @override
+  void moveRooftopBehind(Canvas c, double t, {required bool still}) =>
+      base.moveRooftopBehind(c, t, still: still);
+
+  @override
+  void drawRooftop(Canvas c) {
+    base.drawRooftop(c);
+    // On every column's standing surface, if it is flat.
+    for (var l = 0; l < (base.flatRoof ? kLaneCount : 0); l++) {
+      final x = laneX(l.toDouble());
+      final y = -standHeight(l);
+      switch (season) {
+        case Season.autumn:
+          _drift(c, x - 20, y);
+          _leafAt(c, x + 22, y - 2, -0.5, Palette.leafGold);
+        case Season.winter:
+          _snowBand(c, x - 56, x + 56, y - 6);
+        case Season.rainyNight:
+          _puddle(c, x + 10, y - 3, 44);
+        case Season.summer:
+          break;
+      }
+    }
+    base.drawRooftopDetails(c);
+  }
+
+  @override
+  void moveRooftop(Canvas c, double t, {required bool still}) =>
+      base.moveRooftop(c, t, still: still);
+
+  /// Five leaves in a low heap, 24 wide, 6 tall, standing on [y].
+  static void _drift(Canvas c, double x, double y) {
+    for (var i = 0; i < 5; i++) {
+      _leafAt(
+        c,
+        x - 10 + i * 5,
+        y - 2 - (i == 2 ? 2 : 0),
+        (i - 2) * 0.4,
+        _leafColours[i % 3],
+      );
+    }
+  }
+
+  /// A band of snow about 6 tall from [y], its back edge a soft
+  /// scallop, with its shade line under it.
+  static void _snowBand(Canvas c, double from, double to, double y) {
+    _fill(c, Rect.fromLTRB(from, y + 3, to, y + 6), Palette.snow);
+    for (var x = from + 4; x < to; x += 8) {
+      _circle(c, x, y + 3, 3, Palette.snow);
+    }
+    _fill(c, Rect.fromLTRB(from, y + 6, to, y + 8), Palette.snowShade);
+  }
+
+  /// A flat puddle [width] wide centred on ([x], [y]), with a sheen across
+  /// its back third.
+  static void _puddle(Canvas c, double x, double y, double width) {
+    final r = Rect.fromCenter(center: Offset(x, y), width: width, height: 6);
+    _p.color = Palette.puddle;
+    c.drawOval(r, _p);
+    _fill(
+      c,
+      Rect.fromLTWH(r.left + width * 0.25, r.top + 1, width * 0.5, 1),
+      Palette.rainSheen,
+    );
   }
 }

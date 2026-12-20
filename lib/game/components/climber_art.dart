@@ -27,6 +27,10 @@ enum ClimberPose {
   /// Out of grip: one hand up on the hold, the other arm and both legs
   /// dangling.
   hang,
+
+  /// Under the Glider's wing: both hands up on its bar, legs together
+  /// trailing.
+  glide,
 }
 
 /// Draws a climber in any [ClimberLook], seen from behind, flat against
@@ -144,6 +148,8 @@ class ClimberArt {
         _set(-18, -40, 18, -40, -9, 28, 9, 28);
       case ClimberPose.hang:
         _set(-10, -40, 14, 4, -6, 30, 6, 30);
+      case ClimberPose.glide:
+        _set(-12, -38, 12, -38, -4, 30, 4, 30);
     }
   }
 

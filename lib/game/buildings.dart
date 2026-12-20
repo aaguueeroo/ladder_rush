@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'config.dart';
 import 'zone_hazards.dart';
 
@@ -8,7 +10,10 @@ enum BuildingHazard {
   cradle(ZoneHazard.cradle),
   gust(ZoneHazard.gust),
   neonSign(ZoneHazard.neonSign),
-  powerLine(ZoneHazard.powerLine);
+  powerLine(ZoneHazard.powerLine),
+
+  /// From Stage 2, on the Grand Hotel and the Sky Palace.
+  spaceJunk(ZoneHazard.spaceJunk);
 
   const BuildingHazard(this.zoneHazard);
 
@@ -39,6 +44,8 @@ class BuildingDef {
     required this.newHazards,
     required this.style,
     this.longestGap = 1,
+    this.stage = 1,
+    this.speedFactor = 1,
   });
 
   /// Title case: it is a name ("Clear the Corner House first").
@@ -61,6 +68,17 @@ class BuildingDef {
   /// The longest bare-wall gap, in floors: 1 is the usual gap; longer ones
   /// come from [kNewHazardFrom] of its height, so each climb starts calm.
   final int longestGap;
+
+  /// The stage it belongs to: its roof bonus and milestone coins are
+  /// multiplied by it.
+  final int stage;
+
+  /// The season it is climbed in.
+  Season get season => Season.of(stage);
+
+  /// Its climbing speed is multiplied by this (once its pace is 1
+  /// throughout, each later stage climbs a little faster).
+  final double speedFactor;
 
   /// The longest gap that can be placed at [meters].
   int longestGapAt(double meters) =>
@@ -94,12 +112,27 @@ class BuildingDef {
       meters >= roofMeters ? 0 : roofMeters - meters;
 }
 
-/// A run of buildings climbed one after the other.
+/// The look laid over the five buildings, by stage (Stage 1 is Summer).
+enum Season {
+  summer,
+  autumn,
+  winter,
+  rainyNight;
+
+  /// Stage 1 is Summer; then Autumn, Winter and Rainy night in turn.
+  static Season of(int stage) =>
+      stage <= 1 ? summer : const [autumn, winter, rainyNight][(stage - 2) % 3];
+}
+
+/// The five buildings climbed one after the other, in a season.
 class StageDef {
   const StageDef({required this.number, required this.buildings});
 
+  /// From 1.
   final int number;
   final List<BuildingDef> buildings;
+
+  Season get season => Season.of(number);
 
   int get length => buildings.length;
   BuildingDef get last => buildings.last;
@@ -109,86 +142,101 @@ class StageDef {
       index + 1 < buildings.length ? buildings[index + 1] : null;
 }
 
-/// Stage 1: from a small house in a quiet street to a luxury skyscraper.
-final kStage1 = StageDef(
-  number: 1,
-  buildings: [
-    _building(
-      0,
-      name: 'Corner House',
-      flavour: 'A quiet street and a sleepy cat.',
-      hazards: const [],
-      newHazards: const {},
-      style: BuildingStyle.cornerHouse,
-    ),
-    _building(
-      1,
-      name: 'Apartment Block',
-      flavour: 'Laundry lines, nosy neighbours, pigeons.',
-      hazards: const [BuildingHazard.pigeon, BuildingHazard.cradle],
-      newHazards: const {BuildingHazard.pigeon, BuildingHazard.cradle},
-      style: BuildingStyle.apartmentBlock,
-    ),
-    _building(
-      2,
-      name: 'Office Tower',
-      flavour: 'Glass, steel and a stiff breeze up top.',
-      hazards: const [
-        BuildingHazard.pigeon,
-        BuildingHazard.cradle,
-        BuildingHazard.gust,
-      ],
-      newHazards: const {BuildingHazard.gust},
-      style: BuildingStyle.officeTower,
-    ),
-    _building(
-      3,
-      name: 'Grand Hotel',
-      flavour: 'Gold trim, red carpet, buzzing neon.',
-      hazards: const [
-        BuildingHazard.pigeon,
-        BuildingHazard.cradle,
-        BuildingHazard.gust,
-        BuildingHazard.neonSign,
-      ],
-      newHazards: const {BuildingHazard.neonSign},
-      style: BuildingStyle.grandHotel,
-    ),
-    _building(
-      4,
-      name: 'Sky Palace',
-      flavour: 'Top of the city. Mind the power lines.',
-      hazards: const [
-        BuildingHazard.pigeon,
-        BuildingHazard.cradle,
-        BuildingHazard.gust,
-        BuildingHazard.neonSign,
-        BuildingHazard.powerLine,
-      ],
-      newHazards: const {BuildingHazard.powerLine},
-      style: BuildingStyle.skyPalace,
-    ),
-  ],
-);
+/// Stage [number] (from 1): Stage 1's buildings, taller, faster and with
+/// their hazards one building earlier per stage after the first.
+StageDef stageOf(int number) =>
+    _stages.putIfAbsent(number, () => _makeStage(math.max(1, number)));
 
-/// Every stage there is, by number (Stage 1 is the first).
-final kStages = [kStage1];
+final _stages = <int, StageDef>{};
+
+/// Stage 1: from a small house in a quiet street to a luxury skyscraper.
+final kStage1 = stageOf(1);
+
+const _names = [
+  'Corner House',
+  'Apartment Block',
+  'Office Tower',
+  'Grand Hotel',
+  'Sky Palace',
+];
+
+const _flavours = [
+  'A quiet street and a sleepy cat.',
+  'Laundry lines, nosy neighbours, pigeons.',
+  'Glass, steel and a stiff breeze up top.',
+  'Gold trim, red carpet, buzzing neon.',
+  'Top of the city. Mind the power lines.',
+];
+
+/// The hazards each building of Stage 1 adds to every building's, oldest
+/// first, and those it is the first to bring.
+const _hazards = [
+  <BuildingHazard>[],
+  [BuildingHazard.pigeon, BuildingHazard.cradle],
+  [BuildingHazard.pigeon, BuildingHazard.cradle, BuildingHazard.gust],
+  [
+    BuildingHazard.pigeon,
+    BuildingHazard.cradle,
+    BuildingHazard.gust,
+    BuildingHazard.neonSign,
+  ],
+  [
+    BuildingHazard.pigeon,
+    BuildingHazard.cradle,
+    BuildingHazard.gust,
+    BuildingHazard.neonSign,
+    BuildingHazard.powerLine,
+  ],
+];
+const _newHazards = [
+  <BuildingHazard>{},
+  {BuildingHazard.pigeon, BuildingHazard.cradle},
+  {BuildingHazard.gust},
+  {BuildingHazard.neonSign},
+  {BuildingHazard.powerLine},
+];
+
+StageDef _makeStage(int number) {
+  final later = number - 1;
+  final height = math.min(1 + kStageHeightStep * later, kStageHeightCap);
+  return StageDef(
+    number: number,
+    buildings: [
+      for (var i = 0; i < _names.length; i++)
+        _building(i, number, later: later, height: height),
+    ],
+  );
+}
 
 BuildingDef _building(
-  int i, {
-  required String name,
-  required String flavour,
-  required List<BuildingHazard> hazards,
-  required Set<BuildingHazard> newHazards,
-  required BuildingStyle style,
-}) => BuildingDef(
-  name: name,
-  flavour: flavour,
-  roofMeters: kStage1RoofMeters[i],
-  paceStart: kStage1Pace[i].$1,
-  paceRoof: kStage1Pace[i].$2,
-  hazards: hazards,
-  newHazards: newHazards,
-  style: style,
-  longestGap: kStage1LongestGap[i],
-);
+  int i,
+  int stage, {
+  required int later,
+  required double height,
+}) {
+  // The hazards and long gaps of the building [later] places on.
+  final from = math.min(i + later, _hazards.length - 1);
+  final junk = stage >= kSpaceJunkFromStage && i >= kSpaceJunkFromBuilding;
+  final (start, roof) = kStage1Pace[i];
+  final paceStart = math.min(1.0, start + kStagePaceStep * later);
+  // The stage from which the pace is 1 at the foot, and so throughout.
+  final topFrom = 1 + ((1 - start) / kStagePaceStep - 1e-9).ceil();
+  final roofMeters =
+      (kStage1RoofMeters[i] * height / kStageHeightRound).round() *
+      kStageHeightRound;
+  return BuildingDef(
+    name: _names[i],
+    flavour: _flavours[i],
+    roofMeters: roofMeters,
+    paceStart: paceStart,
+    paceRoof: math.min(1.0, roof + kStagePaceStep * later),
+    hazards: [..._hazards[from], if (junk) BuildingHazard.spaceJunk],
+    newHazards: {..._newHazards[from], if (junk) BuildingHazard.spaceJunk},
+    style: BuildingStyle.values[i],
+    longestGap: kStage1LongestGap[from],
+    stage: stage,
+    speedFactor: math
+        .pow(1 + kStageTopSpeedStep, math.max(0, stage - topFrom))
+        .toDouble(),
+  );
+}

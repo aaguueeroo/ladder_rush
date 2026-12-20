@@ -188,15 +188,15 @@ void main() {
           _climb(i, kStage1.buildings[i].roofMeters, cleared: true),
         );
       }
-      expect(p.stageCleared, isTrue);
-      expect(p.building.name, 'Sky Palace');
-      final again = p.withRun(_climb(4, 800, cleared: true));
-      expect(again.buildingsCleared, kStage1.length);
-      expect(again.buildingIndex, 4);
+      // Clearing the Sky Palace clears the stage: on to the next one.
+      expect(p.stage, 2);
+      expect(p.building.name, 'Corner House');
+      expect(p.buildingsCleared, 0);
+      expect(p.earlierBests[1]?[4], 800, reason: 'bests kept per stage');
 
-      final read = Progress.fromJson(jsonDecode(jsonEncode(again.toJson())));
-      expect(read.buildingsCleared, kStage1.length);
-      expect(read.bestOn(4), 800);
+      final read = Progress.fromJson(jsonDecode(jsonEncode(p.toJson())));
+      expect(read.stage, 2);
+      expect(read.earlierBests[1]?[4], 800);
     });
 
     test('a save from before buildings: a height mission above the '

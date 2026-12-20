@@ -1,5 +1,6 @@
-// Plays Stage 1 with average climbs, to tune the skill prices
-// (building-skills spec): how many climbs each roof takes, and the time.
+// Plays Stages 1 to 3 with average climbs, to tune the skill prices
+// (building-skills spec) and the stages (buildings-and-stages spec): how
+// many climbs each roof takes, and the time.
 //
 //   dart run tool/pacing_sim.dart
 //
@@ -14,6 +15,7 @@ import 'dart:math' as math;
 import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/course.dart';
+import 'package:parkour_rush/game/stage_rewards.dart';
 import 'package:parkour_rush/game/skills.dart';
 import 'package:parkour_rush/game/spawner.dart';
 
@@ -37,6 +39,9 @@ const _secondsBetweenClimbs = 25.0;
 /// Players simulated, each with their own luck.
 const _players = 400;
 
+/// The stages played, one after the other, the coins carried over.
+const _stages = 3;
+
 // ------------------------------------------------------------ the climb
 
 class _Climb {
@@ -48,9 +53,16 @@ class _Climb {
   final double seconds;
 }
 
-/// One climb of building [index] with [levels], laid out from [seed].
-_Climb _climb(int index, SkillLevels levels, math.Random luck, int seed) {
-  final building = kStage1.buildings[index];
+/// One climb of building [index] of [stage] with [levels], laid out from
+/// [seed].
+_Climb _climb(
+  StageDef stage,
+  int index,
+  SkillLevels levels,
+  math.Random luck,
+  int seed,
+) {
+  final building = stage.buildings[index];
   final course = BuildingCourse(building, index: index);
   final t = SkillTuning.of(levels);
   final rows = (Spawner(
@@ -63,18 +75,20 @@ _Climb _climb(int index, SkillLevels levels, math.Random luck, int seed) {
   var picked = 0.0;
   var closeCalls = 0.0;
   var milestones = 0;
-  final number = index + 1;
+  // Gear kept from the stages cleared: the Spare helmet forgives the
+  // first hit, the Glider one more. The Rocket isn't played (left out,
+  // so the numbers err on the slow side).
+  var saves =
+      (stage.number > Gear.spareHelmet.stage ? 1 : 0) +
+      (stage.number > Gear.glider.stage ? 1 : 0);
 
   _Climb end(double meters, {bool cleared = false}) {
     for (final m in kBuildingMilestones) {
       if (meters >= m * building.roofMeters) milestones++;
     }
-    final bonus = cleared ? kRoofCoinsPerBuilding * number : 0;
+    final bonus = cleared ? course.roofCoins : 0;
     final earned =
-        (picked +
-            closeCalls +
-            milestones * kMilestoneCoinsPerBuilding * number +
-            bonus) *
+        (picked + closeCalls + milestones * course.milestoneCoins + bonus) *
         t.incomeFactor;
     final seconds = meters * kUnitsPerMeter / course.speedAt(meters / 2);
     return _Climb(meters, earned, cleared, seconds);
@@ -106,7 +120,10 @@ _Climb _climb(int index, SkillLevels levels, math.Random luck, int seed) {
       fall *= t.leapTime / kLaneSwitchTime;
     }
     closeCalls += _closeCallCoinsPerRow * t.closeCallFactor;
-    if (luck.nextDouble() < fall) return end(m);
+    if (luck.nextDouble() < fall) {
+      if (saves == 0) return end(m);
+      saves--;
+    }
   }
   final roof = building.roofMeters.toDouble();
   if (at + grip * capacity < roof) return end(at + grip * capacity);
@@ -117,8 +134,7 @@ _Climb _climb(int index, SkillLevels levels, math.Random luck, int seed) {
 
 /// The skills worth buying on building [index]: Strength only where long
 /// gaps are, Agility only where pigeons are.
-bool _useful(Skill s, int index) {
-  final b = kStage1.buildings[index];
+bool _useful(Skill s, BuildingDef b) {
   return switch (s) {
     Skill.strength => b.longestGap > 1,
     Skill.agility => b.hazards.contains(BuildingHazard.pigeon),
@@ -133,70 +149,102 @@ class _Stage {
   final seconds = List.filled(kStage1.length, 0.0);
 }
 
-_Stage _play(math.Random luck) {
-  final stage = _Stage();
+/// One player through [_stages] stages; the stage rewards' coins are
+/// spent like the climbs'.
+List<_Stage> _play(math.Random luck) {
+  final played = <_Stage>[];
   var coins = 0.0;
   var seed = luck.nextInt(1 << 30);
-  for (var b = 0; b < kStage1.length; b++) {
-    var levels = SkillLevels.zero;
+  for (var n = 1; n <= _stages; n++) {
+    final def = stageOf(n);
+    final stage = _Stage();
+    played.add(stage);
+    for (var b = 0; b < def.length; b++) {
+      coins = _playBuilding(def, b, stage, coins, luck, seed);
+      seed += 1000;
+    }
+    coins += StageReward(n).coins;
+  }
+  return played;
+}
+
+/// Plays building [b] of [def] until its roof; returns the coins left.
+double _playBuilding(
+  StageDef def,
+  int b,
+  _Stage stage,
+  double coins,
+  math.Random luck,
+  int seed,
+) {
+  var levels = SkillLevels.zero;
+  while (true) {
+    final c = _climb(def, b, levels, luck, seed++);
+    stage.climbs[b]++;
+    stage.seconds[b] += c.seconds + _secondsBetweenClimbs;
+    coins += c.coins;
+    if (c.cleared) return coins;
+    if (stage.climbs[b] > 200) {
+      throw StateError('stage ${def.number}, building $b never cleared');
+    }
+    // The cheapest useful skill, again and again (ties: the screen's
+    // order).
     while (true) {
-      final c = _climb(b, levels, luck, seed++);
-      stage.climbs[b]++;
-      stage.seconds[b] += c.seconds + _secondsBetweenClimbs;
-      coins += c.coins;
-      if (c.cleared) break;
-      if (stage.climbs[b] > 200) throw StateError('building $b never cleared');
-      // The cheapest useful skill, again and again (ties: the screen's
-      // order).
-      while (true) {
-        Skill? pick;
-        int? price;
-        for (final s in Skill.values) {
-          final p = skillPrice(levels[s], b);
-          if (p == null || !_useful(s, b)) continue;
-          if (price == null || p < price) (pick, price) = (s, p);
-        }
-        if (pick == null || price! > coins) break;
-        coins -= price;
-        levels = levels.raised(pick);
+      Skill? pick;
+      int? price;
+      for (final s in Skill.values) {
+        final p = skillPrice(levels[s], b, stage: def.number);
+        if (p == null || !_useful(s, def.buildings[b])) continue;
+        if (price == null || p < price) (pick, price) = (s, p);
       }
+      if (pick == null || price! > coins) break;
+      coins -= price;
+      levels = levels.raised(pick);
     }
   }
-  return stage;
 }
 
 void main() {
   final luck = math.Random(2026);
-  final stages = [for (var i = 0; i < _players; i++) _play(luck)];
-  double mean(double Function(_Stage) f) =>
-      stages.fold(0.0, (n, s) => n + f(s)) / stages.length;
+  final players = [for (var i = 0; i < _players; i++) _play(luck)];
+  double mean(double Function(List<_Stage>) f) =>
+      players.fold(0.0, (n, p) => n + f(p)) / players.length;
 
   final out = StringBuffer()
     ..writeln(
       'Prices: $kSkillBaseCost × $kSkillCostGrowth^k × '
-      '(1 + $kSkillBuildingStep × b); grip $kGripShareAt0 → $kGripShareAtMax',
+      '(1 + $kSkillBuildingStep × b) × (1 + $kStageSkillPriceStep × '
+      '(stage − 1)); grip $kGripShareAt0 → $kGripShareAtMax',
     )
     ..writeln()
-    ..writeln('| Building | Level 0 → 9 price | Climbs | Target | Minutes |')
-    ..writeln('|---|---|---|---|---|');
-  var climbs = 0.0;
-  var minutes = 0.0;
-  for (var b = 0; b < kStage1.length; b++) {
-    final c = mean((s) => s.climbs[b].toDouble());
-    final m = mean((s) => s.seconds[b]) / 60;
-    climbs += c;
-    minutes += m;
+    ..writeln(
+      '| Stage | Building | Roof | Level 0 → 9 price | Climbs | Target '
+      '| Minutes |',
+    )
+    ..writeln('|---|---|---|---|---|---|---|');
+  for (var n = 1; n <= _stages; n++) {
+    final def = stageOf(n);
+    var climbs = 0.0;
+    var minutes = 0.0;
+    for (var b = 0; b < def.length; b++) {
+      final c = mean((p) => p[n - 1].climbs[b].toDouble());
+      final m = mean((p) => p[n - 1].seconds[b]) / 60;
+      climbs += c;
+      minutes += m;
+      out.writeln(
+        '| $n | ${b + 1}. ${def.buildings[b].name} '
+        '| ${def.buildings[b].roofMeters}m '
+        '| ${skillPrice(0, b, stage: n)} → '
+        '${skillPrice(kMaxSkillLevel - 1, b, stage: n)} '
+        '| ${c.toStringAsFixed(1)} | ${b == 0 ? '3–5' : '≈ ${3 + 2 * (b + 1)}'} '
+        '| ${m.toStringAsFixed(0)} |',
+      );
+    }
     out.writeln(
-      '| ${b + 1}. ${kStage1.buildings[b].name} '
-      '| ${skillPrice(0, b)} → ${skillPrice(kMaxSkillLevel - 1, b)} '
-      '| ${c.toStringAsFixed(1)} | ${b == 0 ? '3–5' : '≈ ${3 + 2 * (b + 1)}'} '
-      '| ${m.toStringAsFixed(0)} |',
+      '| $n | Stage $n | | | ${climbs.toStringAsFixed(0)} | ≈ 45 '
+      '| ${minutes.toStringAsFixed(0)} (target ≈ 35) |',
     );
   }
-  out.writeln(
-    '| Stage 1 | | ${climbs.toStringAsFixed(0)} | ≈ 45 '
-    '| ${minutes.toStringAsFixed(0)} (target ≈ 35) |',
-  );
   // ignore: avoid_print
   print(out);
 }

@@ -92,6 +92,13 @@ All settings are saved immediately.
 - **Zone hazards** ([[zone-hazards]]): HOW YOU FELL has five more rows.
 - **Building skills** ([[building-skills]]): HOW YOU FELL has two more rows, Out of grip and Too far to jump. Sounds: `tired` (new, warning group, danger priority) when the grip drops below 20%; DODGE! plays `leap` at half volume; a skill tile that can be bought plays `ui_press` on finger down and `buy` when bought; one that can't be afforded is silent on finger down and plays `cant_afford` on the tap, as the shop's buttons; the levels' roll-down after a clear plays `leap` once.
 
+- **Buildings and stages** ([[buildings-and-stages]], [[shop]]): no new files; the stage's moments use the sounds above.
+  - Stage cleared: the title plays `new_best` (heavy haptic); the reward card's burst plays `reward` (medium haptic); a tap on the scene before the card plays `ui_press`, COLLECT plays `ui_primary` on finger down, then the coins fly with their own sounds.
+  - City map welcome: the ribbon `zone`, the Corner House opening `buy`, the marker landing `grab`.
+  - GLIDE!: `glide`, the `leap` files at danger priority so it is never dropped, with a medium haptic.
+  - A locked gear card's tap: `cant_afford` with the padlock's shake (as a locked building on the map).
+  - The Spare helmet going on at the climb's start: `helmet_get` with a light haptic (its first-time toast is silent).
+
 > Part 2 changes the settings sheet: the Supporter Pack and Restore purchases rows are designed in [[supporter-pack]], Privacy choices and Privacy policy in [[rewarded-ads]].
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.

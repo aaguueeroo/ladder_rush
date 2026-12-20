@@ -130,7 +130,12 @@ void main() {
         ..addCoins(2000)
         ..updateSettings((s) => s.copyWith(music: false))
         ..setTutorialDone(true);
-      expect(store.buyUpgrade(UpgradeTrack.rocketFuel), isTrue);
+      expect(
+        store.buyUpgrade(UpgradeTrack.rocketFuel),
+        isFalse,
+        reason: 'the Rocket is still locked',
+      );
+      expect(store.buyUpgrade(UpgradeTrack.magnet), isTrue);
       expect(store.buyClimber('washer'), isTrue);
       await store.flush();
 
@@ -138,8 +143,8 @@ void main() {
       await again.ready;
       final p = again.value;
       expect(p.coins, 2000 - 300 - 1000);
-      expect(p.upgradeLevel(UpgradeTrack.rocketFuel), 1);
-      expect(p.tuning.coinsForBoost, 23);
+      expect(p.upgradeLevel(UpgradeTrack.magnet), 1);
+      expect(p.tuning.magnetTime, kMagnetTimes[1]);
       expect(p.selectedClimber, 'washer');
       expect(p.settings.music, isFalse);
       expect(p.settings.sfx, isTrue);

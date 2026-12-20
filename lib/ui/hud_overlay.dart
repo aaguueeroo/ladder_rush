@@ -10,7 +10,6 @@ import '../game/config.dart';
 import '../game/game_events.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
-import '../game/tutorial.dart';
 import 'design.dart';
 import 'run_banners.dart';
 import 'slot_toasts.dart';
@@ -296,8 +295,11 @@ class _HudOverlayState extends State<HudOverlay>
         ],
       ),
       const SizedBox(height: 8),
-      RepaintBoundary(child: _BoostMeter(game: game)),
-      const SizedBox(height: 8),
+      // No boost meter while the Rocket is locked: the badges move up.
+      if (game.tuning.rocket) ...[
+        RepaintBoundary(child: _BoostMeter(game: game)),
+        const SizedBox(height: 8),
+      ],
       Align(
         alignment: Alignment.centerRight,
         child: RepaintBoundary(child: _PowerUps(game: game)),
@@ -461,115 +463,89 @@ class _BoostMeterState extends State<_BoostMeter>
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: game.tutorialPrompt,
-    builder: (_, prompt, _) {
-      final glow = prompt?.step == TutorialStep.coins;
-      return ValueListenableBuilder(
-        valueListenable: game.boostLeft,
-        builder: (_, boost, _) => ValueListenableBuilder(
-          valueListenable: game.boostCharge,
-          builder: (_, charge, _) {
-            final boosting = boost > 0;
-            final fill = (boosting ? boost / game.tuning.boostTime : charge)
-                .clamp(0.0, 1.0);
-            final hot = !boosting && charge >= _pulseFrom;
-            _syncPulse(hot || glow);
-            return Semantics(
-              label: boosting
-                  ? 'Rocket on'
-                  : 'Rocket, ${(charge * 100).round()} percent charged',
-              excludeSemantics: true,
-              child: Row(
-                children: [
-                  RotationTransition(
-                    turns: hot ? _wiggle : _noTurn,
-                    child: Icon(
-                      Icons.rocket_launch_rounded,
-                      size: 18,
-                      color: boosting ? Palette.flame : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        if (glow)
-                          // 4 outside the track on every side.
-                          Positioned(
-                            left: -4,
-                            top: -4,
-                            right: -4,
-                            bottom: -4,
-                            child: FadeTransition(
-                              opacity: _wave,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(13),
-                                  border: Border.all(
-                                    color: Palette.uiGold,
-                                    width: 3,
+    valueListenable: game.boostLeft,
+    builder: (_, boost, _) => ValueListenableBuilder(
+      valueListenable: game.boostCharge,
+      builder: (_, charge, _) {
+        final boosting = boost > 0;
+        final fill = (boosting ? boost / game.tuning.boostTime : charge).clamp(
+          0.0,
+          1.0,
+        );
+        final hot = !boosting && charge >= _pulseFrom;
+        _syncPulse(hot);
+        return Semantics(
+          label: boosting
+              ? 'Rocket on'
+              : 'Rocket, ${(charge * 100).round()} percent charged',
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              RotationTransition(
+                turns: hot ? _wiggle : _noTurn,
+                child: Icon(
+                  Icons.rocket_launch_rounded,
+                  size: 18,
+                  color: boosting ? Palette.flame : Colors.white,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Palette.uiInk.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: Palette.uiInk, width: 2),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: fill,
+                              child: FadeTransition(
+                                opacity: hot ? _fillAlpha : _still,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: boosting
+                                        ? Palette.flame
+                                        : Palette.uiGold,
+                                    borderRadius: BorderRadius.circular(7),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        Container(
-                          height: 18,
-                          decoration: BoxDecoration(
-                            color: Palette.uiInk.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: Palette.uiInk, width: 2),
-                          ),
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: FractionallySizedBox(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: fill,
-                                  child: FadeTransition(
-                                    opacity: hot ? _fillAlpha : _still,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: boosting
-                                            ? Palette.flame
-                                            : Palette.uiGold,
-                                        borderRadius: BorderRadius.circular(7),
-                                      ),
-                                    ),
-                                  ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'ROCKET',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1,
+                                  fontWeight: FontWeight.w900,
+                                  color: Palette.uiCream.withValues(alpha: 0.8),
                                 ),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    'ROCKET',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1,
-                                      fontWeight: FontWeight.w900,
-                                      color: Palette.uiCream.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            );
-          },
-        ),
-      );
-    },
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 
@@ -676,9 +652,19 @@ class _ComboChipState extends State<_ComboChip> with TickerProviderStateMixin {
   );
 }
 
-class _PowerUps extends StatelessWidget {
+class _PowerUps extends StatefulWidget {
   const _PowerUps({required this.game});
   final ParkourRushGame game;
+
+  @override
+  State<_PowerUps> createState() => _PowerUpsState();
+}
+
+class _PowerUpsState extends State<_PowerUps> {
+  ParkourRushGame get game => widget.game;
+
+  /// The Spare helmet's badge pops in once, at the climb's start.
+  late bool _helmetPop = game.tuning.spareHelmet;
 
   @override
   Widget build(BuildContext context) {
@@ -687,17 +673,26 @@ class _PowerUps extends StatelessWidget {
       children: [
         ValueListenableBuilder(
           valueListenable: game.hasShield,
-          builder: (_, on, _) => on
-              ? const _Badge(
-                  icon: Icon(
-                    Icons.shield_rounded,
-                    size: 18,
-                    color: Palette.helmet,
-                  ),
-                  color: Palette.helmet,
-                  label: 'Helmet on',
-                )
-              : const SizedBox.shrink(),
+          builder: (context, on, _) {
+            if (!on) return const SizedBox.shrink();
+            const badge = _Badge(
+              icon: Icon(Icons.shield_rounded, size: 18, color: Palette.helmet),
+              color: Palette.helmet,
+              label: 'Helmet on',
+            );
+            if (!_helmetPop) return badge;
+            _helmetPop = false;
+            final reduce = reduceMotionOf(context);
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 300),
+              curve: reduce ? Curves.linear : Curves.elasticOut,
+              builder: (_, k, child) => reduce
+                  ? Opacity(opacity: k.clamp(0.0, 1.0), child: child)
+                  : Transform.scale(scale: k, child: child),
+              child: badge,
+            );
+          },
         ),
         ValueListenableBuilder(
           valueListenable: game.magnetLeft,
@@ -710,6 +705,50 @@ class _PowerUps extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
+        if (game.tuning.glides > 0)
+          ValueListenableBuilder(
+            valueListenable: game.glidesLeft,
+            builder: (_, left, _) => AnimatedScale(
+              scale: left > 0 ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: _Badge(
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(
+                      Icons.paragliding_rounded,
+                      size: 18,
+                      color: Palette.uiAccent,
+                    ),
+                    if (left > 1)
+                      Positioned(
+                        right: -10,
+                        bottom: -10,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Palette.uiInk,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '$left',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: Palette.uiCream,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                color: Palette.uiAccent,
+                label: 'Glider ready, $left left',
+              ),
+            ),
+          ),
       ],
     );
   }

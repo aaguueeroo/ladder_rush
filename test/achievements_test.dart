@@ -76,6 +76,12 @@ void main() {
           Trophy.spaceCadet,
           Trophy.livingDangerously, // 9 of 10
           Trophy.helmetWhatHelmet, // a helmet was picked up
+          // No building cleared yet.
+          ...Trophy.values.where(
+            (t) =>
+                t.measure == TrophyMeasure.building ||
+                t.measure == TrophyMeasure.stage,
+          ),
         }),
         reason: 'the climb adds its pigeons to the lifetime ones (100)',
       );
@@ -302,7 +308,7 @@ void main() {
 
     await tapLabel(tester, 'Scores, new trophy');
     await wait(tester);
-    await tapLabel(tester, 'Trophies, 3 of 24, new trophy');
+    await tapLabel(tester, 'Trophies, 3 of 32, new trophy');
     await wait(tester);
     expect(find.bySemanticsLabel(RegExp('^New. First Steps.')), findsOneWidget);
     expect(progress.value.newTrophies, isEmpty);

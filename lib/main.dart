@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -36,7 +37,10 @@ void main() {
   );
   if (kScreenshots) return _runScreenshots();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  final progress = ProgressStore(LocalProgressRepository());
+  final progress = ProgressStore(
+    LocalProgressRepository(),
+    debugStage: kDebugMode ? kDebugStage : 0,
+  );
   final pack = SupporterPack(purchases: StorePurchases(), progress: progress);
   // The store's purchase stream is listened to from launch, so a purchase
   // finished in an earlier session is never missed.

@@ -12,16 +12,16 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 ## gameplay
 
 - [[zone-hazards]]: one new hazard per altitude zone · `shipped`
-- [[buildings-and-stages]]: Stage 1, five buildings with a roof, their looks, the city map · `shipped`
+- [[buildings-and-stages]]: five buildings with a roof, endless stages in seasons, the city map · `shipped`
 - [[building-skills]]: Stamina, Strength, Agility, Income, bought per building, reset on each new one · `shipped`
 - [[climbing-run]]: the run: controls, obstacles, close calls, zones, Second Wind, game feel · `needs-review`
 
 ## progression
 
-- [[achievements]]: 24 trophies with coin rewards, platform achievements · `shipped`
+- [[achievements]]: 32 trophies with coin rewards, platform achievements · `shipped`
 - [[weekly-climb]]: a seeded weekly building with a twist and weekly goals · `shipped`
 - [[supporter-pack]]: one purchase: ad-free rewards, 2,000 coins, Gold Climber · `shipped`
-- [[shop]]: upgrades and climbers bought with coins · `shipped`
+- [[shop]]: skills, gear and climbers bought with coins · `shipped`
 - [[missions-and-rank]]: 3 missions, rank ups · `shipped`
 - [[daily-reward]]: 7-day streak · `shipped`
 

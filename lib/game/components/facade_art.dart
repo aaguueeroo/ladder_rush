@@ -25,6 +25,7 @@ class FacadeArt {
     this.bareWall,
     this.brokenLedge,
     this.streaks,
+    this.sideDecor,
     this.railing,
     this.holds,
   );
@@ -48,7 +49,7 @@ class FacadeArt {
       _drawFloorBase(c, style);
       final paint = style.paintGround;
       if (paint == null) {
-        _drawShopFront(c);
+        drawShopFront(c);
       } else {
         paint(c);
       }
@@ -93,6 +94,17 @@ class FacadeArt {
         for (final span in _sideSpans)
           FacadeSprite.record(scale, span, (c) => _drawStreak(c, span)),
     ];
+    final sideDecor = [
+      if (style.sideDecor case final draw?)
+        for (final span in style.sideDecorOnPillars ? _pillarSpans : _sideSpans)
+          FacadeSprite.record(scale, span, (c) {
+            c
+              ..save()
+              ..clipRect(span);
+            draw(c, span);
+            c.restore();
+          }),
+    ];
     final railing = style.railings
         ? FacadeSprite.record(scale, _railingBounds, _drawRailing)
         : null;
@@ -106,6 +118,7 @@ class FacadeArt {
       bareWall,
       brokenLedge,
       streaks,
+      sideDecor,
       railing,
       HoldsTile(scale, accent: style.accent),
     );
@@ -137,6 +150,9 @@ class FacadeArt {
 
   /// Per side span, a reflection streak (glass walls); empty otherwise.
   final List<FacadeSprite> streaks;
+
+  /// Per side span, the season's wall decoration; empty in Summer.
+  final List<FacadeSprite> sideDecor;
 
   /// Fire-escape railings across the side spans, on every second floor.
   final FacadeSprite? railing;
@@ -182,6 +198,14 @@ class FacadeArt {
     Rect.fromLTRB(126, _top, 162, _bottom),
     Rect.fromLTRB(238, _top, 274, _bottom),
     Rect.fromLTRB(350, _top, 378, _bottom),
+  ];
+
+  /// The side spans holding a pillar.
+  static final _pillarSpans = [
+    for (final span in _sideSpans)
+      if (span.contains(Offset(laneX(0.5), span.center.dy)) ||
+          span.contains(Offset(laneX(1.5), span.center.dy)))
+        span,
   ];
 
   static final _p = Paint();
@@ -481,7 +505,8 @@ class FacadeArt {
     }
   }
 
-  static void _drawShopFront(Canvas c) {
+  /// The ground floor of a look without its own: shop front and awning.
+  static void drawShopFront(Canvas c) {
     // Awning.
     const stripes = 12;
     const w = (right - left) / stripes;
@@ -533,6 +558,7 @@ class FacadeArt {
       ...bareWall,
       ...brokenLedge,
       ...streaks,
+      ...sideDecor,
     ]) {
       s.dispose();
     }
@@ -605,7 +631,49 @@ class FacadeStyle {
     this.railings = false,
     this.streaks = false,
     this.paintGround,
+    this.sideDecor,
+    this.sideDecorEvery = 1,
+    this.sideDecorOnPillars = false,
   });
+
+  /// This style in a season: its wall [colors] and the season's
+  /// [sideDecor]; everything else (holds, glass, cornice) as it is.
+  FacadeStyle inSeason({
+    required FacadeColors colors,
+    required void Function(Canvas, Rect span) sideDecor,
+    required int sideDecorEvery,
+    bool sideDecorOnPillars = false,
+    void Function(Canvas, Offset)? flowerBox,
+    void Function(Canvas)? groundDetails,
+  }) => FacadeStyle(
+    colors: colors,
+    pattern: pattern,
+    quoins: quoins,
+    drainpipes: drainpipes,
+    pillarEdges: pillarEdges,
+    capitals: capitals,
+    cornice: cornice,
+    corniceGold: corniceGold,
+    glassDark: glassDark,
+    glassLit: glassLit,
+    lit: lit,
+    accent: accent,
+    crownArch: crownArch,
+    flowerBox: flowerBox ?? this.flowerBox,
+    flowerBoxEvery: flowerBoxEvery,
+    railings: railings,
+    streaks: streaks,
+    paintGround: groundDetails == null
+        ? paintGround
+        : (c) {
+            final own = paintGround;
+            own == null ? FacadeArt.drawShopFront(c) : own(c);
+            groundDetails(c);
+          },
+    sideDecor: sideDecor,
+    sideDecorEvery: sideDecorEvery,
+    sideDecorOnPillars: sideDecorOnPillars,
+  );
 
   /// The brick facade of a zone of the endless building, as it always
   /// was; the shade is the facade 12% toward black, the pillars a little
@@ -662,6 +730,14 @@ class FacadeStyle {
   /// The ground floor's front, in floor space, over the wall; null:
   /// today's shop front.
   final void Function(Canvas)? paintGround;
+
+  /// A season's decoration in one side span of a floor (clipped to it),
+  /// on one floor in [sideDecorEvery]; null: none.
+  final void Function(Canvas, Rect span)? sideDecor;
+  final int sideDecorEvery;
+
+  /// [sideDecor] only in the spans holding a pillar (ivy up the pillars).
+  final bool sideDecorOnPillars;
 }
 
 /// The wall colours of a facade.

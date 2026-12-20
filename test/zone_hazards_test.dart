@@ -381,7 +381,7 @@ void main() {
     Set<MissionType> offered(int bestZone) => {
       for (var i = 0; i < 300; i++)
         ...generator
-            .newSet(rank: 3, bestZone: bestZone, roofMeters: 800)
+            .newSet(rank: 3, bestZone: bestZone, roofMeters: 800, rocket: true)
             .map((m) => m.type),
     };
     expect(offered(1), isNot(contains(MissionType.gusts)));

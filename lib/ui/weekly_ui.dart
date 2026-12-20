@@ -913,7 +913,8 @@ class WeeklyBadgesGroup extends StatelessWidget {
   }
 }
 
-Widget _badgeCardShell({
+/// The weekly and stage badges' grid card: cream, 3 px ink, radius 18.
+Widget badgeCardShell({
   required String label,
   required List<Widget> children,
 }) => Semantics(
@@ -941,7 +942,7 @@ class _BadgeCard extends StatelessWidget {
     final w = badge.week;
     final name = twistCopy(badge.twist).name;
     final ink60 = Palette.uiInk.withValues(alpha: 0.6);
-    return _badgeCardShell(
+    return badgeCardShell(
       label: 'Weekly badge, week ${w.week}, ${w.year}, $name',
       children: [
         WeeklyBadgeHex(week: w, twist: badge.twist),
@@ -990,7 +991,7 @@ class _ThisWeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final twist = WeeklyTwist.of(week);
     final days = daysLeftText(now);
-    return _badgeCardShell(
+    return badgeCardShell(
       label:
           "This week's badge, reach 1,000 meters in the weekly climb, "
           '${days.toLowerCase()}',

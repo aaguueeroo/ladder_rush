@@ -98,6 +98,7 @@ class ProgressStore extends ChangeNotifier
     this._repository, {
     math.Random? random,
     DateTime Function()? clock,
+    this.debugStage = 0,
   }) : _generator = MissionGenerator(random ?? math.Random()),
        clock = clock ?? DateTime.now {
     ready = _load();
@@ -108,6 +109,10 @@ class ProgressStore extends ChangeNotifier
 
   /// The device clock, injected so the daily reward can be tested.
   final DateTime Function() clock;
+
+  /// Debug builds (`STAGE`): this stage is made the current one on load;
+  /// 0 leaves the save as it is.
+  final int debugStage;
 
   /// Completes when the saved progress is loaded.
   late final Future<void> ready;
@@ -140,6 +145,7 @@ class ProgressStore extends ChangeNotifier
     } catch (e) {
       if (kDebugMode) debugPrint('Loading progress failed: $e');
     }
+    if (debugStage > 0) p = p.atStage(debugStage, clock());
     final fitted = p.fitMissions();
     if (fitted != null) p = fitted;
     final needsMissions = p.missions.isEmpty;
@@ -149,6 +155,7 @@ class ProgressStore extends ChangeNotifier
           rank: p.rank,
           bestZone: p.stats.bestZone,
           roofMeters: p.building.roofMeters,
+          rocket: p.has(Gear.rocket),
         ),
       );
     }
@@ -169,7 +176,7 @@ class ProgressStore extends ChangeNotifier
     var next = change(_value);
     if (next == null) return false;
     // What the change earned by itself: trophies paid at once.
-    final earned = next.trophiesBackfilled
+    final earned = !next.needsBackfill
         ? trophiesMet(next, TrophyFacts.of(next))
         : const <Trophy>[];
     if (earned.isNotEmpty) {
@@ -222,6 +229,15 @@ class ProgressStore extends ChangeNotifier
   /// affordable items).
   void markUnlocksSeen() => _update((p) => p.seeShop());
 
+  /// The GEAR tab showed the new gear: clears its NEW ribbons.
+  void markGearSeen() => _update((p) => p.seeGear());
+
+  /// The Spare helmet's one-time toast was shown.
+  void markSpareHelmetTold() => _update((p) => p.tellSpareHelmet());
+
+  /// The menu told the stage cleared on load.
+  void markStageClearTold() => _update((p) => p.tellStageClear());
+
   /// The city map played the latest clear: clears the MAP tag's dot.
   void markMapClearSeen() => _update((p) => p.seeMapClear());
 
@@ -230,7 +246,7 @@ class ProgressStore extends ChangeNotifier
   void addCoins(int amount) =>
       _update((p) => p.copyWith(coins: p.coins + amount));
 
-  void recordRun(RunRecord run) => _update((p) => p.withRun(run));
+  void recordRun(RunRecord run) => _update((p) => p.withRun(run, now: clock()));
 
   /// Claims a waiting rank-up: the new rank, its coins and three new
   /// missions. Null when the missions aren't all done.
@@ -253,11 +269,12 @@ class ProgressStore extends ChangeNotifier
     waitForLoad: false,
   );
 
-  /// Once, on the first menu after the update: unlocks what past progress
+  /// Once, on the first menu after the update (and after an update that
+  /// adds trophies): unlocks what past progress
   /// already earned (with [best], the best height) and pays it. Empty for
   /// a player who hasn't done the tutorial: there is nothing to backfill.
   List<Trophy> backfillTrophies({required int best}) {
-    if (!_loaded || _value.trophiesBackfilled) return const [];
+    if (!_loaded || !_value.needsBackfill) return const [];
     final p = _value;
     final earned = p.tutorialDone
         ? trophiesMet(p, TrophyFacts.of(p, best: best))
@@ -265,6 +282,7 @@ class ProgressStore extends ChangeNotifier
     _update(
       (p) => (p.unlockTrophies(earned, clock(), pay: true) ?? p).copyWith(
         trophiesBackfilled: true,
+        backfilledTrophies: kTrophyCount,
       ),
     );
     return earned;

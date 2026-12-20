@@ -156,8 +156,8 @@ const _prompts = {
     'A flower pot is coming. Leap aside',
   ),
   TutorialStep.coins: (
-    'Grab coins to charge your rocket',
-    'Grab coins to charge your rocket',
+    'Grab coins to fill your grip',
+    'Grab coins to fill your grip',
   ),
 };
 

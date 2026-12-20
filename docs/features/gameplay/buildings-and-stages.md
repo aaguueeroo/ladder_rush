@@ -26,7 +26,7 @@ The main climb is no longer endless: every climb is on **one building with a roo
 - **Hazards by building, not by altitude.** A building's newest hazard appears from 20% of its height (so each climb starts calm), the older ones from the start; the newest is twice as likely as each older one, as zone hazards are today. All spawner fairness rules hold (never three columns blocked, warnings, gust clear floors). The first-meeting hint pills work as before.
 - **The roof.** The last 2 floors below the roof have no hazards and no bare wall. When the climber reaches the roof height the climb ends **as a success**: the climber pulls up onto the rooftop (0.8 s), a **ROOFTOP!** banner, confetti, the `zone` sound and a heavy haptic, and a **roof bonus** of 50 × building number coins (flies into the coin chip). Then the **building-cleared** screen (see Game over below). Hazards above the roof are never generated; the rooftop is drawn above the last floor (each building has its own).
 - **Quarter marks** replace altitude zones in the main climb: at 25%, 50% and 75% of the height a small banner ("HALFWAY · 75 m to go", "25% · …") with 10 × building number coins. The "100 m" pops stay.
-- **The current building.** The player always climbs the first building they haven't cleared. Cleared buildings can't be climbed again in Stage 1 (with Phase 2 skills resetting per building there is nothing to gain). After the Sky Palace, until Phase 3 exists, the Sky Palace stays the current building and can be climbed again for coins (with "Stage 1 cleared" shown on the map).
+- **The current building.** The player always climbs the first building of the current stage they haven't cleared. Cleared buildings of the current stage can't be climbed again. Clearing the Sky Palace clears the stage (see Stages after the first).
 - **Best per building.** The best height on each building is saved; the menu, HUD and game over show it as a percentage of the roof.
 - **Fall = progress kept.** Falling ends the climb as today (Second Wind, game over, coins banked). The building's best stays.
 - **The city map.** The menu's building line (with a MAP tag) opens the stage's map: the five buildings side by side as a skyline, small to tall, each with its name and state: cleared (a flag on its roof), current (its best % and a "You are here" marker), locked (a silhouette with a padlock). Tap the current one to start climbing it. The map is also shown, animated, after a building is cleared (the flag goes up, the marker walks to the next building).
@@ -50,15 +50,50 @@ Each building has its own code-drawn look, so climbing the next one feels new. C
 | Grand Hotel | sandstone with gold trim | a fanlight arch above each window, sill planters | a lit hotel sign "GRAND" and a flag | doorman canopy, red carpet; sunset |
 | Sky Palace | dark tinted glass between marble pillars | a gold line inside the cream frames, sill planters | helipad and an infinity pool | the city lights far below; dusk |
 
+### Stages after the first
+
+**Stage clear.** Clearing the Sky Palace clears the stage. After the ROOFTOP! arrival: a **STAGE {n} CLEARED!** celebration (big confetti, the `new_best` sound, a heavy haptic), then the **stage reward** card (what was unlocked, its coins flying into the balance), then the city map of the next stage, starting at its Corner House. Skills start again as on any new building; gear is kept for ever.
+
+**Stage rewards** (paid once per stage):
+
+| Stage cleared | Reward |
+|---|---|
+| 1 | **Rocket** unlocked (gear) + 1,000 coins |
+| 2 | **Spare helmet** unlocked (gear): every climb starts wearing a helmet (it saves a hit as any helmet; never a jump too far) + 2,000 coins |
+| 3 | **Glider** unlocked (gear): once per climb, a hit that would end the climb (not Out of grip, not Too far to jump) becomes a glide back to the wall: the hazard is removed, 1.5 s invulnerability, a GLIDE! pop + 3,000 coins |
+| 4 and later | 1,000 × stage coins and a stage badge in TROPHIES ("Stage 5") |
+
+**Stages 2 and later** are the same five buildings, in a new **season** (the looks keep their shapes; wall tint, sky, street and rooftop details change; holds keep their contrast; colours as new Palette entries):
+- Stage 2 **Autumn**: orange leaves on sills, rooftops and street, warm hazy sky.
+- Stage 3 **Winter**: snow caps on cornices, rooftops and street, cold sky, light snowfall (decoration only, a few flakes, no per-frame garbage).
+- Stage 4 **Rainy night**: a wet sheen on the wall, puddles, a dark sky with lit windows, light rain streaks.
+- Then the cycle repeats (Stage 5 Autumn…), the stage number always shown. Stage 1 is the summer look built in Phase 1.
+
+Each stage is harder:
+- **Taller:** roof height × (1 + 0.25 × (stage − 1)), capped at × 2.5, rounded to 5 m (Stage 2: 75, 190, 375, 625, 1,000 m). Milestones and the calm floors follow the new height.
+- **Faster:** the start and roof difficulty + 0.08 × (stage − 1), each capped at 1.0; once both reach 1.0, top speed grows by 3% per further stage, capped at `kMaxClimbSpeed`.
+- **More hazards:** each building's hazard list starts one building earlier per stage (Stage 2's Corner House has pigeons and the cradle; Stage 3's has gusts too…), capped at the full list; **space junk** joins the Grand Hotel and the Sky Palace from Stage 2 (it was weekly-only).
+- **Longer gaps:** long gaps (see [[building-skills]]) start one building earlier per stage too.
+- **Prices and coins:** skill prices × (1 + 0.5 × (stage − 1)); the roof bonus and milestone coins × stage. The pacing simulation covers Stages 2 and 3 with the same per-building targets.
+
+**Map and menu.** The map's title shows the stage and its season ("Stage 2 · Autumn"); the menu's building line too ("Stage 2 · Apartment Block · best 62%"). The idle building behind the menu wears the season.
+
+**A gap too far is Strength's gate.** No gear and no power-up saves a jump too far: with a helmet (the Spare helmet or one picked up) or a glide left, the climber still falls ("A jump too far, for now"), and the helmet or glide isn't used up. Only Strength clears a long gap.
+
+**Save.** `stage` (1…) and `stageRewardsClaimed`. Clearing a stage moves to the next stage's Corner House and resets `buildingsCleared` for it; the per-building bests are kept per stage. Existing saves are on Stage 1, nobody has the Rocket, except:
+- **A save from before stages with the Sky Palace cleared** (`buildingsCleared` 5, no `stageRewardsClaimed`) counts as Stage 1 cleared on load, through the same once-only path as a clear: the Rocket unlocked, +1,000 coins, `stageRewardsClaimed` 1, on Stage 2 at the Corner House (Stage 1's bests kept). The first menu shows a one-time toast (Copy), then the city map's Stage 2 welcome plays as usual the first time it opens.
+
+**Debug.** `--dart-define=STAGE=n` makes stage n the current one in debug builds.
+
 ## Copy
 
-English only. Heights: "612m" (no space), as everywhere else. Coins over 999 take a comma. `{n}` marks a number, `{building}` a building's name, `{next}` the next building's name, `{previous}` the one before. Building names are title case (they are names) and take "the" inside a sentence ("Clear the Corner House first"). On screen "·" may join parts; screen reader labels never contain "·", "/" or "%": they say "percent" and join parts with commas.
+English only. Heights: "612m" (no space), as everywhere else. Coins over 999 take a comma. `{n}` marks a number, `{building}` a building's name, `{next}` the next building's name, `{previous}` the one before, `{stage}` the current stage's number, `{season}` its season. Building names are title case (they are names) and take "the" inside a sentence ("Clear the Corner House first"). On screen "·" may join parts; screen reader labels never contain "·", "/" or "%": they say "percent" and join parts with commas.
 
 **Percentages.** Always whole numbers, rounded down, so the player never sees 100% before the roof. A best above 0m shows at least 1%. A best of 0m counts as no best.
 
-**Words.** A building is **cleared** when the climber reaches its **roof**. The 25%, 50% and 75% banners are **milestones** in the coin breakdown. The map is the **city map** ("MAP" on the menu tile).
+**Words.** A building is **cleared** when the climber reaches its **roof**. The 25%, 50% and 75% banners are **milestones** in the coin breakdown. The map is the **city map** ("MAP" on the menu tile). A **stage** is the five buildings in one **season**; clearing the Sky Palace **clears the stage**. What a stage clear gives is the **stage reward**. The Rocket, Spare helmet and Glider are **gear** (never "upgrades" or "power-ups": the power-ups are the helmet, magnet and rocket picked up in a climb). The word is always "Stage 2", never "Level 2" or "World 2": levels belong to skills and gear.
 
-### The buildings of Stage 1
+### The buildings (every stage)
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
@@ -72,9 +107,20 @@ English only. Heights: "612m" (no space), as everywhere else. Coins over 999 tak
 | Flavour line | | Gold trim, red carpet, buzzing neon. | 40 |
 | Name, building 5 | | Sky Palace | 16 |
 | Flavour line | | Top of the city. Mind the power lines. | 40 |
-| Stage name | map, cleared screen | Stage 1 | 10 |
+| Stage name | map, menu, cleared screen | Stage {stage} (Stage 1 … Stage 12) | 10 |
 
-Each flavour line hints at what the building brings (pigeons, gusts, neon signs, power lines) without a rule to learn.
+Each flavour line hints at what the building brings (pigeons, gusts, neon signs, power lines) without a rule to learn. The names and flavour lines are the same in every stage: from Stage 2 the hazards come earlier, so a line may describe a building more gently than it climbs, never more harshly.
+
+### Seasons
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Season, Stage 1 | map subtitle, next-stage teaser | Summer | 12 |
+| Season, Stage 2, 5, 8… | | Autumn | 12 |
+| Season, Stage 3, 6, 9… | | Winter | 12 |
+| Season, Stage 4, 7, 10… | | Rainy night | 12 |
+
+Sentence case, as a name inside a line ("Stage 4 · Rainy night"). Stage 1 is called Summer wherever a season is shown, so every stage reads the same way; it never repeats, so after Stage 4 the cycle is Autumn, Winter, Rainy night.
 
 ### Rooftop signs (art, not UI)
 
@@ -91,13 +137,14 @@ The building line replaces the next-zone pill ([[menu]]), in the same place and 
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
-| Building line | a best exists on the current building | {building} · best {n}% (Apartment Block · best 62%) | 44 |
-| Building line | no best on the current building yet | {building} · roof at {n}m (Corner House · roof at 60m) | 44 |
-| Building line | the Sky Palace is cleared (Stage 1 done) | Sky Palace · Stage 1 cleared | 44 |
+| Building line | a best exists on the current building | Stage {stage} · {building} · best {n}% (Stage 2 · Apartment Block · best 62%) | 44 |
+| Building line | no best on the current building yet | Stage {stage} · {building} · roof at {n}m (Stage 1 · Corner House · roof at 60m) | 44 |
 | Square button | always | MAP | 7 |
-| Screen reader: building line | best / no best / Stage 1 done | {building}, best {n} percent / {building}, roof at {n} meters / Sky Palace, Stage 1 cleared | |
-| Screen reader: MAP | | City map, Stage 1, {n} of 5 buildings cleared | |
-| Screen reader: MAP, 1 | one cleared | City map, Stage 1, 1 of 5 buildings cleared | |
+| Screen reader: building line | best / no best | Stage {stage}, {building}, best {n} percent / Stage {stage}, {building}, roof at {n} meters | |
+| Screen reader: MAP | | City map, Stage {stage}, {season}, {n} of 5 buildings cleared | |
+| Screen reader: MAP, 1 | one cleared | City map, Stage {stage}, {season}, 1 of 5 buildings cleared | |
+
+The stage shows from Stage 1, so a new player learns there are stages before the first one ends. The season stays off the menu line (the map says it), so the line fits. Longest: "Stage 10 · Apartment Block · roof at 375m" (41). The old "Sky Palace · Stage 1 cleared" line is gone: clearing the Sky Palace now moves on to the next stage.
 
 ### HUD (building climbs)
 
@@ -139,7 +186,7 @@ The game-over panel's layout ([[game-over-and-retry]]) with these texts. The cau
 |:--|:--|:--|:--|
 | Title | always | {building} cleared! (Apartment Block cleared!) | 24, 2 lines |
 | Score | always | {n}m (the roof height) | 7 |
-| Stage chip | the Sky Palace is cleared | STAGE 1 CLEARED! (the NEW BEST! chip style) | 18 |
+| Stage chip | the Sky Palace is cleared | STAGE {stage} CLEARED! (the NEW BEST! chip style) | 18 |
 | Coins row | always (the roof bonus is never 0) | +{n} | 6 |
 | Breakdown part | roof bonus | {n} roof bonus | |
 | Breakdown part | milestone coins above 0 | {n} milestones | |
@@ -148,44 +195,84 @@ The game-over panel's layout ([[game-over-and-retry]]) with these texts. The cau
 | Teaser name | | {next} | 16 |
 | Teaser line | | {next}'s flavour line (above) | 40 |
 | Teaser height | | Roof at {n}m | 14 |
-| Stage line | the Sky Palace is cleared (instead of the teaser) | You've climbed every building in Stage 1. | 44 |
-| Stage line 2 | under it | Climb the Sky Palace again for coins. | 44 |
+| Teaser label | the Sky Palace is cleared | UP NEXT | 10 |
+| Teaser name | the Sky Palace is cleared | Stage {stage + 1} · {season} (Stage 2 · Autumn) | 22 |
+| Teaser line | the Sky Palace is cleared | Taller buildings, faster climbs. | 40 |
+| Teaser height | the Sky Palace is cleared | Roof at {n}m (the next stage's Corner House: 75m on Stage 2) | 14 |
 | Main button | a next building exists | NEXT BUILDING | 14 |
-| Main button | the Sky Palace is cleared | SEE THE MAP | 14 |
+| Main button | the Sky Palace is cleared | NEXT STAGE | 14 |
 | Round button labels | always | Scores / Home (unchanged) | 8 |
 | Screen reader: summary | a next building exists | {building} cleared! {n} meters. {coins} coins. You now have {total} coins. Up next, the {next}, roof at {n} meters. | |
-| Screen reader: summary | the Sky Palace is cleared | Sky Palace cleared! Stage 1 cleared! {coins} coins. You now have {total} coins. | |
+| Screen reader: summary | the Sky Palace is cleared | Sky Palace cleared! Stage {stage} cleared! {coins} coins. You now have {total} coins. Up next, Stage {stage + 1}, {season}. Taller buildings, faster climbs. | |
 | Screen reader: NEXT BUILDING | | Next building, open the city map | |
-| Screen reader: SEE THE MAP | | See the city map | |
+| Screen reader: NEXT STAGE | | Next stage, open the city map | |
 
-Both buttons open the city map, animated: the flag goes up, the marker walks on.
+Both buttons open the city map: NEXT BUILDING with the flag and the walk, NEXT STAGE on the next stage's map. The Sky Palace teaser replaces the old stage lines ("You've climbed every building in Stage 1." / "Climb the Sky Palace again for coins."): the Sky Palace is no longer climbed again. Longest teaser name: "Stage 10 · Rainy night" (22), over the 16 of a building's name: see the report. The teaser line says what is harder, as each building's flavour line does; "faster" is true from the first step (+0.08 difficulty per stage).
+
+### Stage cleared and the stage reward
+
+After the ROOFTOP! arrival on the Sky Palace. The reward card is paid once per stage; the coins fly into the balance.
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Celebration title | the stage is cleared | STAGE {stage} CLEARED! | 18 |
+| Screen reader announcement | | Stage {stage} cleared! | |
+| Card label | Stages 1, 2 and 3 (gear) | NEW GEAR | 12 |
+| Card label | Stage 4 and later | NEW BADGE | 12 |
+| Reward name | Stage 1 | Rocket | 16 |
+| Reward line | | Coins charge it, then it blasts you up the wall. | 56, 2 lines |
+| Reward name | Stage 2 | Spare helmet | 16 |
+| Reward line | | Every climb now starts with a helmet on. | 56, 2 lines |
+| Reward name | Stage 3 | Glider | 16 |
+| Reward line | | Once a climb, a hit sends you gliding back to the wall. | 56, 2 lines |
+| Reward name | Stage 4 and later | Stage {stage} badge (Stage 5 badge) | 16 |
+| Reward line | | Find it in TROPHIES. | 56, 2 lines |
+| Caption | gear only, under the line | Yours for good, on every building. | 40 |
+| Coins row | always | +{coins} (+1,000) | 7 |
+| Button | always | COLLECT | 12 |
+| Screen reader announcement | the card opens, gear | New gear, {name}. {line} Yours for good. {coins} coins. | |
+| Screen reader announcement | the card opens, badge | New badge, Stage {stage}. {coins} coins. | |
+| Screen reader: COLLECT | | Collect {coins} coins | |
+
+The caption is the GEAR tab's own line ([[building-skills]]), so the player meets the same words in the shop. The Glider's line says "a hit", which is true: running out of grip or a jump too far isn't a hit, and the Glider doesn't save those. The Rocket's line doesn't say how many coins charge it: the GEAR card does, and it changes with Rocket recharge.
+
+### Glider in a climb
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Pop | the Glider turns a hit into a glide | GLIDE! | 8 |
+| Screen reader: Glider badge (HUD) | Glider ready | Glider ready, {n} left | |
+| Toast | first climb after the Spare helmet unlocks | You start with a helmet now | 30 |
+| Toast | the first menu after a save from before stages loads with the Sky Palace cleared | Stage 1 cleared! Rocket unlocked | 40 |
+| Menu building button | every stage | two lines, split at the first " · ": "Stage {stage}" over "{building} · best {n}%" | |
+
+Like SAVED!, the pop announces nothing to the screen reader (pops never do); the climb carrying on says it.
 
 ### City map
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | Title | always | CITY MAP | 12 |
-| Subtitle | Stage 1 not done | Stage 1 · {n} of 5 cleared (Stage 1 · 0 of 5 cleared) | 28 |
-| Subtitle | the Sky Palace is cleared | Stage 1 cleared! | 28 |
+| Subtitle | always | Stage {stage} · {season} (Stage 1 · Summer, Stage 2 · Autumn) | 28 |
+| Ribbon | the map opens on a new stage, the first time | Welcome to Stage {stage}! | 24 |
 | Building name | under each building | {building} | 16 |
 | Status | cleared | Cleared | 12 |
 | Marker | the current building | You are here | 14 |
 | Status | current, a best exists | Best {n}% | 12 |
 | Status | current, no best yet | Roof at {n}m | 12 |
 | Status | locked | Locked | 12 |
-| Status | the Sky Palace after Stage 1 is done (cleared and current) | Cleared (with the marker) | 12 |
 | Main button | always | CLIMB! | 10 |
 | Toast | a locked building is tapped | Clear the {previous} first | 36 |
 | Screen reader: back | | Back | |
 | Screen reader: building | cleared | {building}, {h} meters, cleared | |
 | Screen reader: building | current, best / no best | {building}, {h} meters, you are here, best {n} percent / {building}, {h} meters, you are here, not climbed yet | |
-| Screen reader: building | current after Stage 1 is done | Sky Palace, 800 meters, cleared, you are here | |
 | Screen reader: building | locked | {building}, {h} meters, locked. Clear the {previous} to open it. | |
 | Screen reader: CLIMB! | | Climb the {building} | |
+| Screen reader: subtitle | | Stage {stage}, {season}, {n} of 5 buildings cleared | |
 | Screen reader announcement | the map opens after a building is cleared | {building} cleared. Up next, the {next}. | |
-| Screen reader announcement | the map opens after the Sky Palace is cleared | Sky Palace cleared. Stage 1 cleared! | |
+| Screen reader announcement | the map opens on a new stage, the first time | Welcome to Stage {stage}, {season}! Up next, the Corner House, roof at {h} meters. | |
 
-Longest toast: "Clear the Apartment Block first" (31).
+Longest toast: "Clear the Apartment Block first" (31). Longest subtitle: "Stage 10 · Rainy night" (22). The subtitle no longer counts the buildings cleared (with the season, "Stage 10 · Rainy night · 0 of 5 cleared" is 39, too long for one line): the flags and "Cleared" labels show it, and the screen reader's subtitle still says it. The ribbon replaces the old "Stage 1 cleared!" ribbon: the stage was celebrated on the cleared screen, so the map greets the new one. `{h}` is the building's height in this stage.
 
 ### Game over in a building climb
 
@@ -226,6 +313,8 @@ Only listed here; the other specs aren't edited by this one.
 | [[shop]] | Screen reader "Astronaut, 10,000 coins or reach Stratosphere, locked" | Astronaut, 10,000 coins or reach Stratosphere in a Weekly Climb, locked | |
 | [[leaderboards]] | WORLD signed out: "Sign in to Game Center to see the world's best climbers." (and the Google Play Games one) | Sign in to Game Center to see the best Weekly Climbs in the world. / Sign in to Google Play Games to see the best Weekly Climbs in the world. | only weekly climbs reach the world leaderboard now |
 | [[leaderboards]] | WORLD no scores: "No world scores yet. Yours could be the first." | No world scores yet. Do a Weekly Climb and be the first. | |
+| [[building-skills]] | Skills line on the Sky Palace: "Skills start again on your next climb." (and its summary) | Skills start again on the next building. (the same line as every other building) | Phase 3: clearing the Sky Palace moves on to the next stage's Corner House |
+| [[menu]] | Building line "Sky Palace · Stage 1 cleared" | removed; every building line starts with "Stage {stage} · " (Menu, above) | |
 
 ## Design
 
@@ -443,17 +532,17 @@ Panel, at most 380 wide, 24 padding
 8
 [Score: OutlinedText 72 uiAccent: "150m" (counts up)]
 8
-[Stage chip "STAGE 1 CLEARED!" (the NEW BEST! chip style) — Sky Palace only]
+[Stage chip "STAGE 1 CLEARED!" (the NEW BEST! chip style) — Sky Palace only, after the stage-clear celebration (Stage cleared, below)]
 16
 [Coins row: CoinIcon 22 + "+280" (20 w900 ink, counting up)]
 4
 [Breakdown: 13 w700 ink 60%: "31 picked up, 100 roof bonus, 60 milestones"]
 16
-[Teaser well — or the stage lines on the Sky Palace; under them the skills line ([[building-skills]])]
+[Teaser well (on the Sky Palace: the next stage); under it the skills line ([[building-skills]])]
 12
 [Missions line: GoalPips · 8 · "2 of 3 missions done" 13 w800 ink 70%]
 16
-[NEXT BUILDING: ChunkyButton big, uiAccent, map icon, full width]  ("SEE THE MAP" on the Sky Palace)
+[NEXT BUILDING: ChunkyButton big, uiAccent, map icon, full width]  ("NEXT STAGE" on the Sky Palace)
 16
 [Row, centred, 32 gap: RoundIconButton 56 uiGold trophy "Scores" · RoundIconButton 56 uiInk home "Home"]
 ```
@@ -462,25 +551,24 @@ Panel, at most 380 wide, 24 padding
 - **Teaser well** (`Well`: `creamDeep`, radius 18, padding 12), a row:
   - left: the next building's **map miniature** (the same painter as the city map, below), 40 wide, bottom-aligned, in colour;
   - 12 gap, then a column: "UP NEXT · Roof at 300m" (13 w900 ink 60%, letter spacing 1); the name (17 w900 ink); the flavour line (13 w800 ink 70%, up to 2 lines).
-- **On the Sky Palace:** the well holds the two stage lines (15 w800 ink, centred) instead, with no miniature.
+- **On the Sky Palace:** the well teases the next stage: its Corner House miniature in its season, "Stage 2 · Autumn" as the name (Stage cleared, below).
 - **Missions:** a compact line instead of the well of three rows, so the panel fits an iPhone SE at the default text size without scrolling. The pips fill as the mission bars would (a finished mission's pip turns `success` with a pop, scale 1.4→1, `elasticOut` 400 ms, and `mission` plays). The full rows are one tap away on the menu.
 - **Sequence** (as game over): panel in; at 280 ms the title stamps in (scale 1.4→1, `elasticOut`, 500 ms) with the game-over confetti over the top of the panel, and the score counts up (600 ms, tick haptics); then the coins count up and bank into the balance; then the pips; then the rank-up popup if any. Reduce motion: final values with a 150 ms fade, no confetti.
-- **Main action:** NEXT BUILDING (or SEE THE MAP) opens the city map with the clear animation. Home goes to the menu (already showing the next building); the clear animation then waits and plays the first time the map opens. Scores as on game over.
+- **Main action:** NEXT BUILDING opens the city map with the clear animation; NEXT STAGE (Sky Palace) opens the new stage's map with its welcome. Home goes to the menu (already showing the next building); the clear animation then waits and plays the first time the map opens. Scores as on game over.
 - **States:**
   - Large text (1.6×): the panel scrolls, as game over.
-  - Re-clearing the Sky Palace after Stage 1 is done: the same screen, the stage chip and stage lines; SEE THE MAP opens the map with no animation (the flag is already up).
 - **Accessibility:** the top of the panel is one summary (Copy); the balance chip, flights and count-ups are excluded, as on game over. The miniature is excluded (the teaser text says it).
 
 ### City map
 
-**Purpose:** "Where am I in the city, what have I done, what's next": see Stage 1 at a glance, and climb the current building in one tap.
+**Purpose:** "Where am I in the city, what have I done, what's next": see the stage at a glance, and climb the current building in one tap.
 
 A full-screen overlay like the shop and TROPHIES: the menu's world under the `scrim`, the same open and close motion.
 
 ```
 SafeArea
 [Top bar, 56: RoundIconButton 44 back "Back" · OutlinedText 32 "CITY MAP" (centred)]
-[Subtitle, centred: "Stage 1 · 1 of 5 cleared" 15 w800 cream 80%]
+[Season chip, centred: season icon + "Stage 2 · Autumn" (City map, every stage, below)]
 12
 [Map card: 24 side margins, radius 24, 3 px ink border, panel shadow 8, clipped; flexible height (fills the space, at least 300)]
    ┌──────────────────────────────────────────────────────────────┐
@@ -515,7 +603,6 @@ SafeArea
   - **Cleared:** in colour, with a **flag** on the roof (a 2-wide ink pole 22 tall, a 14 × 10 `success` pennant with a 1.5 ink outline); label: name, then a ✓ icon (14, `success` with ink outline) and "Cleared".
   - **Current:** in colour, with the **"You are here" marker** above the roof: a `uiCream` tag, radius 12, 2 px ink, padding 8/6, 13 w900 ink, a 10-wide pointer down to the roof's centre, bobbing ±3 over 1.2 s (reduce motion: still). It is clamped 8 inside the scene's edges (the pointer stays on the building). A best above 0 is drawn on the building as a 2-tall `uiGold` line with a 1 px ink edge across its facade at that share of its height. Label: name, then "Best 62%" or "Roof at 150m" (13 w800 ink 70%).
   - **Locked:** a **silhouette**: the same outline filled `uiInk` at 85%, no windows, no flag; a padlock badge (a 28 circle `creamDeep`, 2 px ink, an ink lock icon 16) centred at 60% of its height. Label: name at ink 60%, then a lock icon 14 and "Locked" (13 w800 ink 60%).
-  - After Stage 1 is done: all five flagged; the Sky Palace also has the marker.
 - **Labels:** name 13 w900 ink, up to 2 lines, 96 wide at most, centred under the slot; status 13 w800 under it. Text scale clamped to 1.3× inside the scene (the strip grows to fit).
 
 **Interactions**
@@ -535,7 +622,7 @@ SafeArea
 | 1,600 ms | **The marker walks on:** the "You are here" tag lifts off and hops along the path to the next building (three hops of 200 ms, each an arc 14 high; `swipe` on the first); the scene scrolls with it so it stays centred. It lands with a small bounce (scale 1.15→1, 150 ms); the info line cross-fades to the new building; CLIMB! does one attention pulse. |
 | 2,400 ms | Done. |
 
-- **After the Sky Palace** (first clear only): after the flag, instead of the walk, a ribbon drops across the card's top ("Stage 1 cleared!", the subtitle's Copy, OutlinedText 26 `uiGold` on an `uiAccent` band with 3 px ink, scale 0→1 `elasticOut` 400 ms) with the game-over confetti over the card and `new_best`; the marker stays on the Sky Palace. The ribbon stays while the map is open this time; afterwards the subtitle says it.
+- **After the Sky Palace:** no clear animation on the old stage's map: the stage was celebrated on the stage-clear screen, and NEXT STAGE opens the new stage's map with its **welcome** (City map, every stage, below).
 - **Skip:** any tap on the scene jumps to the end state; CLIMB! and Back work at any moment.
 - **Reduce motion:** the end state with 150 ms fades; no hops, shakes, ribbon drop or confetti (the ribbon fades in); sounds still play.
 - **Accessibility:** the Copy's announcement when it opens after a clear.
@@ -572,6 +659,209 @@ Two changes; nothing else moves.
 - **The world behind the menu** is the current building: its ground floor, street and sky, with the climber at the foot (the Corner House's garden path, the Grand Hotel's red carpet). On the Sky Palace at dusk the menu's status bar stays light, as today.
 - **The first climb's tutorial** happens on the Corner House's street, as today on the brick.
 
+### Seasons (Stage 2 and later)
+
+**Purpose:** "This is a new stage" in the first second, and the route reads exactly as it did on Stage 1 every second after.
+
+A season is laid over each of the five looks; it never replaces them. The shapes, ground floors, rooftops and props of the five buildings stay; a season changes the wall's colour, the sky, the night value, and adds its own decoration and light weather. **Summer** (Stage 1) is the Phase 1 look, unchanged. Stage 5, 8… are Autumn, 6, 9… Winter, 7, 10… Rainy night (Behavior); the art depends only on the season, the stage number is shown in the UI.
+
+**The rules of a season** (on top of The rule for every building look):
+- **The holds are never touched.** No season colour, leaf, snow, icicle, sheen or drop is drawn on a lintel, frame, sill, mullion or **cornice** (the cornice is a hold: [[building-skills]], long gaps), nor in a column's reach (x 54–122, 166–234, 278–346) anywhere on a floor. The holds are drawn after the night tint, as today, so they stay the brightest thing on every wall. Where the Behavior says "leaves on sills" and "snow caps on cornices", the leaves go into the flower boxes and up the pillars, and the snow onto rooftops, street and side-span props, with icicles under the cornice in the side spans: the sills and cornices stay clean.
+- **Wall decoration lives only in the side spans, on the pillars and on the wall edges** (the slots of The rule for every building look), plus the flower-box slot under the sill as today.
+- **Hazards keep their looks in every season** (no snow on AC units or cradles, no wet sheen on shutters). They are drawn over the night tint, so on a rainy night they stand out more, not less.
+- **The bare wall** of a long gap takes the season's wall colour and its wall decoration; the tape, cracks, broken cornice and long-gap sign keep their looks.
+- **Weather is light decoration** (falling leaves, snow, rain): it is drawn over the sky and the wall and **under** every hazard, pickup, warning, pop and the climber, so it never covers anything that matters. Every piece is at most 8 units, has no outline and no shadow, is at most 85% opaque, and drifts or slants: nothing in a season falls straight down like a flower pot. Reduce motion: no weather at all (the still decoration stays).
+- **Contrast of the holds**, measured on the season's wall after its night tint (the rule: cream frame at least 1.6:1 with ink at least 6:1, or the frame alone at least 3:1):
+
+| Wall | Summer (Phase 1) | Autumn | Winter | Rainy night |
+|---|---|---|---|---|
+| Corner House | `#E3926C` · 2.0 / 6.4 | `#E19167` · 2.1 / 6.3 | `#D49276` · 2.1 / 6.1 | `#B67C66` → `#885E58` at night · 4.6 (frame alone) |
+| Apartment Block | `#C9694C` · 3.1 | `#CA6D4B` · 3.0 | `#BE6F5B` · 3.1 | `#A25D4E` → `#794846` · 6.2 |
+| Office Tower | `#3E6A8A` · 4.8 | `#506E82` · 4.5 | `#48708F` · 4.4 | `#3A5E7D` → `#2D4869` · 7.8 |
+| Grand Hotel | `#D8B48A` · 1.6 / 8.0 | `#D7AF82` · 2.1 / 6.2 (with its 0.25 night) | `#CBAF8F` · 2.2 / 6.0 | `#AE967D` → `#827169` · 3.9 |
+| Sky Palace | `#2C3E5A` · 9.0 | `#404757` · 10.1 | `#384B66` · 9.7 | `#2C3D59` → `#202C4B` · 11.5 |
+
+  The season's wall is the look's wall colour lerped toward the season tint (`autumnTint` 12%, `winterTint` 15%, `rainTint` 25%); the shade and the pillars follow it by today's rule (`FacadeColors.of`). Looks with their own pillar colour (the Office Tower's `steel`, the Sky Palace's `marble`) keep it; their cornices, trims, glass and lit colours are never tinted.
+
+| | Autumn | Winter | Rainy night |
+|---|---|---|---|
+| Wall tint | `autumnTint #D08A45`, 12% | `winterTint #7F93AD`, 15% | `rainTint #2E3A55`, 25% |
+| Sky (each building's own, top → bottom) | `skyAutumn`: Corner House `#8EBFD9 → #FFD2A1`, Apartment Block `#5FA3D6 → #F3DDB8`, Office Tower `#5389C2 → #F7CF8A`, Grand Hotel `#F06A45 → #FFC46A`, Sky Palace `#2A2152 → #D26A62` (warm haze) | `skyWinter`: `#9CC9E8 → #EAF0F6`, `#7FB3DE → #E3EEF7`, `#6E9FCF → #EDE6D6`, `#E68A7C → #F6D9C0`, `#232A5E → #A8749A` (pale, cold) | `skyRainNight #141A2E → #3A4560`, the same on all five |
+| Night value | as Summer (0, 0, 0, 0.25, 0.7) | as Summer | 0.6 on the first four, 0.8 on the Sky Palace (more lit windows, `25 + 45 × night`%) |
+| Stars | Sky Palace only, as Summer | Sky Palace only | none (overcast) |
+| Far skyline | as Summer (the sky's bottom 35% toward ink) | as Summer, with a 3-tall `snow` line along every block's top | as Summer, and on every look its windows lit (`glassLit` at 40%, as the Apartment Block's) |
+| Wall decoration (per floor, in the floor image) | **ivy** up the pillars on one floor in three (hash % 3): 6 leaves (the leaf shape, below) in `leafRust` and `leafOrange` along a 1.5-wide `woodTrim` stem, inside the pillar's 18 width; on the Office Tower and the Sky Palace (no plants on glass) a leaf caught on the wall edge instead, one floor in four | **icicles** under the cornice in the side spans, one floor in two: 3 triangles `ice #CDE7F5` at 80%, 3 wide, 6, 12 and 8 long, 5 apart, centred in the span; nothing on the cornice itself | **wet sheen**: one floor in two, two vertical streaks in a side span (by hash), 1.5 and 1 wide, 40 and 64 tall, `rainSheen`; and a row of 3 drops (r 1.5, `rainStreak` at 60%) under the cornice in that span |
+| Flower boxes (same slot and rule) | the plant circles in `leafOrange`, `leafRust`, `leafGold` (the summer flower dots dropped) | evergreen: `plantDark` circles with two `hotelRed` berries (r 1.5); no snow (it would thicken the sill) | as Summer (the night tint dims them) |
+| Street | leaf drifts (below) along the sidewalk's front edge, a few leaves on the road | a `snow` band 6 tall on the sidewalk's top, its back edge a soft scallop (arcs r 8), `snowShade` 2-tall line under it; a 4-tall snow cap on every street prop's top | the road `roadWet`; puddles (below) on the sidewalk; under every lit thing (lamps, lit shop windows, bollards) a reflection on the road: a vertical `glassLit` strip at 20%, 8 wide, 24 long, broken in three |
+| Rooftop | leaves scattered on every flat surface, a leaf drift in front of the parapet | a 6-tall `snow` layer on every roof surface the climber stands on and on every prop's top (scallop edge, `snowShade` underline); `standHeight` unchanged (the feet sink into it) | puddles on the flat roofs; every rooftop light (the antenna, GRAND, the helipad) also gets its road-style reflection on the roof |
+| Weather (below) | 10 falling leaves | 2 layers of snow | 2 layers of rain |
+
+**Shapes** (each a `Path` built once, `static final`):
+- **Leaf:** an almond 7 × 4 (two arcs), no vein, no outline. In weather at 85%; in ivy and drifts at 100%.
+- **Leaf drift:** 5 leaves overlapping in a low heap, 24 wide, 6 tall, colours in turn.
+- **Puddle:** a flat ellipse 40–70 × 6, `puddle`, with a 1-tall `rainSheen` highlight across its back third.
+
+**Each building, the details that make the season** (only what is not in the table above):
+
+| | Autumn | Winter | Rainy night |
+|---|---|---|---|
+| Corner House | the tree's canopy circles in `leafOrange`, `leafRust`, `leafGold`; a pumpkin on the sidewalk beside the door (x 132–152: two overlapping `leafOrange` ellipses 20 × 14 and a 3 × 4 `plantDark` stem); a leaf drift on the porch roof | snow along both slopes of the gable (a 10-tall band following the tiles' top edge) and on the chimney cap and porch roof; snow on the fence's top rail; the canopy `plantDark` with a `snow` cap on each circle's top third; a string of bulbs along the fascia (r 2, every 14, `curtainA`, `curtainB`, `glassLit`, `warning` in turn, no glow) | the porch lamp lit (`glassLit` r 4 at the door's left, glow r 14 at 30%); the cat sits under the porch roof (x 200, on the step) instead of on the fence |
+| Apartment Block | leaves on the water tank's cone and on the bus shelter's roof | snow on the water tank, the shelter's roof, the car's roof; a small snowman on the roof at x 190 (circles r 10 and 7 `snow`, two `uiInk` dots, a `warning` nose triangle 4 long; no outline) | the laundry is taken in (empty line, the poles stay); the bus shelter lit (its back panel `glassLit` at 30%) |
+| Office Tower | leaves on the planter bench (its shrubs in `leafRust`, `leafOrange`) | snow on the canopy slab, the planter, the taxi; snow on the parapet | the lobby's lit glass reflects on the plaza; the TALLCO board unchanged |
+| Grand Hotel | the topiaries in `leafGold`; leaves on the red carpet's edges | snow on the canopy, the balustrade rail and the sign's top; the doorman canopy edge gets the bulb string | the GRAND sign and the lamps reflect on the wet street and roof; the flag hangs (no wave) |
+| Sky Palace | the cone topiaries in `leafRust` | the pool frozen: its front glass `ice` at 70%, no surface sine, the overflow strip gone; snow on the helipad and deck | rings on the pool's surface (2 at a time, a `rainSheen` ellipse growing 0 → 20 wide over 0.8 s; reduce motion: none) |
+
+**Weather**, one component (`Weather`, `lib/game/components/`) in screen space, between the world and the hazards:
+- **Leaves (Autumn):** 10 leaves, each with a fixed base x, phase, size (0.8–1.2) and colour, set once at load. Each falls at 30–45 units/s, sways ±18 on a sine (period 2.6–4 s) and turns with the sway (±40°). Drawn with the one leaf `Path`, `save` / `translate` / `rotate` / `drawPath` / `restore` and one reused `Paint`.
+- **Snow (Winter):** two tiles, recorded once into pictures (`PictureRecorder`, as the looks' still parts): far (40 flakes, r 1–1.5, `snow` at 50%) and near (24 flakes, r 2–3, `snow` at 75%), each a tile the screen's width and 600 tall, drawn twice to wrap. Far falls at 20 units/s, near at 40; both sway together ±8 (one sine, period 5 s).
+- **Rain (Rainy night):** two tiles the same way: 30 streaks each, 1.5 wide, 12 (far, 25%) and 18 long (near, 40%), `rainStreak`, slanted 12° to the left; far falls at 380 units/s, near at 560.
+- **Nothing allocated per frame:** positions are computed from the game's time; tiles are drawn with a translate. It pauses with the game, keeps falling during the rooftop arrival, and runs on the menu's idle world too. It is off with reduce motion, and in the Weekly Climb (seasons never apply there).
+- **On screen:** it covers the whole screen, margins included; at the top of the screen the HUD is drawn over it.
+
+**Still parts are recorded once**, as the Phase 1 looks: a seasonal look (`SeasonalLook(look, season)`) has its own `FacadeArt` (floor image, holds tile, bare-wall patches) and its own street, rooftop, frieze and skyline pictures; only one look exists in a climb. Only the moving parts (smoke, the bulbs that chase, the pool's rings, the weather) are drawn per frame, as today, with nothing allocated.
+
+**Status bar:** light (white icons) on a Rainy night on every building, as on the Sky Palace.
+
+**States**
+- **The menu's idle world** wears the season (ground floor, street, sky, weather).
+- **The first-run tutorial** is always on Stage 1 (Summer).
+- **Debug** `STAGE=2/3/4` shows each season on any building (`BUILDING=n`).
+
+### Season identity (UI)
+
+Each season has one icon and one tint, used on the map's season chip, the teaser's miniature, the Buildings trophies and the stage badges, so a stage has a face (as a weekly twist does).
+
+| Season | Icon (ink) | Chip tint (35% on cream) | Badge colour |
+|---|---|---|---|
+| Summer | `Icons.wb_sunny_rounded` | `seasonSummer #FFE5A7` | `uiGold` |
+| Autumn | `Icons.eco_rounded` | `seasonAutumn #F4CAA0` | `leafOrange #E07B2A` |
+| Winter | `Icons.ac_unit_rounded` | `seasonWinter #CFE2F2` | `snowBlue #7FB6E6` |
+| Rainy night | `Icons.umbrella_rounded` | `seasonRain #CDD0EA` | `rainIndigo #5B6BA8` |
+
+Ink on every chip tint is above 9:1. The season is never told by colour alone: the chip always carries the icon and the name.
+
+### Stage cleared
+
+**Purpose:** "I beat the whole city!": the biggest moment in the game, then what it gave me, then the new stage, in as few taps as the building clear.
+
+**The flow:** the Sky Palace's ROOFTOP! arrival (unchanged) → the **stage-clear celebration** → the **stage reward card** on the same screen (one tap: COLLECT) → the **building-cleared screen**, Sky Palace variant (the climb's coins, missions, the next stage teased) → NEXT STAGE → the new stage's **city map** with its welcome. The celebration and the reward come first because they are the news; the cleared screen keeps every clear ending the same way (the climb's coins always bank there), so nothing new has to be learned.
+
+```
+Full screen over the frozen rooftop, scrim
+SafeArea
+[CoinChip, the balance, top right, 16 margins]            (the reward's coins fly here)
+[The rest, 24 side margins and 16 above the safe area's bottom, the group centred in it:]
+[Rays behind the title: 12 wedges, uiGold at 20%, 320 across, turning 8°/s; they overflow the title and take no room]
+[Title: OutlinedText 48 uiGold, stroke 7, centred, up to 2 lines; its text grows at most 1.3× with large text]
+12 (8 compact)
+[Season chip of the stage just cleared (Season identity), "Stage 1 · Summer"]
+28 (20 compact)
+[Reward card, laid out from the start (so nothing moves when it comes in at 1.4 s), at most the room left]
+```
+
+- **It always fits, COLLECT always on screen:** under 620 of room for the group (an iPhone SE, or large text), the card is **compact**: a 64 tile (icon 32), the tighter gaps marked above and in the card. If the card still can't fit (the largest text on the smallest phone), its content above COLLECT scrolls inside the card and COLLECT stays at the card's bottom. Checked by widget tests on 390 × 844 (iPhone 17e) and 375 × 667 at text 1× and 1.6×.
+
+**Celebration** (t = 0 when the arrival hands over, at 2,600 ms of the arrival):
+
+| Time | What happens |
+|---|---|
+| 0 | The HUD fades (150 ms); the scrim fades in (200 ms) over the rooftop scene, which stays (the weather keeps falling behind the scrim). |
+| 100 ms | The title stamps in (scale 1.6→1, `elasticOut`, 600 ms) with the rays fading in behind it; **big confetti**: 80 pieces (the rooftop confetti's colours and sizes) for 2.4 s over the whole screen; `new_best`, a heavy haptic; the announcement (Copy). |
+| 500 ms | The season chip fades up (8, 200 ms). |
+| 1,400 ms | The **reward card** pops in under the chip (scale 0→1, `elasticOut`, 500 ms). |
+| 1,700 ms | The reward's tile bursts (the shop's unlock burst: 16 gold and cream pieces, scale 1→1.12→1, 400 ms); `buy`, a medium haptic; the card's announcement (Copy). |
+
+- **Skip:** a tap before 1,400 ms brings the card in at once.
+- **Reduce motion:** no rays, no confetti, no stamp or pop: the title, chip and card fade in together (150 ms); the sounds and haptics stay.
+- **Large text (1.6×):** the title grows at most 1.3×; the card goes compact and, only if it must, its content scrolls with COLLECT pinned under it (above).
+
+**Reward card** (the `Panel`: cream, 3 px ink, radius 24, panel shadow; at most 340 wide, padding 20 / 24 top, content centred):
+
+```
+[Label ribbon overlapping the top edge by 12: uiAccent pill, 2 px ink, 13 w900 cream: "NEW GEAR" / "NEW BADGE"]
+[Gear: icon tile 88 circle (64 compact), 3 px ink, the gear's tint (GEAR tab), its icon half its size, ink · Stage 4 and later: the stage badge 88 (64 compact) (TROPHIES)]
+12
+[Name: 26 w900 ink, 1 line, scaled down to fit: "Rocket"]
+4
+[Line: 15 w800 ink 70%, up to 2 lines]
+4
+[Caption, gear only: 13 w800 ink 60%: "Yours for good, on every building."]
+16 (10 compact)
+[Coins row: CoinIcon 22 + "+1,000" 20 w900 ink]
+                                 (everything above scrolls inside the card only if it can't fit)
+20 (14 compact)
+[COLLECT: ChunkyButton big, uiAccent, full width, always on screen]
+```
+
+- **COLLECT** (or a tap on the scrim, or Android back: nothing is ever lost): `CoinFly` from the coins row to the balance chip (big tier), the chip counts up, then the title, chip and card fade out (200 ms) as the coins land, and the building-cleared screen comes in under the same scrim (its own sequence, as on every building).
+- **The reward is saved at the roof** (Behavior: paid once per stage); the card only shows it. If the app goes to the background or is closed before COLLECT, the coins are already in the balance, the card isn't shown again, and the next menu lights the SHOP dot for the new gear.
+- **Accessibility:** the title's announcement, then the card's (Copy); focus moves to COLLECT. The rays, confetti and burst are excluded.
+
+**Building-cleared screen, Sky Palace variant** (replaces the Phase 1 stage lines and SEE THE MAP; the rest of the screen is unchanged):
+- The **stage chip** stays under the score.
+- The **teaser well** shows the next stage: the miniature is the next stage's Corner House in its season (the map's miniature with its season, below); the column reads "UP NEXT · Roof at 75m", then the stage and season as the name ("Stage 2 · Autumn", 17 w900 ink, one line, scaled down to 15 to fit, 2 lines only at large text), then the teaser line. The skills line under it (Copy of [[building-skills]]).
+- **NEXT STAGE** (ChunkyButton big, `uiAccent`, map icon) opens the new stage's map with the welcome.
+- **Home:** the menu already shows the new stage's Corner House in its season; the welcome waits for the first map open (the MAP dot).
+- **Fit:** an iPhone SE at the default text size without scrolling, as the Phase 1 Sky Palace variant (the teaser well is as tall as its stage lines were).
+
+### City map, every stage
+
+- **The season chip replaces the subtitle** under CITY MAP: a pill 28 tall, the season's chip tint, 2 px ink, radius 14, padding 12/4: the season icon 16 ink · 6 · "Stage 2 · Autumn" 15 w900 ink. Centred, 12 above the card. Large text: it grows and scales its text down to fit the width. Screen reader: the subtitle's label (Copy), which still says the count.
+- **The scene wears the season** (`CityMapPainter` takes the season):
+
+| | Sky (top → bottom) | Sun or sky detail | Miniatures | Street | Weather in the card |
+|---|---|---|---|---|---|
+| Summer | `skyDay` | the sun and two clouds (Phase 1) | as Phase 1 | as Phase 1 | none |
+| Autumn | Apartment Block's autumn sky `#5FA3D6 → #F3DDB8` | the sun, its glow at 40% | walls with the autumn tint; a `leafOrange` dot cluster at each building's foot | leaf dots on the sidewalk (r 2, every 23, the three leaf colours) | 5 leaves |
+| Winter | Apartment Block's winter sky `#7FB3DE → #E3EEF7` | a `uiCream` sun without glow | walls with the winter tint; a `snow` band 4 tall on every roof | the sidewalk `snow` | far snow tile |
+| Rainy night | `skyRainMap #2B3556 → #7A86A8` (lighter at the bottom than the world's, so the ink silhouettes of locked buildings keep 3.5:1) | no sun; two clouds in `rainCloud #4A5478` | windows `glassLit` on every second row; walls with the rain tint | `roadWet`, the path's dots still `uiCream` | far rain tile |
+
+  The cleared flag, the marker, the padlock badges and the locked silhouettes are the same in every season (state never depends on the season's colours). The weather in the card is clipped to the card, drawn under the marker and labels, off with reduce motion.
+- **The welcome** (the first time a new stage's map opens; replaces the Phase 1 "After the Sky Palace" ribbon):
+
+| Time | What happens |
+|---|---|
+| 0 | The map opens (shop motion) on the new stage: its season, five locked silhouettes, scrolled to the left end; the weather starts. |
+| 300 ms | The **ribbon** drops across the card's top ("Welcome to Stage {stage}!", OutlinedText 26 `uiGold` on a `uiAccent` band with 3 px ink, scale 0→1 `elasticOut` 400 ms), the game-over confetti over the card, `zone`. |
+| 900 ms | **The Corner House opens:** Phase 1's unlock (the padlock shakes and pops off, the silhouette cross-fades to colour, the windows appear row by row); `buy`. |
+| 1,500 ms | **The marker drops in** from above the card onto its roof (falls 60, `easeIn` 250 ms, then scale 1.15→1, 150 ms); the info line shows the Corner House; CLIMB! does one attention pulse. |
+| 2,100 ms | Done. The ribbon stays while the map is open this time. |
+
+  Skip: a tap on the scene jumps to the end. Reduce motion: the end state with 150 ms fades, sounds still play. Accessibility: the Copy's announcement.
+- **No more "Stage cleared" state:** the Sky Palace is never current with a flag; every map is one stage on its way.
+
+### Menu, every stage
+
+- **The building button holds two lines,** so the stage fits on an iPhone SE at the default text size: the Copy's line is split at its first " · ": "Stage 2" (13 w900 cream 70%) over "Apartment Block · best 62%" (15 w800 cream, wraps only at large text). Padding 12/6 (was 12/8), so it grows by about 14; the title group's room (`_fitAboveClimber`) absorbs it (on an SE about 9 pt are left above the rails). The MAP tag stays at the right, vertically centred. The screen reader label is unchanged (Copy).
+- **The world behind** wears the stage's season.
+
+### HUD and climber, gear
+
+**Purpose:** the HUD shows only what this player has; each piece of gear tells, at the moment it acts, that it is working.
+
+- **While the Rocket is locked, the boost meter isn't there:** the power-up badges row moves up into its place, 8 under the coin row. Nothing stands in for it (no teaser mid-climb: the GEAR tab and the stage reward say what's coming). The right column is then two rows high instead of three: less of the sky is covered. In a Weekly Climb the meter shows as today (the rocket always works there). The Phase 1 layout returns, with no animation, once the Rocket is unlocked.
+- **Spare helmet:**
+  - The menu's idle climber wears the helmet once the Spare helmet is unlocked (the world shows the gear).
+  - **At the climb's start** (when the first row starts moving, after the start transition), the HUD helmet badge pops in (scale 0→1.2→1, `elasticOut`, 300 ms) with `helmet_get` and a light haptic; the climber's helmet gives one shine (a `uiCream` 45% arc sweeping across it, 300 ms). Reduce motion: the badge fades in.
+  - **The first climb after the unlock** also shows a toast in the mission toast slot ([[missions-and-rank]]): the ink pill, a 24 `helmet` tile with the shield icon, the Copy's line. Only once.
+  - It breaks as any helmet (SAVED!, the ring, the debris); a helmet picked up afterwards works as today.
+- **Glider:**
+  - **Ready badge:** while a glide is left, a badge in the power-up badges row (the existing `_Badge`, no ring): `Icons.paragliding_rounded` 18 in `uiAccent`. With two glides left (Glider level 2), a 16 ink circle with "2" (11 w900 cream) at its bottom-right. Used up: the badge shrinks away (scale 1→0, 200 ms).
+  - **GLIDE!** (the hit that would end the climb; t = 0 at the hit):
+
+| Time | What happens |
+|---|---|
+| 0 | An 80 ms hit-stop (as the shield break). The hazard bursts into debris (as a rocket smash) and is removed. |
+| 80 ms | **The wing opens** above the climber: a hang-glider wing drawn with the climber (a flat triangle 72 wide, 20 tall, `uiAccent` with two `uiCream` stripes, the climber's ink outline), unfolding (scaleX 0→1, `easeOutBack`, 150 ms). The climber takes the **Glide** pose: both hands up on the bar (±12, −38), legs together trailing (±4, 30). `glide` (the leap's whoosh, danger priority: [[settings-and-sound]]) and a medium haptic. The **GLIDE!** pop: the `PopText` style, 26, white fill, 4 px ink stroke. |
+| 80–700 ms | **The glide:** the world's speed eases to 40% and back (`easeInOut`); the climber swings out and back in its own column: scale 1→1.1→1 (it comes off the wall toward the camera and returns), a sway of ±6°. |
+| 700–850 ms | The wing folds (scaleX 1→0); the climber grabs the wall: the landing squash (1.1, 0.9) for 80 ms; the Climb pose. |
+| 850 ms–2.35 s | **Invulnerable** for 1.5 s, shown as Second Wind's: the climber blinks at 2.5 Hz (alpha 1↔0.5) with the shield ring in cream ([[climbing-run]]); the climb goes on. |
+
+  - The grip bar is frozen during the glide (as during the 3-2-1). A glide never happens on Out of grip or Too far to jump (Behavior), and neither does a helmet break on Too far to jump: those falls look as today, the glide or helmet kept.
+  - Reduce motion: the hit-stop, the wing and the pose stay (they tell what happened); no scale or sway, the world's speed still eases.
+  - Accessibility: the badge reads the Copy's label; the glide itself isn't announced (the climb carrying on says it).
+- **Rocket missions:** nothing to draw (there is no rocket trophy).
+
 ### Changes to existing screens
 
 - **Menu** ([[menu]]): the next-zone pill becomes the building button with the MAP tag (the map's entry); the world behind is the current building's. The square-button row is unchanged.
@@ -579,6 +869,13 @@ Two changes; nothing else moves.
 - **World** ([[climbing-run]], World art rules): in building climbs the facade, glass, cornice, decoration, ground floor, street and sky come from the building, and there is a rooftop and a frieze; the zone facades and altitude sky stay for the Weekly Climb. The holds and every hazard are unchanged.
 - **Game over** ([[game-over-and-retry]]): in building climbs the bar goes to the roof ("Roof 60m" under the flag) and the status line says the share climbed; the building-cleared screen is a new variant of the same panel.
 - **Climber** ([[climbing-run]], Climber poses): a new **Cheer** pose for the rooftop.
+- **Phase 3 (stages):**
+  - **World** ([[climbing-run]]): seasons over the five looks, the `Weather` layer under the hazards; the Glide pose and the wing; the menu climber wears the Spare helmet once unlocked.
+  - **HUD** ([[climbing-run]]): no boost meter while the Rocket is locked (the badges move up); the Spare helmet badge pops in at the start; the Glider's ready badge.
+  - **Building-cleared screen, Sky Palace:** the stage-clear celebration and reward card come first; the well teases the next stage; SEE THE MAP became NEXT STAGE; the re-clear state is gone.
+  - **City map:** the season chip replaces the subtitle; the scene wears the season; the welcome replaces the "Stage 1 cleared!" ribbon; no "stage done" state.
+  - **Menu** ([[menu]]): the building button has two lines (stage over building).
+  - **Mission toast** ([[missions-and-rank]]): its description may take 2 lines; the Spare helmet's one-time toast uses its slot.
 
 ### New tokens and components
 
@@ -607,6 +904,38 @@ New `Palette` entries (every one used above):
 | `skyMorning` | `[#7EC8F0, #FFE0BF]` | Corner House sky |
 | `skyAfternoon` | `[#3E92D6, #F7E2A8]` | Office Tower sky |
 | `skyDusk` | `[#1F2156, #C8637C]` | Sky Palace sky |
+
+Phase 3, seasons:
+
+| Token | Hex | Use |
+|---|---|---|
+| `autumnTint` | `#D08A45` | autumn walls (12%) |
+| `winterTint` | `#7F93AD` | winter walls (15%) |
+| `rainTint` | `#2E3A55` | rainy-night walls (25%) |
+| `skyAutumn` | five gradients: `[#8EBFD9, #FFD2A1]`, `[#5FA3D6, #F3DDB8]`, `[#5389C2, #F7CF8A]`, `[#F06A45, #FFC46A]`, `[#2A2152, #D26A62]` | autumn skies, by building |
+| `skyWinter` | `[#9CC9E8, #EAF0F6]`, `[#7FB3DE, #E3EEF7]`, `[#6E9FCF, #EDE6D6]`, `[#E68A7C, #F6D9C0]`, `[#232A5E, #A8749A]` | winter skies, by building |
+| `skyRainNight` | `[#141A2E, #3A4560]` | rainy-night sky, every building |
+| `skyRainMap` | `[#2B3556, #7A86A8]` | rainy-night sky on the city map only |
+| `leafOrange` | `#E07B2A` | leaves, autumn badge colour |
+| `leafRust` | `#B5532A` | leaves, ivy |
+| `leafGold` | `#E8B33A` | leaves, autumn topiaries |
+| `snow` | `#F7FAFF` | snow, snowflakes, snowman |
+| `snowShade` | `#CFDCEB` | snow's underline |
+| `ice` | `#CDE7F5` | icicles, the frozen pool |
+| `rainStreak` | `#B8C8E8` | rain streaks (at 25–40%), drops |
+| `rainSheen` | `#1FFFFFFF` (white 12%) | wet sheen, puddle highlights, pool rings |
+| `puddle` | `#2B3A55` | puddles |
+| `roadWet` | `#34343C` | the road on a rainy night |
+| `rainCloud` | `#4A5478` | clouds on the rainy-night map |
+| `seasonSummer` · `seasonAutumn` · `seasonWinter` · `seasonRain` | `#FFE5A7` · `#F4CAA0` · `#CFE2F2` · `#CDD0EA` | season chip tints |
+| `snowBlue` | `#7FB6E6` | winter badge colour |
+| `rainIndigo` | `#5B6BA8` | rainy-night badge colour |
+
+- **`Season`** and **`SeasonalLook`** (`building_looks.dart`): a season over a `BuildingLook` (wall tint, sky, night, stars, skyline windows, wall and flower-box decoration, street, rooftop and per-building details), its own recorded pictures; Summer returns the look itself.
+- **`Weather`** component (leaves, snow and rain tiles).
+- **`SeasonChip`** (`lib/ui/widgets.dart`): the season pill (map, celebration).
+- **Stage-clear overlay** with the reward card (`lib/ui/`).
+- **Glide** pose and the glider wing in `ClimberArt`.
 
 - **`BuildingLook`** (with `BuildingDef`): the wall colours and pattern, glass and lit colours, curtain set, frame accent, crown, flower-box rule and colours, cornice colour, night value, sky, and the ground floor, street, rooftop and frieze painters, with each rooftop's `standHeight` per column.
 - **`CityMapPainter`** in `lib/ui/`: the map scene and the miniature used by the teaser well.
@@ -666,10 +995,17 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 - Accessibility: the map reads each building's name and state; the HUD progress is read as "42 percent climbed, 35 meters to the roof".
 - Design: each building (debug `BUILDING=n`) at its ground floor (menu), mid-climb and at the roof: the three columns of cream frames read at a glance on every facade, including the Corner House plaster and the Grand Hotel sandstone, and at dusk on the Sky Palace (frames brighter than the marble pillars); no decoration looks like a hold or a hazard; a bare wall shows that building's wall pattern.
 - Design: the rooftop arrival in each of the three columns (the climber lands on the rooftop's surface, in front of every prop); with reduce motion on (no confetti, no squash, banner fades).
-- Design: the building-cleared screen fits an iPhone SE at the default text size without scrolling, on the longest title ("Apartment Block cleared!", 2 lines) and on the Sky Palace (stage chip and stage lines); at 1.6× it scrolls.
+- Design: the building-cleared screen fits an iPhone SE at the default text size without scrolling, on the longest title ("Apartment Block cleared!", 2 lines) and on the Sky Palace (stage chip and the next-stage teaser, "Stage 10 · Rainy night"); at 1.6× it scrolls.
 - Design: the city map on an iPhone SE and a Pro Max: it scrolls sideways with the current building centred and the next one peeking in; every name fits in 2 lines; the three states are told apart in greyscale (flag, marker, padlock silhouette); the clear animation (flag, unlock, walk) and its skip; the Stage 1 ribbon after the Sky Palace; a locked tap shakes the padlock and shows the toast above the card's bottom, not over CLIMB!.
 - Design: the menu's building button at 1.6× (wraps, the MAP tag stays right) and its dot after going Home from the building-cleared screen; the HUD progress chip never changes width while climbing.
 - Regression: Weekly Climb keeps the zone facades, altitude sky, zone banners and the BEST chip in meters.
+
+- Design, seasons: with `STAGE=2/3/4` and `BUILDING=0…4` (15 looks), at the menu, mid-climb and at the roof: the three columns of cream frames read at a glance; no leaf, snow, icicle, sheen or drop on a sill, frame, lintel or cornice or inside a column's reach; falling weather passes under every hazard, pickup, pop and the climber; nothing in the weather looks like a falling pot (check a pot thrower in each season); the rainy night's hazards are as bright as by day; a bare wall shows the season's wall. Check the contrast table's walls by eye in greyscale.
+- Design, weather: reduce motion removes it (the still decoration stays); no frame drops on the oldest supported phone in Winter and Rainy night ([[smooth-play]]); the Weekly Climb has no season.
+- Design, stage clear: the full flow on the Sky Palace (`STAGE=1`, `BUILDING=4`, `START_METERS`): ROOFTOP!, STAGE 1 CLEARED! with rays and confetti, the season chip, the Rocket card with its burst, COLLECT flies the coins into the balance, the cleared screen with the Autumn teaser and NEXT STAGE, the autumn map's welcome (ribbon, the Corner House opens, the marker drops). Repeat for the Spare helmet (`STAGE=2`), the Glider (`STAGE=3`) and a badge (`STAGE=4`). Skip taps at each step; reduce motion (fades only); 1.6× text on an SE (the title wraps, COLLECT reachable); backgrounding the app before COLLECT keeps the coins and lights the SHOP dot.
+- Design, map and menu: the season chip in each season, at 1.6×; the rainy-night map's locked silhouettes readable; the menu's two-line building button on an SE at the default text size with "Stage 10 · Apartment Block · roof at 375m" (nothing overlaps the rails).
+- Design, HUD: with the Rocket locked no meter and the badges right under the coin row; Weekly Climb shows the meter; the Spare helmet badge pops in at the start (and the one-time toast); the Glider badge, its "2", GLIDE! (hit-stop, wing, glide, blink 1.5 s) on a pigeon, a pot and a cradle; no glide on Out of grip or Too far to jump.
+- Phase 3, stages: unit — stage height, pace and hazard-list formulas, seasons cycle, rewards paid once, stage clear moves to Stage 2's Corner House with skills at 0 and gear kept, save migration (existing saves on Stage 1), `STAGE` debug define. Play: clear the Sky Palace (`START_METERS`), see STAGE 1 CLEARED!, the Rocket reward card, the autumn map; climb Stage 2's Corner House (75 m, pigeons) in autumn; check winter and rainy night looks with `STAGE=3` / `STAGE=4`.
 
 ---
 
@@ -684,4 +1020,91 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 - **Zones only in the Weekly Climb:** a building climb keeps `RunStats.zoneIndex` at 0, so zone missions, zone trophies and the free Astronaut count only there; height trophies above 800m are reachable only there too until Phase 3. Gust and neon missions are still gated by the best zone reached.
 - **Tests that are about the climb itself** (zones, top speed, heights above any roof) climb `EndlessCourse` (`startRun(on: endless)` in the test harness); the settled test player climbs the Sky Palace so a test climb has room under the roof. Store screenshots climb the endless building too.
 - **The rooftop arrival** is `GameStatus.rooftop`: every input but the tap-to-skip (after the landing) is ignored; going to the background on the rooftop finishes the climb as cleared, the roof bonus paid.
+- **Seasons never touch the holds:** the cornice is a hold too (a long gap breaks it), so the Behavior's "leaves on sills" and "snow caps on cornices" became leaves in the flower boxes and up the pillars, icicles under the cornice in the side spans, and snow on rooftops and the street. Don't add season art on a sill, a cornice or inside a column's reach.
+- **Season art lives in two places:** what every building shares (wall tint, sky, night, side decoration, flower boxes, street and rooftop overlays) in `SeasonalLook`; each building's own details (pumpkin, snowman, bulbs, frozen pool, rain rings, reflections, the cat on the step) in its look, which knows its season (`BuildingLook.of(style, season)`, one instance each so its pictures are recorded once). The ivy is drawn only in the two side spans that hold a pillar (`sideDecorOnPillars`).
+- **Weather draws under the hazards** so it can never hide one; keep it under them and keep every piece small, drifting and unoutlined so it never reads as a falling pot.
+- **The stage reward comes before the cleared screen:** the stage is the news; the cleared screen then banks the climb's coins as on every building. The reward is saved at the roof, so closing the app on the card loses nothing.
+- **The menu's building button has two lines** because "Stage {n} · {building} · …" doesn't fit one line on an SE at 15 pt.
+- **Pacing of the later stages** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026, coins and stage rewards carried over; owned Spare helmet and Glider each forgive one fall per climb; the Rocket isn't simulated, so it errs slow). Targets per building as in [[building-skills]]:
+
+  | Stage | Corner House | Apartment Block | Office Tower | Grand Hotel | Sky Palace | Climbs (≈ 45) | Minutes (≈ 35) |
+  |---|---|---|---|---|---|---|---|
+  | 1 | 4.8 | 7.5 | 9.0 | 9.1 | 14.4 | 45 | 33 |
+  | 2 | 2.1 | 6.6 | 7.7 | 10.2 | 19.9 | 46 | 36 |
+  | 3 | 2.0 | 4.4 | 5.1 | 5.8 | 9.8 | 27 | 26 |
+
+  Not tuned: Stage 2 sits on the targets; Stage 2's Sky Palace (1,000 m, the first with every hazard) is the hard wall. Stage 3 is quicker on purpose (founder's decision): the Spare helmet from clearing Stage 2 forgives a hit every climb, and the gear doing its job is the reward. Without it, Stage 3 takes 56 climbs. Retune `kStage*` in `config.dart` only if real players say otherwise.
+- **The Weekly Climb keeps its layouts:** the rocket always works there at the levels bought, the Spare helmet and Glider apply as everywhere, and none of it draws a random number (the fingerprint test). A locked Rocket turns a rocket power-up into a helmet with the same draw, so building layouts don't shift either.
 - Related: [[climbing-run]], [[zone-hazards]], [[menu]], [[game-over-and-retry]], [[weekly-climb]], [[missions-and-rank]], [[achievements]], [[leaderboards]].
+
+![Stage reward card, the Rocket, COLLECT on screen](buildings-and-stages-screens/11-reward-card-collect-visible-17e.png)
+
+Stage reward card, the Rocket, COLLECT on screen. iPhone 17e, iOS simulator.
+
+![Stage reward card](buildings-and-stages-screens/12-reward-card-collect-visible-pro-max.png)
+
+Stage reward card. iPhone 17 Pro Max, iOS simulator.
+
+![Sky Palace cleared, Stage 2 up next](buildings-and-stages-screens/13-cleared-sky-palace-stage2-teaser.png)
+
+Sky Palace cleared, Stage 2 up next. iPhone 17e, iOS simulator.
+
+![City map welcome to Stage 2, Autumn](buildings-and-stages-screens/14-stage2-map-welcome-autumn.png)
+
+City map welcome to Stage 2, Autumn. iPhone 17e, iOS simulator.
+
+![Menu on Stage 2 after closing the app on the reward card](buildings-and-stages-screens/15-menu-stage2-autumn-after-kill.png)
+
+Menu on Stage 2 after closing the app on the reward card. iPhone 17e, iOS simulator.
+
+![GEAR tab with locked cards](buildings-and-stages-screens/16-shop-gear-locked-cards.png)
+
+GEAR tab with locked cards. iPhone 17e, iOS simulator.
+
+![GEAR tab, the Rocket owned and NEW](buildings-and-stages-screens/17-shop-gear-rocket-owned-new.png)
+
+GEAR tab, the Rocket owned and NEW. iPhone 17e, iOS simulator.
+
+![Winter, the Spare helmet toast](buildings-and-stages-screens/18-winter-spare-helmet-toast.png)
+
+Winter, the Spare helmet toast. iPhone 17e, iOS simulator.
+
+![Winter climb with the helmet badge and icicles](buildings-and-stages-screens/19-winter-climb-helmet-badge-icicles.png)
+
+Winter climb with the helmet badge and icicles. iPhone 17e, iOS simulator.
+
+![Menu on Stage 3, Winter](buildings-and-stages-screens/20-menu-winter-stage3.png)
+
+Menu on Stage 3, Winter. iPhone 17e, iOS simulator.
+
+![Rainy night climb, Stage 4](buildings-and-stages-screens/21-rainy-night-climb-stage4.png)
+
+Rainy night climb, Stage 4. iPhone 17e, iOS simulator.
+
+![Menu on Stage 4, Rainy night](buildings-and-stages-screens/22-menu-rainy-night-stage4.png)
+
+Menu on Stage 4, Rainy night. iPhone 17e, iOS simulator.
+
+![Office Tower cleared on Stage 4](buildings-and-stages-screens/23-office-tower-cleared-stage4.png)
+
+Office Tower cleared on Stage 4. iPhone 17e, iOS simulator.
+
+![Stage 1 climb, no Rocket meter](buildings-and-stages-screens/24-stage1-climb-no-rocket-meter.png)
+
+Stage 1 climb, no Rocket meter. iPhone 17e, iOS simulator.
+
+![Weekly Climb on Stage 1 with the Rocket meter](buildings-and-stages-screens/25-weekly-climb-stage1-rocket-meter.png)
+
+Weekly Climb on Stage 1 with the Rocket meter. iPhone 17e, iOS simulator.
+
+![Tutorial row 5, coins fill the grip](buildings-and-stages-screens/26-tutorial-grip-row-gold-ring.png)
+
+Tutorial row 5, coins fill the grip. iPhone 17e, iOS simulator.
+
+![Scores, MY BEST rows with building and stage](buildings-and-stages-screens/27-scores-three-line-rows-17e.png)
+
+Scores, MY BEST rows with building and stage. iPhone 17e, iOS simulator.
+
+![Stage reward card at the largest text size](buildings-and-stages-screens/28-reward-card-largest-text-17e.png)
+
+Stage reward card at the largest text size. iPhone 17e, iOS simulator.

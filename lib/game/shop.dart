@@ -2,15 +2,40 @@ import 'dart:ui';
 
 import 'config.dart';
 import 'palette.dart';
+import 'stage_rewards.dart';
 
-/// The four upgrade tracks, each with [kMaxUpgradeLevel] levels.
-enum UpgradeTrack { magnet, rocketTime, rocketFuel, lucky }
+export 'stage_rewards.dart';
 
-/// Price of the level after [level], or null at the top level.
-int? upgradeCost(int level) =>
-    level >= kMaxUpgradeLevel ? null : kUpgradeCosts[level];
+/// The levelled gear tracks (shop spec). The name is stored in the save:
+/// never rename one ([rocketFuel] is shown as Rocket recharge).
+enum UpgradeTrack {
+  magnet,
+  rocketTime,
+  rocketFuel,
+  lucky,
 
-/// What the upgrades give one run. Read once at the start of a run.
+  /// The Glider's second glide: one level, once the Glider is unlocked.
+  glider;
+
+  /// The gear it needs, or null from the start.
+  Gear? get needs => switch (this) {
+    rocketTime || rocketFuel => Gear.rocket,
+    glider => Gear.glider,
+    _ => null,
+  };
+
+  /// The levels that can be bought.
+  int get maxLevel => this == glider ? 1 : kMaxUpgradeLevel;
+
+  /// The price of the level after [level], or null at the top.
+  int? costAt(int level) => level >= maxLevel
+      ? null
+      : this == glider
+      ? kGliderLevel2Cost
+      : kUpgradeCosts[level];
+}
+
+/// What the gear gives one run. Read once at the start of a run.
 class RunTuning {
   const RunTuning({
     required this.magnetTime,
@@ -18,10 +43,20 @@ class RunTuning {
     required this.coinsForBoost,
     required this.powerUpRows,
     required this.powerUpChance,
+    this.rocket = true,
+    this.spareHelmet = false,
+    this.glides = 0,
   });
 
-  factory RunTuning.forLevels(Map<UpgradeTrack, int> levels) {
-    int level(UpgradeTrack t) => (levels[t] ?? 0).clamp(0, kMaxUpgradeLevel);
+  /// The tuning of [levels] with the gear [gear] unlocked. With [weekly]
+  /// the rocket works whether it is unlocked or not (the same for
+  /// everyone).
+  factory RunTuning.forLevels(
+    Map<UpgradeTrack, int> levels, {
+    Set<Gear> gear = const {},
+    bool weekly = false,
+  }) {
+    int level(UpgradeTrack t) => (levels[t] ?? 0).clamp(0, t.maxLevel);
     final lucky = level(UpgradeTrack.lucky);
     return RunTuning(
       magnetTime: kMagnetTimes[level(UpgradeTrack.magnet)],
@@ -29,10 +64,14 @@ class RunTuning {
       coinsForBoost: kCoinsForBoost[level(UpgradeTrack.rocketFuel)],
       powerUpRows: kPowerUpRows[lucky],
       powerUpChance: kPowerUpChances[lucky],
+      rocket: weekly || gear.contains(Gear.rocket),
+      spareHelmet: gear.contains(Gear.spareHelmet),
+      glides: gear.contains(Gear.glider) ? 1 + level(UpgradeTrack.glider) : 0,
     );
   }
 
-  static final base = RunTuning.forLevels(const {});
+  /// No gear bought, the rocket working (tests of the climb itself).
+  static final base = RunTuning.forLevels(const {}, weekly: true);
 
   /// The same, with the rocket charging at [coins] if that's fewer.
   RunTuning withCoinsForBoost(int? coins) =>
@@ -44,6 +83,9 @@ class RunTuning {
           coinsForBoost: coins,
           powerUpRows: powerUpRows,
           powerUpChance: powerUpChance,
+          rocket: rocket,
+          spareHelmet: spareHelmet,
+          glides: glides,
         );
 
   final double magnetTime;
@@ -51,6 +93,16 @@ class RunTuning {
   final int coinsForBoost;
   final int powerUpRows;
   final double powerUpChance;
+
+  /// Coins and close calls charge the rocket; false while it is locked
+  /// (never in a Weekly Climb).
+  final bool rocket;
+
+  /// Every climb starts wearing a helmet.
+  final bool spareHelmet;
+
+  /// Hits the Glider turns into a glide this climb.
+  final int glides;
 }
 
 /// The colours of one climber. The game's climber painter draws any of

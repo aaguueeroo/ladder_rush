@@ -30,6 +30,15 @@ class RunStats {
   /// Highest zone reached in this climb, an index in [kZones].
   int zoneIndex = 0;
 
+  /// The share of the building's roof reached, in whole percent (0 in a
+  /// Weekly Climb).
+  int roofPercent = 0;
+
+  /// The building whose roof this climb reached, by its number in its
+  /// stage (1 to 5), or 0; and the stage it cleared, or 0.
+  int clearedBuilding = 0;
+  int clearedStage = 0;
+
   /// True once the climb ended with a fall (not quit from pause).
   bool finished = false;
 
@@ -37,6 +46,7 @@ class RunStats {
     meters = coins = gapsJumped = pigeonsDucked = potsDodged = 0;
     closeCalls = maxCombo = boosts = helmetsUsed = zoneIndex = 0;
     gustsRidden = neonDarkPassed = helmetsPicked = powerUpsPicked = 0;
+    roofPercent = clearedBuilding = clearedStage = 0;
     finished = false;
   }
 }
@@ -57,13 +67,20 @@ enum MissionType {
   climbs(MissionScope.total, 3, scaled: false),
   totalHeight(MissionScope.total, 1500),
   gusts(MissionScope.oneClimb, 3, scaled: false, fromZone: 2),
-  neonSigns(MissionScope.oneClimb, 5, scaled: false, fromZone: 3);
+  neonSigns(MissionScope.oneClimb, 5, scaled: false, fromZone: 3),
+
+  /// Clear buildings in total (any stage).
+  buildings(MissionScope.total, 1, cap: kBuildingsMissionCap),
+
+  /// Reach 75% of the current building in one climb.
+  threeQuarters(MissionScope.oneClimb, 1, scaled: false);
 
   const MissionType(
     this.scope,
     this.base, {
     this.scaled = true,
     this.fromZone = 0,
+    this.cap,
   });
 
   final MissionScope scope;
@@ -75,6 +92,9 @@ enum MissionType {
   /// Offered only once the player has reached this zone (an index in
   /// [kZones]): its hazard is needed.
   final int fromZone;
+
+  /// The highest goal, if lower than the scale's cap allows.
+  final int? cap;
 
   /// How much this climb adds to a mission of this type.
   int valueIn(RunStats s, {int zone = 0}) => switch (this) {
@@ -91,6 +111,8 @@ enum MissionType {
     climbs => s.finished ? 1 : 0,
     gusts => s.gustsRidden,
     neonSigns => s.neonDarkPassed,
+    buildings => s.clearedBuilding > 0 ? 1 : 0,
+    threeQuarters => s.roofPercent >= kThreeQuartersPercent ? 1 : 0,
   };
 }
 
@@ -158,11 +180,13 @@ class MissionGenerator {
 
   /// [kMissionCount] fresh missions for [rank], given the best zone ever
   /// reached ([bestZone], an index in [kZones]) and the current building's
-  /// height ([roofMeters]), which caps the height goal.
+  /// height ([roofMeters]), which caps the height goal. Rocket missions
+  /// only once the [rocket] is unlocked.
   List<Mission> newSet({
     required int rank,
     required int bestZone,
     required int roofMeters,
+    required bool rocket,
   }) {
     final out = <Mission>[];
     for (var i = 0; i < kMissionCount; i++) {
@@ -171,6 +195,7 @@ class MissionGenerator {
           rank: rank,
           bestZone: bestZone,
           roofMeters: roofMeters,
+          rocket: rocket,
           exclude: {for (final m in out) m.type},
         ),
       );
@@ -182,11 +207,13 @@ class MissionGenerator {
     required int rank,
     required int bestZone,
     required int roofMeters,
+    required bool rocket,
     Set<MissionType> exclude = const {},
   }) {
     final pool = [
       for (final t in MissionType.values)
         if (!exclude.contains(t) &&
+            (t != MissionType.rockets || rocket) &&
             (t.fromZone == 0 || bestZone >= t.fromZone) &&
             (t != MissionType.newZone || bestZone < kZones.length - 1))
           t,
@@ -217,7 +244,10 @@ class MissionGenerator {
       1 + kMissionScalePerRank * (rank - 1),
       kMissionScaleCap,
     );
-    return niceRound(type.base * scale);
+    final goal = type.base * scale;
+    final cap = type.cap;
+    // Small counts round to whole ones, not to a nice number.
+    return cap == null ? niceRound(goal) : math.min(goal.round(), cap);
   }
 
   /// The most a "Climb {n}m in one climb" goal asks on a building

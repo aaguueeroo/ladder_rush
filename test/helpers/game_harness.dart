@@ -148,3 +148,26 @@ Future<double> advanceUntil(
   await tester.pump();
   return game.elapsed - start;
 }
+
+/// A long gap of [floors] on the climber's column, [above] units up; the
+/// climber jumps just before it and plays until past it or down.
+Future<Gap> jumpLongGap(
+  WidgetTester tester,
+  ParkourRushGame game, {
+  required int floors,
+  double above = 2 * kFloorHeight,
+}) async {
+  final gap = Gap(game.player.lane, game.distance + above, floors: floors);
+  game.world.add(gap);
+  await tester.pump();
+  await advanceUntil(tester, game, () => gap.baseH - game.distance < 70);
+  game.jump();
+  await advanceUntil(
+    tester,
+    game,
+    () =>
+        game.status.value != GameStatus.playing ||
+        (game.distance > gap.topEdge + kFloorHeight && !game.player.isAirborne),
+  );
+  return gap;
+}

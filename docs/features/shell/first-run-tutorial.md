@@ -18,7 +18,7 @@ The first run on a fresh install teaches the four moves inside the real game, wi
   2. bare wall on all three columns: "No windows? Swipe ↑ to jump"
   3. a pigeon: "Swipe ↓ to duck"
   4. a pot thrower above the climber's current column: "Look up! Move away"
-  5. a 9-coin arc: "Coins charge your rocket"
+  5. a 9-coin arc: "Grab coins to fill your grip" (the Rocket is locked on Stage 1, so the row teaches the grip: the grip bar shows through the tutorial without draining, and this row drops it to half so its coins visibly fill it)
   Then normal generation continues from there.
 - **Slow motion:** when a tutorial hazard is less than **1.3 floors** above the climber and the needed move hasn't happened, the game eases to **0.2×** speed over 0.15 s and the prompt pulses. After the right move it returns to 1× over 0.25 s.
 - A **ghost hand** loops the needed swipe next to the climber, the prompt card sits in the top third with progress dots, and a correct move turns the card green ("Nice!") for 0.5 s; a wrong move shakes the card.
@@ -61,7 +61,7 @@ The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_o
   - Reduce motion: the border flashes `dangerText` for 300 ms instead.
 - **Row 5 (coins):**
   - the card shows the coin icon and no ghost hand, and there is no slow motion;
-  - while it shows, the HUD boost meter pulses (a gold glow ring, the 1.2 s pulse).
+  - while it shows, the grip bar under the climber pulses (a `uiGold` glow ring 4 outside the bar, 3 wide, the 1.2 s pulse; with reduce motion the ring stays still).
 
 **Progress dots:** 5 dots, 10 pt, 8 gap, each with a 2 px ink border.
 - the current step: `uiAccent`;
@@ -118,13 +118,13 @@ English only. The arrows on screen are shorter than words; the screen reader get
 | Row 2 prompt | bare wall on all three columns | No windows? Swipe ↑ to jump | 40 |
 | Row 3 prompt | pigeon coming | Swipe ↓ to duck the pigeon | 40 |
 | Row 4 prompt | pot thrower above | A flower pot is coming. Leap aside | 40 |
-| Row 5 prompt | coin arc | Grab coins to charge your rocket | 40 |
+| Row 5 prompt | coin arc | Grab coins to fill your grip | 40 |
 | Correct move | 0.5 s after the right move | Nice! | 10 |
 | Screen reader: row 1 | live region | Swipe left or right to leap across | |
 | Screen reader: row 2 | live region | No windows? Swipe up to jump | |
 | Screen reader: row 3 | live region | Swipe down to duck the pigeon | |
 | Screen reader: row 4 | live region | A flower pot is coming. Leap aside | |
-| Screen reader: row 5 | live region | Grab coins to charge your rocket | |
+| Screen reader: row 5 | live region | Grab coins to fill your grip | |
 | Screen reader: correct move | live region | Nice! | |
 | Screen reader: progress dots | | Step {n} of 5 | |
 

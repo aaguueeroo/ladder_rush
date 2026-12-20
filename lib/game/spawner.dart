@@ -178,6 +178,10 @@ class Spawner {
   int powerUpRows = kPowerUpRows.first;
   double powerUpChance = kPowerUpChances.first;
 
+  /// False while the Rocket is locked: a rocket's turn brings a helmet
+  /// (the same draw, so the layout around it doesn't change).
+  bool rockets = true;
+
   /// Tutorial rows still to place, each built at the height it lands on.
   final _tutorialRows = <List<SpawnEvent> Function(double rowH)>[];
 
@@ -356,7 +360,11 @@ class Spawner {
     if (_rowsSincePowerUp > powerUpRows && _luck.nextDouble() < powerUpChance) {
       _rowsSincePowerUp = 0;
       const kinds = [SpawnKind.helmet, SpawnKind.magnet, SpawnKind.rocket];
-      return _powerUpRow(kinds[_luck.nextInt(kinds.length)], rowH);
+      final kind = kinds[_luck.nextInt(kinds.length)];
+      return _powerUpRow(
+        kind == SpawnKind.rocket && !rockets ? SpawnKind.helmet : kind,
+        rowH,
+      );
     }
     return row;
   }

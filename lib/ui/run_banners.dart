@@ -159,6 +159,8 @@ class _BannerQueueState extends State<BannerQueue>
       CloseCallMade() ||
       BigJumpMade() ||
       GripLow() ||
+      SpareHelmetOn() ||
+      Glided() ||
       MissionCompleted() ||
       HazardHintShown() ||
       TrophyUnlocked() ||

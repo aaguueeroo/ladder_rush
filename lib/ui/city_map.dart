@@ -1,27 +1,37 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../game/buildings.dart';
 import '../game/components/building_looks.dart';
+import '../game/components/weather.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../services/feedback.dart';
 import 'design.dart';
+import 'season_copy.dart';
 import 'widgets.dart';
 
 /// The city map: the stage's buildings side by side, small to tall, and
 /// what the player has done on each. Plays the latest clear the first
-/// time it opens after one. True when the player chose to climb.
+/// time it opens after one, or the welcome the first time a new stage's
+/// map opens. True when the player chose to climb.
 Future<bool> showCityMap(BuildContext context, ParkourRushGame game) async {
   final p = game.progress.value;
-  final animate = p.mapClearPending;
-  if (animate) game.progress.markMapClearSeen();
+  final welcome = p.mapWelcomePending;
+  final animate = !welcome && p.mapClearPending;
+  if (welcome || animate) game.progress.markMapClearSeen();
   final climb = await Navigator.of(context).push<bool>(
     FullScreenRoute(
-      builder: (_) => _CityMapScreen(game: game, progress: p, animate: animate),
+      builder: (_) => _CityMapScreen(
+        game: game,
+        progress: p,
+        animate: animate,
+        welcome: welcome,
+      ),
       feedback: game.feedback,
     ),
   );
@@ -48,9 +58,12 @@ class _Map {
       ? _State.current
       : _State.locked;
 
-  String get subtitle => p.stageCleared
-      ? 'Stage ${stage.number} cleared!'
-      : 'Stage ${stage.number} · ${p.buildingsCleared} of $length cleared';
+  Season get season => stage.season;
+
+  /// The season chip's label for the screen reader: it still counts.
+  String get spokenSubtitle =>
+      '${stageSpoken(stage.number)}, ${p.buildingsCleared} of $length '
+      'buildings cleared';
 
   /// "Best 62%", "Roof at 150m", "Cleared" or "Locked".
   String statusOf(int i) => switch (stateOf(i)) {
@@ -133,11 +146,21 @@ abstract final class _Clear {
   static const end = 2400.0;
 }
 
+/// The welcome's timeline on a new stage's first map, in milliseconds.
+abstract final class _Welcome {
+  static const ribbon = 300.0;
+  static const unlock = 900.0;
+  static const drop = 1500.0;
+  static const fall = 250.0;
+  static const end = 2100.0;
+}
+
 class _CityMapScreen extends StatefulWidget {
   const _CityMapScreen({
     required this.game,
     required this.progress,
     required this.animate,
+    required this.welcome,
   });
 
   final ParkourRushGame game;
@@ -145,6 +168,10 @@ class _CityMapScreen extends StatefulWidget {
 
   /// Play the latest clear, from the state before it.
   final bool animate;
+
+  /// Play the new stage's welcome: the Corner House opens, the marker
+  /// drops in.
+  final bool welcome;
 
   @override
   State<_CityMapScreen> createState() => _CityMapScreenState();
@@ -154,11 +181,16 @@ class _CityMapScreenState extends State<_CityMapScreen>
     with TickerProviderStateMixin {
   late final _map = _Map(widget.progress);
 
-  /// The clear animation: 0 → [_Clear.end] ms; 1 when there is none.
+  bool get _welcome => widget.welcome;
+
+  /// The timeline's length: the clear's or the welcome's.
+  double get _end => _welcome ? _Welcome.end : _Clear.end;
+
+  /// The clear or welcome animation: 0 → [_end] ms; 1 when there is none.
   late final _clear = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2400),
-    value: widget.animate ? 0 : 1,
+    duration: Duration(milliseconds: _end.round()),
+    value: widget.animate || _welcome ? 0 : 1,
   );
 
   /// The marker's bob: ±3 over 1.2 s.
@@ -193,16 +225,21 @@ class _CityMapScreenState extends State<_CityMapScreen>
 
   ParkourRushGame get game => widget.game;
 
-  /// The building just cleared (while the animation plays), and the one
-  /// it opens; null when the stage is done.
+  /// The building just cleared (while the clear plays), and the one it
+  /// opens (the Corner House in the welcome).
   int get _cleared => widget.progress.buildingsCleared - 1;
-  int? get _opened =>
-      widget.animate && _cleared + 1 < _map.length ? _cleared + 1 : null;
-  bool get _stageDone => widget.animate && _opened == null;
+  int? get _opened => _welcome
+      ? 0
+      : widget.animate && _cleared + 1 < _map.length
+      ? _cleared + 1
+      : null;
+
+  /// When [_opened] opens.
+  double get _unlockAt => _welcome ? _Welcome.unlock : _Clear.unlock;
 
   /// Where the marker starts.
   int get _from => widget.animate ? _cleared : _map.current;
-  double get _ms => _clear.value * _Clear.end;
+  double get _ms => _clear.value * _end;
   bool get _playing => _clear.value < 1;
 
   @override
@@ -213,7 +250,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
       if (!mounted) return;
       _centreOn(_Scene.centre(_from));
       if (!reduceMotionOf(context)) _bob.repeat();
-      if (widget.animate) {
+      if (widget.animate || _welcome) {
         _announce();
         _clear.forward();
       }
@@ -233,12 +270,22 @@ class _CityMapScreenState extends State<_CityMapScreen>
   void _announce() {
     if (_announced) return;
     _announced = true;
-    final b = _map.at(_cleared);
+    final String text;
+    if (_welcome) {
+      final first = _map.at(0);
+      text =
+          'Welcome to ${stageSpoken(_map.stage.number)}! Up next, the '
+          '${first.name}, roof at ${first.roofMeters} meters.';
+    } else {
+      final b = _map.at(_cleared);
+      final next = _opened;
+      text = next == null
+          ? '${b.name} cleared.'
+          : '${b.name} cleared. Up next, the ${_map.at(next).name}.';
+    }
     SemanticsService.sendAnnouncement(
       View.of(context),
-      _opened == null
-          ? '${b.name} cleared. Stage ${_map.stage.number} cleared!'
-          : '${b.name} cleared. Up next, the ${_map.at(_opened!).name}.',
+      text,
       Directionality.of(context),
     );
   }
@@ -252,14 +299,20 @@ class _CityMapScreenState extends State<_CityMapScreen>
     }
 
     final fb = game.feedback;
-    at(_Clear.flag, () {
-      fb
-        ..play(Sfx.mission)
-        ..haptic(HapticLevel.light);
-    });
-    if (_stageDone) {
-      at(_Clear.unlock, () => fb.play(Sfx.newBest));
+    if (_welcome) {
+      at(_Welcome.ribbon, () => fb.play(Sfx.zone));
+      at(_Welcome.unlock, () => fb.play(Sfx.buy));
+      at(_Welcome.drop + _Welcome.fall, () {
+        fb.play(Sfx.grab);
+        setState(() => _selected = _map.current);
+        if (!reduceMotionOf(context)) _pulse.forward(from: 0);
+      });
     } else {
+      at(_Clear.flag, () {
+        fb
+          ..play(Sfx.mission)
+          ..haptic(HapticLevel.light);
+      });
       at(_Clear.unlock, () => fb.play(Sfx.buy));
       at(_Clear.walk, () => fb.play(Sfx.leap));
       at(_Clear.land, () {
@@ -273,11 +326,16 @@ class _CityMapScreenState extends State<_CityMapScreen>
 
   /// Jumps to the end state; the sounds still to come stay silent.
   void _skip() {
-    for (final t in [_Clear.flag, _Clear.unlock, _Clear.walk]) {
-      _played.add(t);
-    }
+    _played.addAll(
+      _welcome
+          ? const [
+              _Welcome.ribbon,
+              _Welcome.unlock,
+              _Welcome.drop + _Welcome.fall,
+            ]
+          : const [_Clear.flag, _Clear.unlock, _Clear.walk, _Clear.land],
+    );
     _clear.value = 1;
-    _played.add(_Clear.land);
     setState(() => _selected = _map.current);
     _centreOn(_Scene.centre(_map.current));
   }
@@ -291,7 +349,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
   /// The marker's x in the scene: on its building, or hopping on.
   double _markerX() {
     final to = _opened;
-    if (to == null) return _Scene.centre(_from);
+    if (to == null || _welcome) return _Scene.centre(_from);
     final walk = ((_ms - _Clear.walk) / (_Clear.land - _Clear.walk)).clamp(
       0.0,
       1.0,
@@ -305,6 +363,11 @@ class _CityMapScreenState extends State<_CityMapScreen>
 
   /// How far the marker is in the air on its hops.
   double _markerLift() {
+    if (_welcome) {
+      if (reduceMotionOf(context)) return 0;
+      final k = ((_ms - _Welcome.drop) / _Welcome.fall).clamp(0.0, 1.0);
+      return 60 * (1 - Curves.easeIn.transform(k));
+    }
     if (_opened == null || reduceMotionOf(context)) return 0;
     final t = _ms - _Clear.walk;
     if (t <= 0 || t >= _Clear.land - _Clear.walk) return 0;
@@ -315,7 +378,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
   /// The building the marker is on, for its roof height.
   int _markerOn() {
     final to = _opened;
-    if (to == null) return _from;
+    if (to == null || _welcome) return _from;
     return _ms >= (_Clear.walk + _Clear.land) / 2 ? to : _from;
   }
 
@@ -388,11 +451,12 @@ class _CityMapScreenState extends State<_CityMapScreen>
           final content = Column(
             children: [
               _topBar(),
-              Text(
-                _map.subtitle,
-                textAlign: TextAlign.center,
-                style: bodyTextStyle.copyWith(
-                  color: Palette.uiCream.withValues(alpha: 0.8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Semantics(
+                  label: _map.spokenSubtitle,
+                  excludeSemantics: true,
+                  child: SeasonChip(stage: _map.stage.number),
                 ),
               ),
               const SizedBox(height: 12),
@@ -477,7 +541,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
             ),
           ),
         ),
-        if (_stageDone) Positioned.fill(child: _ribbon()),
+        if (_welcome) Positioned.fill(child: _ribbon()),
       ],
     ),
   );
@@ -503,9 +567,13 @@ class _CityMapScreenState extends State<_CityMapScreen>
                     children: [
                       Positioned.fill(
                         child: ExcludeSemantics(
-                          child: CustomPaint(painter: CityMapPainter(looks)),
+                          child: CustomPaint(
+                            painter: CityMapPainter(looks, season: _map.season),
+                          ),
                         ),
                       ),
+                      if (!reduce && _map.season != Season.summer)
+                        Positioned.fill(child: MapWeather(season: _map.season)),
                       for (var i = 0; i < _map.length; i++)
                         if (looks[i].lock > 0)
                           _padlock(i, box.maxHeight, looks[i].lock),
@@ -557,9 +625,9 @@ class _CityMapScreenState extends State<_CityMapScreen>
       pennant = reduce ? flag : seg(_Clear.flag, 300);
     }
     if (i == _opened) {
-      colour = seg(_Clear.unlock, 400);
-      windows = seg(_Clear.unlock, 30.0 * 8 + 100);
-      lock = 1 - seg(_Clear.unlock + 300, 200);
+      colour = seg(_unlockAt, 400);
+      windows = seg(_unlockAt, 30.0 * 8 + 100);
+      lock = 1 - seg(_unlockAt + 300, 200);
     }
     return MapBuildingLook(
       style: _map.at(i).style,
@@ -577,13 +645,13 @@ class _CityMapScreenState extends State<_CityMapScreen>
   /// when tapped, and pops off as the building opens.
   Widget _padlock(int i, double h, double shown) {
     final body = _Scene.body(i, _map.at(i).style, h);
-    final opening = i == _opened && _ms >= _Clear.unlock;
+    final opening = i == _opened && _ms >= _unlockAt;
     final shaking =
         (i == _shaking && _shake.isAnimating) ||
-        (opening && _ms < _Clear.unlock + 300);
+        (opening && _ms < _unlockAt + 300);
     final k = i == _shaking && _shake.isAnimating
         ? _shake.value
-        : ((_ms - _Clear.unlock) / 300).clamp(0.0, 1.0);
+        : ((_ms - _unlockAt) / 300).clamp(0.0, 1.0);
     final angle = shaking && !reduceMotionOf(context)
         ? math.sin(k * 4 * math.pi) * 8 * math.pi / 180
         : 0.0;
@@ -623,14 +691,18 @@ class _CityMapScreenState extends State<_CityMapScreen>
     final roof =
         _Scene.body(on, style, h).top -
         CityMapPainter.roofReach(style, _Scene.widthOf(style));
-    final landing = ((_ms - _Clear.land) / 150).clamp(0.0, 1.0);
-    final bounce = _opened != null && _ms >= _Clear.land && landing < 1
+    final landAt = _welcome ? _Welcome.drop + _Welcome.fall : _Clear.land;
+    final landing = ((_ms - landAt) / 150).clamp(0.0, 1.0);
+    final bounce = _opened != null && _ms >= landAt && landing < 1
         ? 1.15 - 0.15 * landing
         : 1.0;
+    // In the welcome the marker isn't there until it drops in.
+    final hidden = _welcome && _ms < _Welcome.drop;
     return AnimatedBuilder(
       animation: _bob,
       builder: (_, child) {
-        final bob = _playing && _opened != null && _ms >= _Clear.walk
+        final bob =
+            _playing && _opened != null && (_welcome || _ms >= _Clear.walk)
             ? 0.0
             : math.sin(_bob.value * 2 * math.pi) * 3;
         return Positioned.fill(
@@ -644,7 +716,9 @@ class _CityMapScreenState extends State<_CityMapScreen>
           ),
         );
       },
-      child: const ExcludeSemantics(child: _MarkerTag()),
+      child: ExcludeSemantics(
+        child: Opacity(opacity: hidden ? 0 : 1, child: const _MarkerTag()),
+      ),
     );
   }
 
@@ -668,10 +742,10 @@ class _CityMapScreenState extends State<_CityMapScreen>
     final b = _map.at(i);
     // The labels change with the animation: the cleared one at the
     // flag, the opened one as it opens.
-    final state = widget.animate && _playing
-        ? (i == _cleared && _ms < _Clear.flag
+    final state = (widget.animate || _welcome) && _playing
+        ? (widget.animate && i == _cleared && _ms < _Clear.flag
               ? _State.current
-              : i == _opened && _ms < _Clear.unlock
+              : i == _opened && _ms < _unlockAt
               ? _State.locked
               : _map.stateOf(i))
         : _map.stateOf(i);
@@ -808,14 +882,13 @@ class _CityMapScreenState extends State<_CityMapScreen>
     ),
   );
 
-  /// "Stage 1 cleared!" dropping across the card's top after the Sky
-  /// Palace's flag.
+  /// "Welcome to Stage 2!" dropping across the card's top in the welcome.
   Widget _ribbon() => IgnorePointer(
     child: AnimatedBuilder(
       animation: _clear,
       builder: (context, _) {
         final reduce = reduceMotionOf(context);
-        final k = ((_ms - _Clear.unlock) / (reduce ? 150 : 400)).clamp(
+        final k = ((_ms - _Welcome.ribbon) / (reduce ? 150 : 400)).clamp(
           0.0,
           1.0,
         );
@@ -830,7 +903,11 @@ class _CityMapScreenState extends State<_CityMapScreen>
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: OutlinedText(_map.subtitle, size: 26, color: Palette.uiGold),
+            child: OutlinedText(
+              'Welcome to Stage ${_map.stage.number}!',
+              size: 26,
+              color: Palette.uiGold,
+            ),
           ),
         );
         return Stack(
@@ -985,15 +1062,31 @@ class MapBuildingLook {
 /// each building as a miniature of its look. Also draws one miniature
 /// ([CityMapPainter.miniature]) for the building-cleared screen's teaser.
 class CityMapPainter extends CustomPainter {
-  CityMapPainter(this.buildings) : _single = false;
+  CityMapPainter(this.buildings, {this.season = Season.summer})
+    : _single = false;
 
   /// One building filling the canvas, standing on its bottom edge.
-  CityMapPainter.miniature(BuildingStyle style)
+  CityMapPainter.miniature(BuildingStyle style, {this.season = Season.summer})
     : buildings = [MapBuildingLook(style: style, body: (h) => Rect.zero)],
       _single = true;
 
   final List<MapBuildingLook> buildings;
+  final Season season;
   final bool _single;
+
+  /// The miniatures' sky gradient in the season (the Apartment Block's).
+  List<Color> get _sky => switch (season) {
+    Season.summer => Palette.skyDay,
+    Season.autumn => Palette.skyAutumn[BuildingStyle.apartmentBlock.index],
+    Season.winter => Palette.skyWinter[BuildingStyle.apartmentBlock.index],
+    Season.rainyNight => Palette.skyRainMap,
+  };
+
+  static const _leafColours = [
+    Palette.leafOrange,
+    Palette.leafRust,
+    Palette.leafGold,
+  ];
 
   static final _p = Paint();
   static final _outline = Paint()
@@ -1001,6 +1094,7 @@ class CityMapPainter extends CustomPainter {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 2;
   static final _sunGlow = Palette.uiGold.withValues(alpha: 0.3);
+  static final _autumnGlow = Palette.uiGold.withValues(alpha: 0.4);
   static final _silhouette = Palette.uiInk.withValues(alpha: 0.85);
 
   /// The miniature's proportions: height over width.
@@ -1031,32 +1125,58 @@ class CityMapPainter extends CustomPainter {
     final h = size.height;
     final ground = h - _Scene.street;
     // Sky, sun and clouds.
-    _p.shader = const LinearGradient(
+    _p.shader = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: Palette.skyDay,
+      colors: _sky,
     ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, _p);
     _p.shader = null;
     final sun = Offset(size.width - 48, 40);
-    _p.color = _sunGlow;
-    canvas.drawCircle(sun, 34, _p);
-    _p.color = Palette.uiGold;
-    canvas.drawCircle(sun, 22, _p);
-    _p.color = Palette.uiCream;
-    for (final c in const [Offset(120, 34), Offset(330, 58)]) {
+    switch (season) {
+      case Season.summer:
+        _p.color = _sunGlow;
+        canvas.drawCircle(sun, 34, _p);
+        _p.color = Palette.uiGold;
+        canvas.drawCircle(sun, 22, _p);
+      case Season.autumn:
+        _p.color = _autumnGlow;
+        canvas.drawCircle(sun, 34, _p);
+        _p.color = Palette.uiGold;
+        canvas.drawCircle(sun, 22, _p);
+      case Season.winter:
+        _p.color = Palette.uiCream;
+        canvas.drawCircle(sun, 22, _p);
+      case Season.rainyNight:
+        break;
+    }
+    // Clouds: none in Autumn and Winter, dark on a rainy night.
+    _p.color = season == Season.rainyNight
+        ? Palette.rainCloud
+        : Palette.uiCream;
+    for (final c
+        in season == Season.summer || season == Season.rainyNight
+            ? const [Offset(120, 34), Offset(330, 58)]
+            : const <Offset>[]) {
       canvas
         ..drawCircle(c, 12, _p)
         ..drawCircle(c + const Offset(14, -4), 15, _p)
         ..drawCircle(c + const Offset(30, 0), 11, _p);
     }
     // The street and the path along it.
-    _p.color = Palette.sidewalk;
+    _p.color = season == Season.winter ? Palette.snow : Palette.sidewalk;
     canvas.drawRect(
       Rect.fromLTRB(0, ground, size.width, ground + _Scene.sidewalk),
       _p,
     );
-    _p.color = Palette.road;
+    if (season == Season.autumn) {
+      var i = 0;
+      for (var x = 6.0; x < size.width; x += 23, i++) {
+        _p.color = _leafColours[i % _leafColours.length];
+        canvas.drawCircle(Offset(x, ground + _Scene.sidewalk / 2), 2, _p);
+      }
+    }
+    _p.color = season == Season.rainyNight ? Palette.roadWet : Palette.road;
     canvas.drawRect(
       Rect.fromLTRB(0, ground + _Scene.sidewalk, size.width, h),
       _p,
@@ -1079,9 +1199,10 @@ class CityMapPainter extends CustomPainter {
     final w = r.width;
     final shape = _shape(b.style, r);
     _props(c, b.style, r);
-    _p.color = BuildingLook.of(b.style).facade.colors.facade;
+    _p.color = SeasonalLook.of(b.style, season).facade.colors.facade;
     c.drawPath(shape, _p);
     _details(c, b, r);
+    _seasonDetails(c, b, r);
     if (b.colour < 1) {
       _p.color = _silhouette.withValues(alpha: 0.85 * (1 - b.colour));
       c.drawPath(shape, _p);
@@ -1112,6 +1233,23 @@ class CityMapPainter extends CustomPainter {
             ..strokeWidth = 1.5,
         );
       }
+    }
+  }
+
+  /// What the season adds to a miniature: snow on its roof, leaves at its
+  /// foot.
+  void _seasonDetails(Canvas c, MapBuildingLook b, Rect r) {
+    switch (season) {
+      case Season.autumn:
+        for (var i = 0; i < 3; i++) {
+          _p.color = Palette.leafOrange;
+          c.drawCircle(Offset(r.left + 6 + i * 5, r.bottom - 2), 2.5, _p);
+        }
+      case Season.winter:
+        _p.color = Palette.snow;
+        c.drawRect(Rect.fromLTRB(r.left, r.top, r.right, r.top + 4), _p);
+      case Season.summer || Season.rainyNight:
+        break;
     }
   }
 
@@ -1259,8 +1397,11 @@ class CityMapPainter extends CustomPainter {
       rows.add(y);
     }
     final shown = (rows.length * b.windows).ceil();
-    _p.color = Palette.windowFrame;
     for (var row = 0; row < shown; row++) {
+      // On a rainy night every second row is lit.
+      _p.color = season == Season.rainyNight && row.isOdd
+          ? Palette.glassLit
+          : Palette.windowFrame;
       for (var col = 0; col < columns; col++) {
         final cx = r.left + w * (col + 1) / (columns + 1);
         c.drawRect(
@@ -1282,10 +1423,16 @@ class CityMapPainter extends CustomPainter {
 /// One building's miniature, standing on its bottom edge, [width] wide:
 /// the city map's art for the building-cleared screen's teaser.
 class BuildingMiniature extends StatelessWidget {
-  const BuildingMiniature({super.key, required this.style, this.width = 40});
+  const BuildingMiniature({
+    super.key,
+    required this.style,
+    this.width = 40,
+    this.season = Season.summer,
+  });
 
   final BuildingStyle style;
   final double width;
+  final Season season;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -1295,7 +1442,62 @@ class BuildingMiniature extends StatelessWidget {
         width *
             (CityMapPainter.aspect(style) + CityMapPainter.roofReach(style, 1)),
       ),
-      painter: CityMapPainter.miniature(style),
+      painter: CityMapPainter.miniature(style, season: season),
     ),
   );
+}
+
+/// The season's weather in the map's card: five leaves, or the far snow
+/// or rain tile. Off with reduce motion (the caller leaves it out).
+class MapWeather extends StatefulWidget {
+  const MapWeather({super.key, required this.season});
+
+  final Season season;
+
+  @override
+  State<MapWeather> createState() => _MapWeatherState();
+}
+
+class _MapWeatherState extends State<MapWeather>
+    with SingleTickerProviderStateMixin {
+  late final _art = WeatherArt(widget.season, far: true);
+  final _time = ValueNotifier(0.0);
+  late final _ticker = createTicker(
+    (elapsed) => _time.value = elapsed.inMicroseconds / 1e6,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _time.dispose();
+    _art.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: CustomPaint(painter: _WeatherPainter(_art, _time)),
+    ),
+  );
+}
+
+class _WeatherPainter extends CustomPainter {
+  _WeatherPainter(this.art, this.time) : super(repaint: time);
+
+  final WeatherArt art;
+  final ValueListenable<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      art.paint(canvas, size.width, size.height, time.value);
+
+  @override
+  bool shouldRepaint(_WeatherPainter old) => old.art != art;
 }

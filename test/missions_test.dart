@@ -16,6 +16,7 @@ void main() {
           rank: 1 + seed % 20,
           bestZone: seed % kZones.length,
           roofMeters: _roof,
+          rocket: true,
         );
         expect(set, hasLength(kMissionCount));
         expect(set.map((m) => m.type).toSet(), hasLength(kMissionCount));
@@ -39,7 +40,7 @@ void main() {
         while (true) {
           final m = MissionGenerator(
             rng,
-          ).next(rank: rank, bestZone: 0, roofMeters: roof);
+          ).next(rank: rank, bestZone: 0, roofMeters: roof, rocket: true);
           if (m.type == MissionType.height) return m.goal;
         }
       }
@@ -59,7 +60,7 @@ void main() {
         while (true) {
           final m = MissionGenerator(
             rng,
-          ).next(rank: rank, bestZone: 0, roofMeters: _roof);
+          ).next(rank: rank, bestZone: 0, roofMeters: _roof, rocket: true);
           if (m.type == MissionType.combo) return m;
         }
       }
@@ -71,13 +72,28 @@ void main() {
     test('offers a new zone only while one is left, and the next one', () {
       for (var seed = 0; seed < 100; seed++) {
         final g = MissionGenerator(math.Random(seed));
-        final top = g.newSet(rank: 1, bestZone: kTopZone, roofMeters: _roof);
+        final top = g.newSet(
+          rank: 1,
+          bestZone: kTopZone,
+          roofMeters: _roof,
+          rocket: true,
+        );
         expect(top.any((m) => m.type == MissionType.newZone), isFalse);
-        for (final m in g.newSet(rank: 1, bestZone: 1, roofMeters: _roof)) {
+        for (final m in g.newSet(
+          rank: 1,
+          bestZone: 1,
+          roofMeters: _roof,
+          rocket: true,
+        )) {
           if (m.type == MissionType.newZone) expect(m.zone, 2);
         }
         // Before any climb (best zone -1), the next zone is DOWNTOWN.
-        for (final m in g.newSet(rank: 1, bestZone: -1, roofMeters: _roof)) {
+        for (final m in g.newSet(
+          rank: 1,
+          bestZone: -1,
+          roofMeters: _roof,
+          rocket: true,
+        )) {
           if (m.type == MissionType.newZone) expect(m.zone, 1);
         }
       }
