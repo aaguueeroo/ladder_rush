@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/achievements.dart';
+import '../game/config.dart' show kScreenshots;
 import '../game/daily_reward.dart';
 import '../game/weekly.dart';
 import '../game/missions.dart';
@@ -247,6 +248,13 @@ class ProgressStore extends ChangeNotifier
 
   /// The menu told the stage cleared on load.
   void markStageClearTold() => _update((p) => p.tellStageClear());
+
+  /// Screenshot mode only: the save a scene is staged in (a store
+  /// screenshot's moment), replacing the whole progress in memory.
+  void stageScene(Progress p) {
+    assert(kScreenshots, 'only the store screenshots stage a scene');
+    _update((_) => p);
+  }
 
   /// The skills row's coach mark was shown: never again.
   void markCoachMarkSeen() => _update((p) => p.seeCoachMark());

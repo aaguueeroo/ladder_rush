@@ -13,7 +13,7 @@ export LANG=en_US.UTF-8
 platform=$1
 device=$2
 adb=~/Library/Android/sdk/platform-tools/adb
-names=(01-one-thumb 02-dodge-pots 03-climb-to-the-stars 04-ride-the-rocket 05-pick-your-climber 06-beat-your-best)
+names=(01-climb-to-the-roof 02-level-up-your-skills 03-jump-further 04-house-to-skyscraper 05-new-season 06-unlock-the-rocket)
 log=$(mktemp)
 
 if [[ $platform == android ]]; then
