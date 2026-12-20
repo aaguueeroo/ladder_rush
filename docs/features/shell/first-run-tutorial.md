@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-20
 ---
 
@@ -224,6 +224,18 @@ The same text on game over and on the menu. It holds when the player can't affor
 "No harm done" replaces the placeholder "Try again!": the hazard is smashed and the climb goes on, so there is nothing to try again, and the player learns that a hit is safe here.
 
 ## Screens
+
+![Coach mark on the menu, pointing at Stamina](first-run-tutorial-screens/01-coach-mark-menu-17e.png)
+
+Coach mark on the menu, pointing at Stamina. iPhone 17e, iOS simulator.
+
+![Coach mark on the menu](first-run-tutorial-screens/02-coach-mark-menu-pro-max.png)
+
+Coach mark on the menu. iPhone 17 Pro Max, iOS simulator.
+
+![Coach mark on the first game over](first-run-tutorial-screens/03-coach-mark-game-over-17e-fresh-install.png)
+
+Coach mark on the first game over. iPhone 17e, iOS simulator.
 
 ![First prompt: swipe to leap across](screens/first-run-tutorial-first-prompt.png)
 

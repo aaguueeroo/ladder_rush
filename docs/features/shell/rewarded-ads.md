@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-20
 ---
 
@@ -390,6 +390,30 @@ Every placement uses the toast at the top of this section, "No video right now",
 | Screen reader: Privacy policy | | Privacy policy, opens in your browser | |
 
 ## Screens
+
+![Stage reward card with the ×2 video button](rewarded-ads-screens/01-stage-reward-x2-button-17e.png)
+
+Stage reward card with the ×2 video button. iPhone 17e, iOS simulator.
+
+![Stage reward doubled to +2,000](rewarded-ads-screens/02-stage-reward-doubled-17e.png)
+
+Stage reward doubled to +2,000. iPhone 17e, iOS simulator.
+
+![Stage reward card with the ×2 video button](rewarded-ads-screens/03-stage-reward-x2-button-pro-max.png)
+
+Stage reward card with the ×2 video button. iPhone 17 Pro Max, iOS simulator.
+
+![Game over with the +1 free level tab](rewarded-ads-screens/04-gameover-free-level-tab-17e.png)
+
+Game over with the +1 free level tab. iPhone 17e, iOS simulator.
+
+![Game over after the free level](rewarded-ads-screens/05-gameover-after-free-level-17e.png)
+
+Game over after the free level. iPhone 17e, iOS simulator.
+
+![Game over with videos off](rewarded-ads-screens/06-gameover-ads-off-nothing-shown-17e.png)
+
+Game over with videos off. iPhone 17e, iOS simulator.
 
 ![Game over, coins doubled](screens/rewarded-ads-gameover-doubled.png)
 ![Second Wind, can't afford 200 coins, video button](screens/rewarded-ads-second-wind-video.png)
