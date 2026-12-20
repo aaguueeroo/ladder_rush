@@ -371,8 +371,8 @@ void main() {
       await wait(tester, 3000);
       final earned = game.lastResult!.coins;
       expect(progress.value.coins, before + earned * 2);
-      // The first climb makes the top 10: skip naming the climber.
-      await tester.tap(find.text('Not now'));
+      // The very first climb: no name dialog over it.
+      expect(find.text('Not now'), findsNothing);
       game.goToMenu();
       await wait(tester, 500);
       game.startRun(startMeters: 400, on: endless);

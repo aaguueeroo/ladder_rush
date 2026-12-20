@@ -103,7 +103,8 @@ Agility's description carries what its one number can't: quicker leaps and wider
 | Price, can't afford | levels 0–9, coins short | (coin icon) {price}, dimmed | 7 |
 | Max chip | level 10 | MAX | 4 |
 | Caption, can't afford | SKILLS card only | Need {n} more | 18 |
-| Hint under the game-over row | the fall wasn't a long gap or a pigeon, and Stamina isn't maxed | Stamina keeps your grip longer | 32 |
+| Hint under the game-over row | the grip ran out, and Stamina isn't maxed | Stamina keeps your grip longer | 32 |
+| Hint | any other fall that wasn't a long gap or a pigeon (a balcony, a gap, a gust...), and Stamina isn't maxed | More Stamina, more climb | 32 |
 | Hint | the fall was Too far to jump, and Strength isn't maxed | Strength clears longer gaps | 32 |
 | Hint | the fall was a pigeon, and Agility isn't maxed | Agility dodges pigeons for you | 32 |
 | Screen reader: skill button or card | can buy | {name}, level {n} of 10, next {value}, buy for {price} coins | |
@@ -302,7 +303,7 @@ The [[game-over-and-retry]] panel with the [[buildings-and-stages]] roof bar, ch
 12
 [Skills row: SkillButton ×4, 6 gap; the row reaches 12 into the panel's side padding, so it is the panel's inner width + 24]
 6
-[Hint: 13 w800 ink 70%, centred, one line (Copy: "Stamina keeps your grip longer")]   (hidden with no arrow; its line is kept)
+[Hint: 13 w800 ink 70%, centred, one line (Copy: "Stamina keeps your grip longer" after a grip fall, "More Stamina, more climb" after another fall)]   (hidden with no arrow; its line is kept)
 16
 [Row: Scores · Home]   (unchanged)
 ```

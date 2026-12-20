@@ -6,21 +6,26 @@ import '../game/palette.dart';
 import '../services/score_repository.dart';
 import 'widgets.dart';
 
-/// Asks for the leaderboard name: once on the first top-10 climb, or from
-/// Settings. "Not now" or an empty name saves "Climber". Saving renames the
-/// on-phone entries made under the old name.
+/// Asks for the leaderboard name: once after a climb
+/// ([ParkourRushGame.namePrompt]; [topTen] adds "You made the top 10!"),
+/// or from Settings. "Not now" or an empty name saves "Climber". Saving
+/// renames the on-phone entries made under the old name.
 Future<void> showNameDialog(
   BuildContext context,
   ParkourRushGame game, {
   required bool fromSettings,
+  bool topTen = false,
 }) async {
   final stored = game.progress.value.playerName;
   final alias = stored == null ? await game.online.playerName() : null;
   if (!context.mounted) return;
   final name = await showAppDialog<String>(
     context,
-    builder: (_) =>
-        _NameDialog(initial: stored ?? alias ?? '', fromSettings: fromSettings),
+    builder: (_) => _NameDialog(
+      initial: stored ?? alias ?? '',
+      fromSettings: fromSettings,
+      topTen: topTen,
+    ),
   );
   final clean = ScoreEntry.cleanName(name ?? '');
   if (name == null && fromSettings) return;
@@ -29,10 +34,15 @@ Future<void> showNameDialog(
 }
 
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.initial, required this.fromSettings});
+  const _NameDialog({
+    required this.initial,
+    required this.fromSettings,
+    required this.topTen,
+  });
 
   final String initial;
   final bool fromSettings;
+  final bool topTen;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -58,16 +68,18 @@ class _NameDialogState extends State<_NameDialog> {
     return AppDialog(
       title: widget.fromSettings ? 'Your name' : 'Name your climber',
       children: [
-        Text(
-          widget.fromSettings
-              ? 'It shows in your top 10 on this phone.'
-              : 'You made the top 10!',
-          textAlign: TextAlign.center,
-          style: bodyTextStyle.copyWith(
-            color: Palette.uiInk.withValues(alpha: 0.7),
+        if (widget.fromSettings || widget.topTen) ...[
+          Text(
+            widget.fromSettings
+                ? 'It shows in your top 10 on this phone.'
+                : 'You made the top 10!',
+            textAlign: TextAlign.center,
+            style: bodyTextStyle.copyWith(
+              color: Palette.uiInk.withValues(alpha: 0.7),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ],
         Semantics(
           label: 'Climber name, 14 characters at most',
           child: TextField(

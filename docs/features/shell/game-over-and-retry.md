@@ -16,7 +16,7 @@ From death to running again takes **one tap**.
 - The score counts up (0.6 s), a progress-to-best bar fills alongside and turns gold on a new best (with confetti); coins count up, or "No coins this time".
 - **The climb's coins go into the wallet, visibly.** The panel shows the coin balance (a `CoinChip`) as it was before the climb. After the coins row counts up, its coins fly into the balance, which counts up as they land; the ×2 (video or supporter) and a rank-up's coins fly in the same way. A tap on the score (skip) or reduce motion shows the final balance with a count-up and no flight. PLAY AGAIN works at any moment: a flight in progress never blocks it, and the coins are already saved.
 - Taps are ignored for the first 0.3 s after the screen appears, so a swipe in progress can't hit PLAY AGAIN.
-- No name field. The name is asked **once**, in a small dialog, the first time a run makes the on-phone top 10 and no name is stored. The default is the Game Center / Play Games alias when signed in, else empty ("Climber" if left empty). It can be changed in [[settings-and-sound]]; renaming updates past on-phone entries made under the old name.
+- No name field. The name is asked **once**, in a small dialog, the first time a run makes the on-phone top 10 and no name is stored, **never after the tutorial's climb** (it would cover a new player's first clear): in practice at the end of the first climb after the tutorial, on the game over or the cleared screen, once the screen has settled. It says "You made the top 10!" only when the on-phone board has at least 3 climbs; with fewer it shows only "Name your climber". The default is the Game Center / Play Games alias when signed in, else empty ("Climber" if left empty). It can be changed in [[settings-and-sound]]; renaming updates past on-phone entries made under the old name.
 - The run is saved when it ends (best, on-phone top 10, coins, and the world leaderboard for a Weekly Climb), whatever the player taps next.
 - A rank-up earned during the run shows as a popup over the game-over screen before PLAY AGAIN can be tapped (tap to dismiss).
 
@@ -79,7 +79,7 @@ Panel, at most 380 wide, 24 padding
 - Taps are ignored for the first 300 ms after the screen appears.
 - The buttons never wait for the animations: PLAY AGAIN during a count-up starts the run at once.
 - A tap on the score skips every count-up to its final value. Coins in the air land at once; if the bank hasn't started, it doesn't fly: the balance counts up to its final value (400 ms). A ×2 video or a rank-up after the skip still flies, since the player did something new.
-- PLAY AGAIN or Home during a flight: the screen goes at once and the coins in the air go with it (they are already saved). Scores, TROPHIES or a dialog opening over the panel: the coins in the air land at once first. A flight that hasn't started yet (the bank, a ×2's extra) waits until the panel is uncovered again; the name dialog (which opens at 800 ms) usually means the bank flies when it closes.
+- PLAY AGAIN or Home during a flight: the screen goes at once and the coins in the air go with it (they are already saved). Scores, TROPHIES or a dialog opening over the panel: the coins in the air land at once first. A flight that hasn't started yet (the bank, a ×2's extra) waits until the panel is uncovered again; the name dialog opens once the screen has settled (after the coins count, the mission bars and the rank-up's turn); coins still in the air land first.
 
 **States**
 - **New best:** as above.
@@ -99,7 +99,7 @@ Panel, at most 380 wide, 24 padding
 
 ### Name dialog
 
-Shown once: on the first top-10 run with no name stored. It opens 800 ms after the game-over screen appears, and also from Settings, with a different title.
+Shown once: on the first top-10 run with no name stored, never after the tutorial's climb. It opens once the screen has settled: after the coins, the mission bars and the rank-up popup (if any), or at once after a tap that skips the sequence. Also from Settings, with a different title. The subtitle shows only with at least 3 climbs on the on-phone board (`kNameTopTenMinEntries`); without it, the title is followed by the field (16 apart).
 
 ```
 AppDialog
@@ -174,7 +174,7 @@ The breakdown names the source in each part, so "50 zones" reads as "50 coins fr
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
 | Title | first top-10 climb | Name your climber | 22 |
-| Subtitle | first top-10 climb | You made the top 10! | 32 |
+| Subtitle | first top-10 climb, 3 or more climbs on the board | You made the top 10! | 32 |
 | Title | from Settings | Your name | 22 |
 | Subtitle | from Settings | It shows in your top 10 on this phone. | 40 |
 | Field hint | the field is empty | Climber | 14 |

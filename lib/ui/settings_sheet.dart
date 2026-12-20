@@ -375,7 +375,11 @@ class _SettingsSheetState extends State<_SettingsSheet> {
         best > 0 ? '${best}m' : '—',
         best > 0 ? '$best meters' : 'none',
       ),
-      ('Best zone', zone ?? '—', zone == null ? 'none' : sentenceCase(zone)),
+      (
+        'Weekly best zone',
+        zone ?? '—',
+        zone == null ? 'none' : sentenceCase(zone),
+      ),
       ('Coins earned', formatCount(s.coinsEarned), formatCount(s.coinsEarned)),
     ];
     return Well(

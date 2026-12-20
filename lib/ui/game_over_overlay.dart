@@ -46,7 +46,6 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   static const _scoreDelay = Duration(milliseconds: 280);
   static const _coinTime = Duration(milliseconds: 400);
   static const _missionGap = Duration(milliseconds: 100);
-  static const _nameDelay = Duration(milliseconds: 800);
   static const _metersPerTick = 50;
   static const _maxTicks = 12;
 
@@ -263,7 +262,6 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         if (s == AnimationStatus.completed) _afterScore();
       });
     }
-    _after(_nameDelay, _maybeAskName);
   }
 
   @override
@@ -453,7 +451,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   Future<void> _maybeRankUp() async {
     final rankUp = r.rankUp;
-    if (rankUp == null || _rankUpShown) return;
+    if (rankUp == null || _rankUpShown) return _maybeAskName();
     if (_dialogOpen) {
       _after(const Duration(milliseconds: 200), _maybeRankUp);
       return;
@@ -478,17 +476,26 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     );
     _dialogOpen = false;
     _uncovered();
+    await _maybeAskName();
   }
 
-  /// The name is asked once: on the first top-10 climb with no name yet.
+  bool _nameAsked = false;
+
+  /// The name is asked once the screen has settled (after the rank-up's
+  /// turn), when [ParkourRushGame.namePrompt] says so.
   Future<void> _maybeAskName() async {
-    if (game.progress.value.playerName != null || _dialogOpen) return;
-    final rank = await game.lastRunRank();
-    // The rank-up popup may have opened meanwhile: never stack on it.
-    if (rank == null || !mounted || _leaving || _dialogOpen) return;
+    if (_nameAsked || _dialogOpen) return;
+    _nameAsked = true;
+    final prompt = await game.namePrompt();
+    if (prompt == null || !mounted || _leaving || _dialogOpen) return;
     _dialogOpen = true;
     _cover();
-    await showNameDialog(context, game, fromSettings: false);
+    await showNameDialog(
+      context,
+      game,
+      fromSettings: false,
+      topTen: prompt.topTen,
+    );
     _dialogOpen = false;
     _uncovered();
   }
@@ -984,7 +991,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
         opacity: pointed == null ? 0 : 1,
         duration: Motion.small,
         child: Text(
-          skillHint(pointed ?? _suggested),
+          skillHint(pointed ?? _suggested, r.cause),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
