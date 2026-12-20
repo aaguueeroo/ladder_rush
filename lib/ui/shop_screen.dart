@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -554,10 +555,15 @@ class _GearTabState extends State<_GearTab> {
       levelled(UpgradeTrack.magnet),
       levelled(UpgradeTrack.lucky),
       gear(Gear.rocket),
-      if (p.has(Gear.rocket)) ...[
-        levelled(UpgradeTrack.rocketTime),
-        levelled(UpgradeTrack.rocketFuel),
-      ],
+      if (p.has(Gear.rocket))
+        for (final (i, t) in const [
+          UpgradeTrack.rocketTime,
+          UpgradeTrack.rocketFuel,
+        ].indexed)
+          // Just unlocked: they slide in under the Rocket.
+          widget.fresh.contains(Gear.rocket)
+              ? _SlideIn(delay: Motion.stagger * (i + 1), child: levelled(t))
+              : levelled(t),
       gear(Gear.spareHelmet),
       gear(Gear.glider),
     ];
@@ -859,6 +865,65 @@ class _OwnedGearCard extends StatelessWidget {
 
 /// Gear before its stage is cleared: what opens it, with the stage's
 /// progress on the next one to open. A tap shakes the padlock.
+/// Fades in from 12 below after [delay]; with reduce motion, at once.
+class _SlideIn extends StatefulWidget {
+  const _SlideIn({required this.delay, required this.child});
+
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_SlideIn> createState() => _SlideInState();
+}
+
+class _SlideInState extends State<_SlideIn>
+    with SingleTickerProviderStateMixin {
+  static const _rise = 12.0;
+
+  late final _t = AnimationController(vsync: this, duration: Motion.dialogIn);
+  Timer? _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(widget.delay, () {
+      if (mounted) _t.forward();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotionOf(context)) {
+      _wait?.cancel();
+      _t.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _t,
+    builder: (_, child) {
+      final k = Curves.easeOutCubic.transform(_t.value);
+      return Opacity(
+        opacity: k,
+        child: Transform.translate(
+          offset: Offset(0, _rise * (1 - k)),
+          child: child,
+        ),
+      );
+    },
+    child: widget.child,
+  );
+}
+
 class _LockedGearCard extends StatefulWidget {
   const _LockedGearCard({
     super.key,
@@ -890,6 +955,7 @@ class _LockedGearCardState extends State<_LockedGearCard>
 
   void _tap() {
     if (!reduceMotionOf(context)) _shake.forward(from: 0);
+    _cantAfford(widget.game);
     widget.game.feedback.haptic(HapticLevel.light);
   }
 

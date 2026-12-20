@@ -252,10 +252,15 @@ class ChunkyButton extends StatefulWidget {
     this.busyLabel,
     this.sound = PressSound.press,
     this.onDisabledTap,
+    this.focusNode,
   });
 
   final String label;
   final IconData? icon;
+
+  /// Given, the button can take focus (and the screen reader's with it),
+  /// e.g. to move there when it appears.
+  final FocusNode? focusNode;
 
   /// [PressSound.primary] for the main button of a screen.
   final PressSound sound;
@@ -346,10 +351,13 @@ class _ChunkyButtonState extends State<ChunkyButton> {
         ),
       ],
     );
-    return Semantics(
+    final node = w.focusNode;
+    final button = Semantics(
       container: true,
       button: true,
       enabled: w.enabled,
+      focusable: node != null,
+      focused: node?.hasFocus,
       label: _busy
           ? (w.busyLabel ?? w.semanticLabel ?? w.label)
           : (w.semanticLabel ?? w.label),
@@ -379,6 +387,12 @@ class _ChunkyButtonState extends State<ChunkyButton> {
           ],
         ),
       ),
+    );
+    if (node == null) return button;
+    return Focus(
+      focusNode: node,
+      onFocusChange: (_) => setState(() {}),
+      child: button,
     );
   }
 }

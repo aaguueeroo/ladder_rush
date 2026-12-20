@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/widgets.dart' show FocusManager;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
@@ -112,6 +113,8 @@ void main() {
     // Saved at the roof, before COLLECT.
     expect(progress.value.stage, 2);
     expect(progress.value.coins, greaterThanOrEqualTo(before + 1000));
+    // Focus moved to COLLECT with the card.
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'COLLECT');
 
     await tapLabel(tester, 'Collect 1,000 coins');
     await wait(tester, 2500);

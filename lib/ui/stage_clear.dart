@@ -69,6 +69,9 @@ class _StageClearLayerState extends State<StageClearLayer>
   final _played = <double>{};
   bool _collecting = false;
 
+  /// Focus (and the screen reader's) moves to COLLECT with the card.
+  final _collectFocus = FocusNode(debugLabel: 'COLLECT');
+
   ParkourRushGame get game => widget.game;
   StageReward get reward => widget.reward;
   double get _ms => _clock.value * _At.end;
@@ -90,6 +93,7 @@ class _StageClearLayerState extends State<StageClearLayer>
     _clock.dispose();
     _rays.dispose();
     _out.dispose();
+    _collectFocus.dispose();
     super.dispose();
   }
 
@@ -107,9 +111,10 @@ class _StageClearLayerState extends State<StageClearLayer>
     });
     at(_At.burst, () {
       fb
-        ..play(Sfx.buy)
+        ..play(Sfx.reward)
         ..haptic(HapticLevel.medium);
       _announce(_cardSpoken);
+      _collectFocus.requestFocus();
     });
     setState(() {});
   }
@@ -132,10 +137,13 @@ class _StageClearLayerState extends State<StageClearLayer>
 
   /// A tap before the card brings it in at once; after it, collects.
   void _onTap() {
+    final fb = game.feedback;
     if (_ms < _At.card) {
+      fb.play(Sfx.uiPress);
       _clock.value = _At.card / _At.end;
       return;
     }
+    if (!_collecting) fb.play(Sfx.uiPrimary);
     _onCollect();
   }
 
@@ -370,6 +378,8 @@ class _StageClearLayerState extends State<StageClearLayer>
                       semanticLabel:
                           'Collect ${formatCount(reward.coins)} coins',
                       big: true,
+                      sound: PressSound.primary,
+                      focusNode: _collectFocus,
                       onPressed: _onCollect,
                     ),
                   ),
