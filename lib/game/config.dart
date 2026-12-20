@@ -501,9 +501,95 @@ const double kPowerUpWarnGap = 0.5;
 /// copies at once only sound louder and phasey.
 const double kSameSoundGap = 0.08;
 
+/// Danger sounds (settings-and-sound spec): hazards are panned from
+/// -[kDangerPan] (left column) to +[kDangerPan] (right column); at most
+/// [kDangerWarningVoices] warnings are heard at once, the closest; a
+/// falling whistle slides down to [kWhistleLowPitch] of its pitch at
+/// impact; a dark neon sign hums at [kNeonHumDarkVolume] of its lit hum.
+const double kDangerPan = 0.6;
+const int kDangerWarningVoices = 2;
+const double kWhistleLowPitch = 0.55;
+const double kNeonHumDarkVolume = 0.45;
+
 /// Jingles (zone, milestone, mission, trophy...) that arrive together play
 /// one after another, this many seconds apart, the most important first.
 const double kJingleGap = 0.15;
+
+// ---------------------------------------------------------------- music
+
+/// How long the music takes to fade when the Music toggle changes.
+const kMusicToggleFade = Duration(milliseconds: 300);
+
+/// The music bus's low-pass when open: as high as the engine's filter goes.
+const double kMusicOpenHz = 16000;
+
+/// The music bus's level: each cue peaks at -3 dBFS (tool/gen_music.dart),
+/// which puts its loudness level with the new-best jingle; this sits it
+/// about 6 dB under the sound effects' moments.
+const double kMusicLevelDb = -5.0;
+
+/// The menu theme fades in this long at launch and after a sting.
+const kMenuFadeIn = Duration(milliseconds: 1500);
+
+/// Quitting a climb from pause: the menu theme fades in this long.
+const kQuitFadeIn = Duration(milliseconds: 600);
+
+/// CLIMB!: the music fades out this long.
+const kClimbFadeOut = Duration(milliseconds: 400);
+
+/// The pause muffles the music: low-passed to [kPauseMuffleHz] and
+/// [kPauseMuffleDb] quieter, over [kPauseMuffleTime] (and back on resume).
+const double kPauseMuffleHz = 700;
+const double kPauseMuffleDb = -6;
+const kPauseMuffleTime = Duration(milliseconds: 300);
+
+/// A reward jingle ducks the music [kDuckDb] in [kDuckAttack], and lets
+/// it back up over [kDuckRelease] once it ends.
+const double kDuckDb = -4;
+const kDuckAttack = Duration(milliseconds: 30);
+const kDuckRelease = Duration(milliseconds: 400);
+
+/// A hazard warning dips the music [kDangerDipDb], in and out as the
+/// reward duck does ([kDuckAttack], [kDuckRelease]).
+const double kDangerDipDb = -3;
+
+/// After a rewarded video the music fades back in this long.
+const kVideoFadeBack = Duration(milliseconds: 200);
+
+/// The climb music's loop (tool/gen_music.dart): 120 BPM, 4/4, so a bar
+/// lasts [kClimbBarSeconds] at speed 1; stems join on bar lines, the
+/// last stretch's riser on the next beat.
+const double kClimbBarSeconds = 2;
+const int kClimbBeatsPerBar = 4;
+const double kClimbBeatSeconds = kClimbBarSeconds / kClimbBeatsPerBar;
+
+/// How many semitones faster the climb music plays (tempo and key
+/// together), by building (Corner House first; later ones as the last)
+/// and by Weekly Climb zone (STREET first).
+const List<int> kBuildingMusicSemitones = [0, 1, 2, 3, 4];
+const List<int> kZoneMusicSemitones = [0, 1, 2, 3, 4, 4];
+
+/// The drums' low-pass: muffled at the start of a climb, open from the
+/// first milestone (or zone), fully open ([kMusicOpenHz]) in the last
+/// stretch before the roof, where the hats get brighter.
+const double kDrumsMuffledHz = 2000;
+const double kDrumsOpenHz = 8000;
+
+/// The last stretch: from this share of a building's height to its roof.
+const double kLastStretchShare = 0.9;
+
+/// The rocket layer fades in over this many beats and out over this many
+/// bars after the rocket.
+const double kRocketMusicInBeats = 1;
+const double kRocketMusicOutBars = 1;
+
+/// The fall's tape stop: the climb music slows to [kTapeStopSpeed] of its
+/// speed and closes to [kTapeStopHz] over [kTapeStopTime], then stops;
+/// CONTINUE opens it again over [kContinueOpenTime].
+const double kTapeStopSpeed = 0.4;
+const double kTapeStopHz = 700;
+const kTapeStopTime = Duration(milliseconds: 400);
+const kContinueOpenTime = Duration(milliseconds: 300);
 
 /// The rocket's hum plays at this pitch at the slowest climb, rising to
 /// [kRocketLoopTopPitch] at the fastest rocket.

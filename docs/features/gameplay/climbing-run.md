@@ -463,6 +463,7 @@ Pigeon hovering at the left edge on the night facade, with its warning sign and 
 
 ## Context for agents
 
+- The pot's, pigeon's and bare wall's sounds are in [[settings-and-sound]] (Danger sounds): they come from the hazards' own update, so a change to a warning's timing (the pot's throw, the pigeon's hover, the jump sign's place) changes when they are heard.
 - Every tuning number lives in `lib/game/config.dart`; keep it that way.
 - Close-call detection is a pure function (`lib/game/close_call.dart`) so its thresholds are testable; `Player` records `previousLane`, `lastLaneChangeAt`, `lastJumpAt`, `lastDuckAt` from `game.elapsed`.
 - Score stays height only, so the leaderboards stay comparable; coins are the reward for skill.
