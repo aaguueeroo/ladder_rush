@@ -27,7 +27,7 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 
 ## shell
 
-- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `shipped`
+- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2, a free skill level, stage reward ×2 · `shipped`
 - [[store-presence]]: icon, listing, screenshots, privacy policy · `shipped`
 - [[menu]]: home screen · `shipped`
 - [[first-run-tutorial]]: learn the 4 moves in the first run · `shipped`

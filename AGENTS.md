@@ -12,7 +12,7 @@ This project has no Claude OS vault folder (founder's choice): the company facts
 
 - **What:** Parkour Rush, a free-to-play endless vertical runner for iOS and Android. A free runner climbs the face of an infinite building, hand over hand up three columns of windows, dodging obstacles; the score is the height in meters. Player words: the climber "leaps" between columns, "jumps" a gap (a stretch of bare wall with no windows), "ducks" pigeons; never "ladder", "rung" or "lane".
 - **Who:** casual mobile players, short sessions, one-handed portrait play.
-- **Money:** optional rewarded ads (continue a run, double coins) and a cosmetic coin shop; a "remove ads" purchase later. No forced ads during a run.
+- **Money:** optional rewarded ads (continue a run, double coins, daily ×2, a free skill level, stage reward ×2) and the Supporter Pack (ad-free); coins buy power (building skills and gear) and cosmetic climbers. No forced ads during a run.
 - **Voice:** playful, short, upbeat, plain English. Exclamation marks only for celebrations. Never shame the player for failing.
 - **Design:** chunky cartoon style; colours only from `lib/game/palette.dart`; UI pieces from `lib/ui/widgets.dart` (ChunkyButton, Panel, OutlinedText). Art spec for image generators: `docs/ASSETS.md`.
 - **Project management:** no tool; tasks live in the run log's "Your action" items.

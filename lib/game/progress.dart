@@ -216,6 +216,8 @@ class Progress {
     this.mapStageSeen = 1,
     this.spareHelmetTold = false,
     this.stageClearUntold = false,
+    this.stageDoubleClaimed = 0,
+    this.coachMarkSeen = false,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -313,6 +315,15 @@ class Progress {
   /// A save from before stages had the Sky Palace cleared: Stage 1 was
   /// cleared on load, and the menu's one-time toast says so.
   final bool stageClearUntold;
+
+  /// The last stage whose reward was doubled (a video, or a supporter's
+  /// bonus). Stages are cleared in order, so one number is every stage's
+  /// once-only flag: each reward is doubled at most once.
+  final int stageDoubleClaimed;
+
+  /// The one-time coach mark on the skills row ("Spend coins on skills")
+  /// was shown, on game over or on the menu.
+  final bool coachMarkSeen;
 
   StageDef get stageDef => stageOf(stage);
 
@@ -477,6 +488,8 @@ class Progress {
     int? mapStageSeen,
     bool? spareHelmetTold,
     bool? stageClearUntold,
+    int? stageDoubleClaimed,
+    bool? coachMarkSeen,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -511,6 +524,8 @@ class Progress {
     mapStageSeen: mapStageSeen ?? this.mapStageSeen,
     spareHelmetTold: spareHelmetTold ?? this.spareHelmetTold,
     stageClearUntold: stageClearUntold ?? this.stageClearUntold,
+    stageDoubleClaimed: stageDoubleClaimed ?? this.stageDoubleClaimed,
+    coachMarkSeen: coachMarkSeen ?? this.coachMarkSeen,
   );
 
   // ------------------------------------------------------------- rules
@@ -540,6 +555,31 @@ class Progress {
     if (price == null) return null;
     return spend(price)?.copyWith(skills: skills.raised(skill));
   }
+
+  /// One level more on [skill] for free (the game-over free level), or
+  /// null when it is maxed out.
+  Progress? giveSkillLevel(Skill skill) =>
+      skills.isMax(skill) ? null : copyWith(skills: skills.raised(skill));
+
+  /// Stage [stage]'s reward can be doubled: it was paid, and not doubled
+  /// yet.
+  bool canDoubleStageReward(int stage) =>
+      stageRewardsClaimed >= stage &&
+      stageDoubleClaimed < stage &&
+      StageReward(stage).coins > 0;
+
+  /// Stage [stage]'s reward coins once more, marked doubled; null when it
+  /// can't be (not paid yet, or doubled already).
+  Progress? doubleStageReward(int stage) => canDoubleStageReward(stage)
+      ? copyWith(
+          coins: coins + StageReward(stage).coins,
+          stageDoubleClaimed: stage,
+        )
+      : null;
+
+  /// The coach mark was shown: never again.
+  Progress? seeCoachMark() =>
+      coachMarkSeen ? null : copyWith(coachMarkSeen: true);
 
   /// Buys and selects [climberId], or null when owned or too expensive.
   Progress? buyClimber(String climberId) {
@@ -778,6 +818,8 @@ class Progress {
     'mapStageSeen': mapStageSeen,
     'spareHelmetTold': spareHelmetTold,
     'stageClearUntold': stageClearUntold,
+    'stageDoubleClaimed': stageDoubleClaimed,
+    'coachMarkSeen': coachMarkSeen,
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -882,6 +924,12 @@ class Progress {
       mapStageSeen: (jsonInt(j['mapStageSeen']) ?? stage).clamp(1, stage),
       spareHelmetTold: jsonBool(j['spareHelmetTold']) ?? false,
       stageClearUntold: jsonBool(j['stageClearUntold']) ?? false,
+      // A save from before the stage ×2: no reward was doubled.
+      stageDoubleClaimed: (jsonInt(j['stageDoubleClaimed']) ?? 0).clamp(
+        0,
+        stage - 1,
+      ),
+      coachMarkSeen: jsonBool(j['coachMarkSeen']) ?? false,
     );
     // A save from before stages (no stage rewards yet) with the Sky
     // Palace cleared: the stage is cleared now, its reward paid once, and

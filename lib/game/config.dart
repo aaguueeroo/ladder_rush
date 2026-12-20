@@ -682,6 +682,10 @@ const int kSupporterCoins = 2000;
 /// progress, staged moments, caption bands; no prices, no videos).
 const bool kScreenshots = bool.fromEnvironment('SCREENSHOTS');
 
+/// Screenshot mode: the city map's scene drawn at this scale, so the
+/// whole stage reads on one screen (the ends at least half shown).
+const double kScreenshotMapScale = 0.8;
+
 // ---------------------------------------------------------- weekly climb
 
 /// Night Shift: the sky and the building's lights as at this height.

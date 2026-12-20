@@ -16,15 +16,20 @@ import 'widgets.dart';
 /// couldn't be bought. Every place that sells skills goes through here.
 bool buySkillLevel(BuildContext context, ParkourRushGame game, Skill skill) {
   if (!game.progress.buySkill(skill)) return false;
-  game.feedback
-    ..play(Sfx.buy)
-    ..haptic(HapticLevel.medium);
+  game.feedback.haptic(HapticLevel.medium);
+  skillLevelGained(context, game, skill);
+  return true;
+}
+
+/// A level of [skill] gained, bought or free: the `buy` sound and
+/// "{name}, level {n}" for the screen reader.
+void skillLevelGained(BuildContext context, ParkourRushGame game, Skill skill) {
+  game.feedback.play(Sfx.buy);
   SemanticsService.sendAnnouncement(
     View.of(context),
     '${SkillInfo.of(skill).name}, level ${game.progress.value.skills[skill]}',
     Directionality.of(context),
   );
-  return true;
 }
 
 /// A skill's icon in ink at [size]; Income's is two overlapping coins.
@@ -72,6 +77,8 @@ class SkillsRow extends StatefulWidget {
     this.onTapFirst,
     this.rollFrom,
     this.enabled = true,
+    this.breathing,
+    this.freeLevel,
   });
 
   static const gap = 6.0;
@@ -93,6 +100,13 @@ class SkillsRow extends StatefulWidget {
 
   /// False until the save has loaded (the menu, like CLIMB!).
   final bool enabled;
+
+  /// The tile the coach mark points at: it breathes in its gold ring.
+  final Skill? breathing;
+
+  /// The tile with a supporter's FREE tab: its label says the next level
+  /// is free instead of its price.
+  final Skill? freeLevel;
 
   @override
   State<SkillsRow> createState() => SkillsRowState();
@@ -215,7 +229,13 @@ class SkillsRowState extends State<SkillsRow> {
         ? SkillTileState.short
         : SkillTileState.canBuy;
     final info = SkillInfo.of(s);
-    final label = skillSemantics(s, level, price, coins);
+    final label = skillSemantics(
+      s,
+      level,
+      price,
+      coins,
+      free: s == widget.freeLevel,
+    );
     return SkillButton(
       key: _tiles[s],
       footKey: _feet[s],
@@ -227,6 +247,7 @@ class SkillsRowState extends State<SkillsRow> {
       state: state,
       sizedLike: SkillInfo.longestName,
       enabled: widget.enabled,
+      breathe: s == widget.breathing,
       semanticLabel: s == widget.suggested
           ? '$label, suggested for this fall'
           : label,

@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../game/skills.dart';
 import '../services/ad_service.dart';
 import 'city_map.dart';
 import 'daily_reward_popup.dart';
@@ -16,6 +18,7 @@ import 'missions_panel.dart';
 import 'season_copy.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
+import 'skill_copy.dart';
 import 'skills_row.dart';
 import 'supporter_pack_dialog.dart';
 import 'trophies_screen.dart';
@@ -65,6 +68,67 @@ class _MenuOverlayState extends State<MenuOverlay>
   /// Read once each time the menu opens, not on every rebuild.
   late final Future<int> _best = game.scores.bestScore();
   Timer? _dailyTimer;
+
+  /// The coach mark over the skills row (first-run-tutorial spec): once,
+  /// after the tutorial, when no skill was bought and the game over never
+  /// showed it. It waits for every dialog, then [_coachDelay].
+  static const _coachDelay = Duration(milliseconds: 600);
+  Timer? _coachTimer;
+  var _coach = _MenuCoach.none;
+  final _content = GlobalKey();
+  final _row = GlobalKey();
+
+  /// The row's top in [_content], measured as the bubble comes in.
+  double _rowTop = 0;
+
+  bool get _coachDue {
+    final p = game.progress.value;
+    return game.progress.isLoaded &&
+        p.tutorialDone &&
+        !p.coachMarkSeen &&
+        p.skills == SkillLevels.zero;
+  }
+
+  /// Shows the bubble once nothing covers the menu; tries again later
+  /// while something does.
+  void _queueCoach() {
+    _coachTimer?.cancel();
+    if (!_coachDue || _coach != _MenuCoach.none) return;
+    _coachTimer = Timer(_coachDelay, () {
+      if (!mounted || !_coachDue) return;
+      final route = ModalRoute.of(context);
+      final content = _content.currentContext?.findRenderObject();
+      final row = _row.currentContext?.findRenderObject();
+      if (game.status.value != GameStatus.menu ||
+          !(route?.isCurrent ?? true) ||
+          game.trophiesOpen.value ||
+          _shown.value < 1 ||
+          content is! RenderBox ||
+          row is! RenderBox) {
+        _queueCoach();
+        return;
+      }
+      setState(() {
+        _rowTop = row.localToGlobal(Offset.zero, ancestor: content).dy;
+        _coach = _MenuCoach.shown;
+      });
+      game.progress.markCoachMarkSeen();
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        coachMarkSpoken,
+        Directionality.of(context),
+      );
+    });
+  }
+
+  /// Any tap goes: the bubble fades out.
+  void _dismissCoach() {
+    if (_coach != _MenuCoach.shown) return;
+    setState(() => _coach = _MenuCoach.fading);
+    _coachTimer = Timer(Motion.small, () {
+      if (mounted) setState(() => _coach = _MenuCoach.gone);
+    });
+  }
 
   @override
   void initState() {
@@ -148,6 +212,7 @@ class _MenuOverlayState extends State<MenuOverlay>
     game.pack?.celebrationDue.removeListener(_celebrate);
     game.trophiesOpen.removeListener(_onTrophies);
     _dailyTimer?.cancel();
+    _coachTimer?.cancel();
     _shown.dispose();
     super.dispose();
   }
@@ -212,16 +277,17 @@ class _MenuOverlayState extends State<MenuOverlay>
       await game.ads.settledWithin(_videoWait);
       if (!mounted) return;
     }
-    _dailyTimer = Timer(_dailyDelay, () {
+    _dailyTimer = Timer(_dailyDelay, () async {
+      if (!mounted) return;
       final route = ModalRoute.of(context);
-      if (!mounted ||
-          game.status.value != GameStatus.menu ||
-          !(route?.isCurrent ?? true) ||
-          !game.progress.value.tutorialDone ||
-          game.progress.dailyOffer == null) {
-        return;
+      if (game.status.value == GameStatus.menu &&
+          (route?.isCurrent ?? true) &&
+          game.progress.value.tutorialDone &&
+          game.progress.dailyOffer != null) {
+        await showDailyReward(context, game: game, chip: _coinChip);
       }
-      showDailyReward(context, game: game, chip: _coinChip);
+      // The coach mark waits its turn after every popup.
+      if (mounted) _queueCoach();
     });
   }
 
@@ -267,24 +333,26 @@ class _MenuOverlayState extends State<MenuOverlay>
                 final ready = game.progress.isLoaded && best.hasData;
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    children: [
-                      slide(0, _topBar(p, ready)),
-                      const SizedBox(height: _titleGap),
-                      // The title group's room ends 12 above the rails: at
-                      // large text sizes it scales down instead.
-                      Expanded(
-                        child: slide(
-                          -80,
-                          _fitted(_title(p, ready ? best.data! : null)),
+                  child: _withCoach(
+                    Column(
+                      children: [
+                        slide(0, _topBar(p, ready)),
+                        const SizedBox(height: _titleGap),
+                        // The title group's room ends 12 above the rails: at
+                        // large text sizes it scales down instead.
+                        Expanded(
+                          child: slide(
+                            -80,
+                            _fitted(_title(p, ready ? best.data! : null)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: _tileGap),
-                      _rails(p, slide),
-                      const SizedBox(height: _tileGap),
-                      slide(120, _bottom()),
-                      const SizedBox(height: 24),
-                    ],
+                        const SizedBox(height: _tileGap),
+                        _rails(p, slide),
+                        const SizedBox(height: _tileGap),
+                        slide(120, _bottom()),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -483,12 +551,16 @@ class _MenuOverlayState extends State<MenuOverlay>
   /// reach.
   Widget _bottom() => Column(
     children: [
-      SkillsRow(
-        key: _skills,
-        game: game,
-        chip: _coinChip,
-        rollFrom: _rollFrom,
-        enabled: game.progress.isLoaded,
+      KeyedSubtree(
+        key: _row,
+        child: SkillsRow(
+          key: _skills,
+          game: game,
+          chip: _coinChip,
+          rollFrom: _rollFrom,
+          enabled: game.progress.isLoaded,
+          breathing: _coach == _MenuCoach.shown ? Skill.stamina : null,
+        ),
       ),
       const SizedBox(height: _tileGap),
       SizedBox(
@@ -505,7 +577,68 @@ class _MenuOverlayState extends State<MenuOverlay>
       ),
     ],
   );
+
+  /// The menu's content, with the coach mark's bubble over the street
+  /// above Stamina: its tail's tip 2 into the tile's top border, its left
+  /// edge at the margin. Any tap anywhere sends it away.
+  Widget _withCoach(Widget content) {
+    final active = _coach == _MenuCoach.shown || _coach == _MenuCoach.fading;
+    final reduce = reduceMotionOf(context);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _dismissCoach(),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final tile = (c.maxWidth - 3 * SkillsRow.gap) / 4;
+          return Stack(
+            key: _content,
+            clipBehavior: Clip.none,
+            children: [
+              content,
+              if (active)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: c.maxHeight - _rowTop - 2,
+                  child: AnimatedOpacity(
+                    opacity: _coach == _MenuCoach.shown ? 1 : 0,
+                    duration: Motion.small,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: reduce
+                          ? Motion.small
+                          : const Duration(milliseconds: 400),
+                      curve: reduce ? Curves.linear : Curves.elasticOut,
+                      builder: (_, k, child) => reduce
+                          ? Opacity(opacity: k, child: child)
+                          : Transform.scale(
+                              scale: 0.6 + 0.4 * k,
+                              // From the tail's tip, over Stamina.
+                              alignment: Alignment(tile / c.maxWidth - 1, 1),
+                              child: Opacity(
+                                opacity: k.clamp(0.0, 1.0),
+                                child: child,
+                              ),
+                            ),
+                      child: CoachBubble(
+                        text: coachMarkText,
+                        pointAt: tile / 2,
+                        tailUp: false,
+                        onTap: _dismissCoach,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
+
+/// The coach mark on the menu: not due, on screen, fading, gone.
+enum _MenuCoach { none, shown, fading, gone }
 
 /// The current building and its progress, with the MAP tag: the city
 /// map's entry. Presses like a [ChunkyButton].

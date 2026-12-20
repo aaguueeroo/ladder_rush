@@ -53,8 +53,9 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
   int _secondsLeft = kSecondWindSeconds.ceil();
   bool _done = false;
 
-  /// From the tap on the Video button until the video is over: the ring
-  /// is frozen and every other tap is ignored.
+  /// From the tap on the Video button until the video is over (or from a
+  /// tap on CONTINUE FREE), and on until an earned continue plays out:
+  /// the ring is frozen and every other tap is ignored.
   bool _videoOpen = false;
 
   ParkourRushGame get game => widget.game;
@@ -158,6 +159,14 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
     return result;
   }
 
+  /// A supporter's continue counts at the tap: the ring and No thanks
+  /// are blocked from here, so they can't throw it away during the check.
+  Future<VideoResult> _takeFree() async {
+    setState(() => _videoOpen = true);
+    _ring.stop();
+    return VideoResult.earned;
+  }
+
   /// [free]: after the video or for a supporter, no coins are counted down.
   Future<void> _finish({required bool accept, bool free = false}) async {
     final o = offer;
@@ -236,7 +245,8 @@ class _SecondWindOverlayState extends State<SecondWindOverlay>
                   free: true,
                   big: true,
                   sound: PressSound.primary,
-                  allowed: () => _armed,
+                  allowed: () => _armed && !_done,
+                  watch: _takeFree,
                   onEarned: () => _finish(accept: true, free: true),
                 )
               else

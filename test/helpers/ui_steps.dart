@@ -20,6 +20,7 @@ Progress settledProgress({
   int buildingsCleared = 4,
 }) => Progress(
   tutorialDone: true,
+  coachMarkSeen: true,
   buildingsCleared: buildingsCleared,
   mapClearsSeen: buildingsCleared,
   coins: coins,

@@ -5,10 +5,10 @@ import 'package:flutter/scheduler.dart' show timeDilation;
 
 import '../game/achievements.dart';
 import '../game/components/entity.dart';
+import '../game/buildings.dart';
 import '../game/components/obstacles.dart';
 import '../game/components/pickups.dart';
 import '../game/config.dart';
-import '../game/course.dart';
 import '../game/daily_reward.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/missions.dart';
@@ -17,15 +17,18 @@ import '../game/progress.dart';
 import '../game/weekly.dart';
 import '../game/zone_hazards.dart';
 import '../game/shop.dart';
+import '../game/skills.dart';
 import '../game/spawner.dart';
+import 'city_map.dart';
 import 'shop_screen.dart';
+import 'skills_row.dart';
 import 'widgets.dart';
 
 /// Store screenshot mode (`--dart-define=SCREENSHOTS=true`, see
-/// [kScreenshots]): the app starts from seeded progress, draws the caption
-/// band and plays the six moments of the store-presence spec one after the
-/// other. Before each capture it prints `SHOT <n> ready` and holds still
-/// for [hold], so `tool/capture_screenshots.sh` can take it.
+/// [kScreenshots]): the app starts from a seeded mid-game save, draws the
+/// caption band and plays the six moments of the store-presence spec one
+/// after the other. Before each capture it prints `SHOT <n> ready` and
+/// holds still for [hold], so `tool/capture_screenshots.sh` can take it.
 class ScreenshotDirector {
   ScreenshotDirector({this.hold = const Duration(seconds: 4)});
 
@@ -34,62 +37,139 @@ class ScreenshotDirector {
   /// The caption on the band, or null between scenes.
   final caption = ValueNotifier<String?>(null);
 
-  /// The progress the screenshots start from: three climbers owned, the
-  /// Firefighter in use, 5,450 coins (the Night Owl affordable), today's
-  /// reward already claimed.
-  static Progress seed(DateTime now) => Progress(
-    tutorialDone: true,
-    coins: 5450,
-    playerName: 'Alex',
-    rank: 4,
-    ownedClimbers: const {kDefaultClimberId, 'washer', 'firefighter'},
-    selectedClimber: 'firefighter',
-    shopSeenCoins: 5450,
-    daily: DailyState(day: 3, lastClaimDay: DailyState.dayNumber(now)),
-    // Every trophy already in: no popup or trophy toast in a scene.
-    trophies: {for (final t in Trophy.values) t: now},
-    trophiesBackfilled: true,
-    // Every hazard already met: no hint pill over a scene.
-    hazardHints: {for (final z in ZoneHazard.values) z: kHazardHintMeetings},
-    // This week's dialog already opened: no dot on WEEKLY.
-    weekly: WeeklyState(weekKey: WeekId.of(now).key, seen: true),
-    // Counted when a climb ends: only the game-over climb ends, so the
-    // panel shows it completing there and nowhere else.
-    missions: const [
-      Mission(type: MissionType.climbs, goal: 25, progress: 24),
-      Mission(type: MissionType.pots, goal: 12, progress: 7),
-      Mission(type: MissionType.rockets, goal: 2, progress: 1),
-    ],
+  /// The Strength level the seed has before #2's buy, which raises it to
+  /// the spec's 6.
+  static const _strengthBeforeBuy = 5;
+
+  /// The balance after #2's buy.
+  static const _coinsAfterBuy = 1240;
+
+  /// The Office Tower's best: 46% of its 375m roof.
+  static const _officeTowerBest = 173;
+
+  /// The mid-game save every screenshot starts from (store-presence spec,
+  /// Seeds): Stage 2 · Autumn, the Office Tower current, the Rocket owned
+  /// and new in the shop, the skills bought, today's reward claimed.
+  static Progress seed(DateTime now) {
+    final buildingIndex = 2;
+    return Progress(
+      tutorialDone: true,
+      coachMarkSeen: true,
+      coins:
+          _coinsAfterBuy +
+          skillPrice(_strengthBeforeBuy, buildingIndex, stage: 2)!,
+      playerName: 'Alex',
+      rank: 4,
+      ownedClimbers: const {kDefaultClimberId, 'washer', 'firefighter'},
+      selectedClimber: 'firefighter',
+      stage: 2,
+      stageRewardsClaimed: 1,
+      stageDoubleClaimed: 1,
+      earlierBests: {
+        1: [for (final b in stageOf(1).buildings) b.roofMeters],
+      },
+      buildingsCleared: buildingIndex,
+      mapClearsSeen: buildingIndex,
+      mapStageSeen: 2,
+      buildingBest: [
+        for (final b in stageOf(2).buildings.take(buildingIndex)) b.roofMeters,
+        _officeTowerBest,
+      ],
+      skills: const SkillLevels({
+        Skill.stamina: 4,
+        Skill.strength: _strengthBeforeBuy,
+        Skill.agility: 2,
+        Skill.income: 1,
+      }),
+      // The shop sees nothing new but the Rocket (the SHOP dot, NEW).
+      shopSeenCoins: 99999,
+      daily: DailyState(day: 3, lastClaimDay: DailyState.dayNumber(now)),
+      // Every trophy already in: no popup or trophy toast in a scene.
+      trophies: {for (final t in Trophy.values) t: now},
+      trophiesBackfilled: true,
+      // Every hazard already met: no hint pill over a scene.
+      hazardHints: {for (final z in ZoneHazard.values) z: kHazardHintMeetings},
+      // This week's dialog already opened: no dot on WEEKLY.
+      weekly: WeeklyState(weekKey: WeekId.of(now).key, seen: true),
+      missions: const [
+        Mission(type: MissionType.climbs, goal: 25, progress: 14),
+        Mission(type: MissionType.pots, goal: 12, progress: 7),
+        Mission(type: MissionType.rockets, goal: 2, progress: 1),
+      ],
+    );
+  }
+
+  /// #1's moment: Stage 1, the Corner House, no gear yet; a best below
+  /// the climber.
+  static Progress _stage1(Progress seed) => seed.copyWith(
+    stage: 1,
+    stageRewardsClaimed: 0,
+    stageDoubleClaimed: 0,
+    earlierBests: const {},
+    buildingsCleared: 0,
+    mapClearsSeen: 0,
+    mapStageSeen: 1,
+    buildingBest: const [_cornerHouseBest],
+    skills: SkillLevels.zero,
+    selectedClimber: kDefaultClimberId,
   );
 
-  /// The best height before the game-over climb, so it ends on a new best.
+  /// The Corner House's best in #1: the climber at 48m has not passed it,
+  /// so the HUD shows BEST (passed, it would say NEW BEST).
+  static const _cornerHouseBest = 54;
+
+  /// #5's moment: Stage 3 · Winter, nothing cleared yet (the Corner House
+  /// current); the Spare helmet owned (and already told).
+  static Progress _stage3(Progress seed) => seed.copyWith(
+    stage: 3,
+    stageRewardsClaimed: 2,
+    stageDoubleClaimed: 2,
+    buildingsCleared: 0,
+    mapClearsSeen: 0,
+    mapStageSeen: 3,
+    buildingBest: const [],
+    spareHelmetTold: true,
+    gearSeen: 2,
+  );
+
+  /// The best on the endless building (the menu's BEST chip).
   static const seedBest = 1150;
 
   static const _captions = [
-    'ONE THUMB, ENDLESS CLIMB',
-    'DODGE FALLING FLOWER POTS',
-    'CLIMB TO THE STARS',
-    'RIDE THE ROCKET',
-    'PICK YOUR CLIMBER',
-    'BEAT YOUR BEST',
+    'CLIMB TO THE ROOF',
+    'LEVEL UP YOUR SKILLS',
+    'JUMP FURTHER, LEAP FASTER',
+    'FROM HOUSE TO SKYSCRAPER',
+    'NEW STAGE, NEW SEASON',
+    'UNLOCK THE ROCKET',
   ];
 
-  /// Runs every scene once. The shop goes first: it shows the seeded
-  /// coins, which the climbs after it change.
+  /// Runs every scene once: the menu, the map and the shop first (they
+  /// show the seeded save), then the three climbs.
   Future<void> run(BuildContext context, ParkourRushGame game) async {
     await game.progress.ready;
     // The first frames of a debug build are slow: let the menu settle.
     await _wait(3000);
     if (!context.mounted) return;
-    await _shot(5, () => _shop(context, game));
+    await _shot(2, () => _skillBuy(context, game));
+    if (!context.mounted) return;
+    await _shot(4, () => _cityMap(context, game));
+    if (!context.mounted) return;
+    Navigator.of(context).pop();
+    await _wait(800);
+    if (!context.mounted) return;
+    await _shot(6, () => _gear(context, game));
     if (!context.mounted) return;
     Navigator.of(context).pop();
     await _wait(600);
-    await _shot(1, () => _laneChange(game));
-    await _shot(2, () => _closeCall(game));
-    await _shot(3, () => _stratosphere(game));
-    await _shot(4, () => _rocket(game));
-    await _shot(6, () => _newBest(game));
+    final seeded = game.progress.value;
+    game.progress.stageScene(_stage1(seeded));
+    await _shot(1, () => _cornerHouseRoof(game));
+    game.progress.stageScene(seeded);
+    await _shot(3, () => _longGap(game));
+    game.progress.stageScene(_stage3(seeded));
+    await _shot(5, () => _winter(game));
+    game.progress.stageScene(seeded);
     timeDilation = 1;
     debugPrint('SHOTS done');
   }
@@ -99,15 +179,23 @@ class ScreenshotDirector {
     await scene();
     debugPrint('SHOT $n ready');
     await Future<void>.delayed(hold);
+    timeDilation = 1;
+    _holding?.cancel();
+    _holding = null;
   }
+
+  /// Keeps a moment on screen through the hold (the buy's flash).
+  Timer? _holding;
 
   static Future<void> _wait(int ms) =>
       Future<void>.delayed(Duration(milliseconds: ms));
 
-  /// A climb at [meters] with only what the scene places in it, on the
-  /// endless building: the store shots show its zones.
+  /// A climb of the current building at [meters] with only what the scene
+  /// places in it.
   static void _climbAt(ParkourRushGame game, int meters, String look) {
-    game.startRun(startMeters: meters, on: const EndlessCourse());
+    // A fresh HUD for this climb's building and gear.
+    game.overlays.remove(ParkourRushGame.overlayHud);
+    game.startRun(startMeters: meters);
     game.spawner.nextRowHeight = double.infinity;
     for (final e in game.world.children.query<Entity>()) {
       e.removeFromParent();
@@ -115,110 +203,154 @@ class ScreenshotDirector {
     game.player.look = climberById(look).look;
   }
 
-  /// The menu steps aside under the shop, as when SHOP is tapped.
-  Future<void> _shop(BuildContext context, ParkourRushGame game) async {
+  /// #2: the menu with Strength caught in its buy: the level rolled to 6,
+  /// the gold flash on, the balance at 1,240, no coin in the air (bought
+  /// without the flight).
+  Future<void> _skillBuy(BuildContext context, ParkourRushGame game) async {
+    final row = _find<SkillsRowState>(context);
+    game.progress.buySkill(Skill.strength);
+    void flash() => row?.tileOf(Skill.strength).currentState?.pop();
+    // The level's roll and the balance's count settle first, then the
+    // border turns gold (a 60 ms tween).
+    await _wait(400);
+    flash();
+    await _wait(120);
+    // Frozen: each new pop restarts at scale 1 and keeps the flash on.
+    timeDilation = 200;
+    flash();
+    _holding = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      flash();
+    });
+    await _wait(100);
+  }
+
+  /// #4: the city map, scrolled to the Office Tower as it opens.
+  Future<void> _cityMap(BuildContext context, ParkourRushGame game) async {
+    // The menu steps aside under it, as when MAP is tapped (and stays
+    // away for the shop after it).
     game.overlays.remove(ParkourRushGame.overlayMenu);
-    unawaited(showShop(context, game, showcase: true));
+    unawaited(showCityMap(context, game));
     await _wait(2000);
   }
 
-  Future<void> _laneChange(ParkourRushGame game) async {
-    _climbAt(game, 231, kDefaultClimberId);
+  /// #6: the shop opens on GEAR, the Rocket new, its card scrolled to
+  /// the top of the list with the gear below it.
+  Future<void> _gear(BuildContext context, ParkourRushGame game) async {
+    final routes = Navigator.of(context).context;
+    unawaited(showShop(context, game));
+    await _wait(1500);
+    if (!routes.mounted) return;
+    final rocket = _findText(routes, 'Rocket');
+    if (rocket != null) {
+      await Scrollable.ensureVisible(rocket, alignment: 0.06);
+    }
+    await _wait(500);
+  }
+
+  /// #1: the Corner House's last floors, its rooftop above; a leap to the
+  /// right as the shutter swings open on the middle column, CLOSE CALL!.
+  Future<void> _cornerHouseRoof(ParkourRushGame game) async {
+    // At 48m the rooftop shows whole under the band; the 500 ms before
+    // the leap climbs a little higher, as the spec allows.
+    _climbAt(game, 48, kDefaultClimberId);
     final h = game.distance;
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 3; i++) {
       game.world.add(Coin(2, h + kFloorHeight * 0.9 + i * 45));
     }
-    game.world.add(
-      Blocker(SpawnKind.shutters, 1, Spawner.rowCentre(h + kFloorHeight * 2.4)),
-    );
-    game.coins.value = 48;
+    game.coins.value = 38;
     await _wait(500);
+    game.world.add(
+      Blocker(SpawnKind.shutters, 1, Spawner.rowCentre(game.distance + 40)),
+    );
     game.moveRight();
     await _wait(90);
+    game.pops.show('CLOSE CALL!', color: Palette.uiCream, sub: '+5');
+    game.grip = 0.6;
+    await _wait(60);
     game.pauseEngine();
   }
 
-  /// The neighbour winds up far above the screen (the red column is the
-  /// warning on screen); for the picture the window is brought down into
-  /// view as the climber steps out of the column.
-  Future<void> _closeCall(ParkourRushGame game) async {
-    _climbAt(game, 520, kDefaultClimberId);
-    game.coins.value = 112;
-    final thrower = PotThrower(1, game.distance + kFloorHeight * 14);
-    game.world.add(thrower);
-    for (var i = 0; i < 200 && !thrower.isWindingUp; i++) {
-      await _wait(20);
+  /// #3: the Office Tower at 140m, the climber taking off into a 3-floor
+  /// gap: the whole gap above, its sign just below, BIG JUMP! risen clear
+  /// of the climber.
+  Future<void> _longGap(ParkourRushGame game) async {
+    const meters = 140;
+    const at = meters * kUnitsPerMeter;
+    _climbAt(game, meters - 4, 'washer');
+    game.coins.value = 96;
+    // The climber, at the gap's bottom edge, sits between its lowest
+    // floor and its sign a floor below it (the climber is drawn a little
+    // under [ParkourRushGame.distance]).
+    final gap = Gap(1, at + 0.6 * kFloorHeight, floors: 3);
+    game.world.add(gap);
+    // The pop shows first, so it has risen above the climber by the pause.
+    const popRise = 0.4;
+    while (game.distance < at - game.speed * popRise) {
+      await _wait(5);
     }
-    await _wait(250);
-    thrower.h = Spawner.rowCentre(game.distance + kFloorHeight * 2.5);
-    game.moveLeft();
-    game.combo.value = 3;
-    game.pops.show('CLOSE CALL!', sub: '×3');
-    await _wait(80);
-    game.pauseEngine();
-  }
-
-  Future<void> _stratosphere(ParkourRushGame game) async {
-    _climbAt(game, 2594, 'astronaut');
-    // Already above the best: the zone banner is the moment, not the
-    // NEW BEST! pop.
-    game.passedBest.value = true;
-    game.coins.value = 640;
-    for (var i = 0; i < 100 && game.climbedMeters < 2600; i++) {
-      await _wait(30);
-    }
-    // The zone's own hazard on the next column: space junk half-way down,
-    // its ring growing where it will land.
-    // Timed in the game's own clock, so the banner and the junk meet the
-    // same way on every device.
-    final junk = SpaceJunk(
-      2,
-      game.distance + kPlayerHeight / 2 + game.speed * (kJunkWarnTime + 0.25),
+    game.pops.show(
+      'BIG JUMP!',
+      color: Palette.uiGold,
+      size: 26,
+      sub: '+${kBigJumpCoinsPerFloor * gap.floors}',
     );
-    game.world.add(junk);
-    for (var i = 0; i < 200 && junk.screenY < game.playerScreenY * 0.45; i++) {
+    while (game.distance < at) {
+      await _wait(5);
+    }
+    game.jump();
+    await _wait(20);
+    game.pauseEngine();
+  }
+
+  /// #5: Stage 3 · Winter: the climber just landed on the Corner House
+  /// (Stage 3's first building, #1's summer house): snow on its gable,
+  /// ROOFTOP! popping, the snow falling. Where the season shows most at
+  /// store size, and it reads against #1.
+  Future<void> _winter(ParkourRushGame game) async {
+    _climbAt(game, game.building!.roofMeters - 8, 'firefighter');
+    game.coins.value = 38;
+    for (var i = 0; i < 2000 && game.status.value != GameStatus.rooftop; i++) {
       await _wait(10);
     }
+    // Landed, the camera settled on the roof, ROOFTOP! up and the roof
+    // bonus landed in the chip; before the HUD fades for the cleared
+    // screen.
+    await _wait(((kRoofCameraTime + 0.9) * 1000).round());
     game.pauseEngine();
   }
 
-  Future<void> _rocket(ParkourRushGame game) async {
-    _climbAt(game, 1050, 'firefighter');
-    game.coins.value = 205;
-    game.startBoost();
-    // Rows again from just ahead, for the rocket to smash and collect.
-    game.spawner.nextRowHeight = game.distance + kFloorHeight;
-    await _wait(700);
-    game.pauseEngine();
+  /// The element of the first `Text` saying [text], from [context] down.
+  static BuildContext? _findText(BuildContext context, String text) {
+    BuildContext? found;
+    void visit(Element e) {
+      if (found != null) return;
+      final w = e.widget;
+      if (w is Text && w.data == text) {
+        found = e;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
   }
 
-  /// Starts above the seeded best and falls a few meters higher. The coins
-  /// are spent first, so no Second Wind is offered (and no video is ever
-  /// ready in this mode, so there is no ×2 either).
-  Future<void> _newBest(ParkourRushGame game) async {
-    game.progress.spend(game.progress.value.coins);
-    _climbAt(game, 1270, kDefaultClimberId);
-    for (var i = 0; i < 200 && game.climbedMeters < 1284; i++) {
-      await _wait(30);
+  /// The first [T] state on screen, found from [context] down.
+  static T? _find<T extends State>(BuildContext context) {
+    T? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is T) {
+        found = e.state as T;
+        return;
+      }
+      e.visitChildren(visit);
     }
-    game.coins.value = 186;
-    game.world.add(
-      Blocker(SpawnKind.balcony, game.player.lane, game.distance + 10),
-    );
-    for (var i = 0; i < 200 && game.status.value != GameStatus.gameOver; i++) {
-      await _wait(30);
-    }
-    // The panel's animations all but stop just after the mission turns
-    // done, with the NEW BEST confetti fallen past the chip.
-    await _wait(_confettiMidFall);
-    timeDilation = 200;
-  }
 
-  /// From the game-over screen opening: the score counts up (280 + 600 ms),
-  /// the confetti starts as it passes the best (about 600 ms) and falls for
-  /// 1,200 ms, the first mission turns done at about 1,300 ms. At 1,550 ms
-  /// every piece is below the NEW BEST! chip, still well visible.
-  static const _confettiMidFall = 1550;
+    context.visitChildElements(visit);
+    return found;
+  }
 
   /// The caption band over [child], which lays out below it.
   Widget frame(Widget child) => ValueListenableBuilder(

@@ -759,7 +759,7 @@ SafeArea
 [Reward card, laid out from the start (so nothing moves when it comes in at 1.4 s), at most the room left]
 ```
 
-- **It always fits, COLLECT always on screen:** under 620 of room for the group (an iPhone SE, or large text), the card is **compact**: a 64 tile (icon 32), the tighter gaps marked above and in the card. If the card still can't fit (the largest text on the smallest phone), its content above COLLECT scrolls inside the card and COLLECT stays at the card's bottom. Checked by widget tests on 390 × 844 (iPhone 17e) and 375 × 667 at text 1× and 1.6×.
+- **It always fits, COLLECT always on screen:** under 620 of room for the group (an iPhone SE, or large text), the card is **compact**: a 64 tile (icon 32), the tighter gaps marked above and in the card. If the card still can't fit (the largest text on the smallest phone), its content above COLLECT scrolls inside the card and COLLECT stays at the card's bottom. Checked by widget tests on 390 × 844 (iPhone 17e) and 375 × 667 at text 1× and 1.6×, with and without the ×2 button: the coins row and COLLECT, pinned together, stay on screen.
 
 **Celebration** (t = 0 when the arrival hands over, at 2,600 ms of the arrival):
 
@@ -786,12 +786,14 @@ SafeArea
 [Line: 15 w800 ink 70%, up to 2 lines]
 4
 [Caption, gear only: 13 w800 ink 60%: "Yours for good, on every building."]
-16 (10 compact)
-[Coins row: CoinIcon 22 + "+1,000" 20 w900 ink]
                                  (everything above scrolls inside the card only if it can't fit)
+16 (10 compact)
+[Coins row: CoinIcon 22 + "+1,000" 20 w900 ink · the ×2 button or badge]   pinned with COLLECT
 20 (14 compact)
 [COLLECT: ChunkyButton big, uiAccent, full width, always on screen]
 ```
+
+- **The coins row is pinned in the card's footer with COLLECT** ([[rewarded-ads]], Stage reward ×2): it never scrolls; it holds the compact ×2 Video button (a video ready when the card opens) or, for a supporter, the automatic gold ×2 badge. With the button the row is 44 tall, without it 24.
 
 - **COLLECT** (or a tap on the scrim, or Android back: nothing is ever lost): `CoinFly` from the coins row to the balance chip (big tier), the chip counts up, then the title, chip and card fade out (200 ms) as the coins land, and the building-cleared screen comes in under the same scrim (its own sequence, as on every building).
 - **The reward is saved at the roof** (Behavior: paid once per stage); the card only shows it. If the app goes to the background or is closed before COLLECT, the coins are already in the balance, the card isn't shown again, and the next menu lights the SHOP dot for the new gear.
