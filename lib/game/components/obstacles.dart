@@ -1071,6 +1071,8 @@ class Pigeon extends Entity with Hazard {
           if (_x > kDesignWidth + 80) removeFromParent();
         }
         x0 = _toScreen(_x);
+        // After the duck sign, so no flap lands on its first frame.
+        _updateDuckSign(dt);
         if (isWarning && !dodged && !showsDuckSign) {
           // Wing flaps, faster as its launch nears, until "duck now".
           game.danger.offer(
@@ -1080,7 +1082,6 @@ class Pigeon extends Entity with Hazard {
             pan: dangerPan(x0),
           );
         }
-        _updateDuckSign(dt);
       }
     }
     super.update(dt);

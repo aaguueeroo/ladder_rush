@@ -73,6 +73,17 @@ void main() {
       if (feedback.sounds.isNotEmpty) first = now;
     }
     expect(first, closeTo(0.5, frame));
+
+    // After a pause the coo isn't played again: no wait for it.
+    danger.endFrame(1, heard: false);
+    feedback.sounds.clear();
+    for (var now = 2.0; feedback.sounds.isEmpty && now < 4; now += frame) {
+      danger
+        ..offer(pigeon, DangerWarning.wingFlap, 0.8)
+        ..endFrame(now, heard: true);
+      if (feedback.sounds.isNotEmpty) first = now;
+    }
+    expect(first! - 2, closeTo(DangerWarning.wingFlap.interval(0.8), frame));
   });
 
   test('a loop taken over by another hazard starts again instead of '

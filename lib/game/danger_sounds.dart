@@ -111,6 +111,12 @@ class DangerSounds {
   /// No repeat before this: the end of the hazard's notice.
   final _notBefore = Float64List(capacity);
 
+  /// The last [capacity] repeating hazards that ever offered, in a ring:
+  /// only a hazard's first offer waits for its notice (after a pause, the
+  /// notice isn't played again).
+  final _seen = List<Object?>.filled(capacity, null);
+  int _seenNext = 0;
+
   /// Per [DangerWarning], by index: the hazard its loop was last heard
   /// for. Another one taking it over starts the loop again (with its fade)
   /// rather than jumping its pitch and pan.
@@ -230,8 +236,19 @@ class DangerSounds {
       if (free < 0) return;
       _repeater[free] = _source[i];
       _heardAt[free] = now;
-      _notBefore[free] = now + _feedback.lengthOf(_warning[i].after!);
+      _notBefore[free] = now + _noticeLeft(_source[i], _warning[i]);
     }
+  }
+
+  /// How long [source]'s notice still plays: all of it on its first
+  /// offer, nothing after that.
+  double _noticeLeft(Object? source, DangerWarning warning) {
+    for (var s = 0; s < capacity; s++) {
+      if (identical(_seen[s], source)) return 0;
+    }
+    _seen[_seenNext] = source;
+    _seenNext = (_seenNext + 1) % capacity;
+    return _feedback.lengthOf(warning.after!);
   }
 
   int _repeaterOf(Object? source) {
