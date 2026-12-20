@@ -252,6 +252,10 @@ class _Message extends StatelessWidget {
 
 /// One leaderboard row. Medal colours for ranks 1–3; the player's own
 /// row is gold with a border, and the screen reader says "you".
+/// A MY BEST row's place: [text] (the building, or "Weekly Climb"), the
+/// [stage] line under it for a building, and what the screen reader says.
+typedef ScoreRowPlace = ({String text, String? stage, String spoken});
+
 class ScoreRow extends StatelessWidget {
   const ScoreRow({
     super.key,
@@ -265,28 +269,39 @@ class ScoreRow extends StatelessWidget {
   /// The row's height at 1× text; the skeleton rows match it.
   static const height = 40.0;
 
-  /// With the place line under the name.
+  /// With the place under the name: one line (Weekly Climb) or two
+  /// (the building, then its stage).
   static const placeHeight = 52.0;
+  static const placeHeightTwoLines = 66.0;
   static const gap = 6.0;
+
+  static final _placeStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w800,
+    color: Palette.uiInk.withValues(alpha: 0.6),
+  );
 
   final int rank;
   final String name;
   final int meters;
   final bool mine;
 
-  /// Where a MY BEST climb was ("Grand Hotel · Stage 2", "Weekly Climb"),
-  /// on screen and for the screen reader; null: one line, as before.
-  final ({String text, String spoken})? place;
+  /// Where a MY BEST climb was, on screen ("Grand Hotel" over "Stage 2",
+  /// or "Weekly Climb") and for the screen reader; null: one line, as
+  /// before.
+  final ScoreRowPlace? place;
 
-  /// [p]'s line, or null for a climb saved before places existed.
-  static ({String text, String spoken})? placeOf(ScorePlace? p) {
+  /// [p]'s lines, or null for a climb saved before places existed.
+  static ScoreRowPlace? placeOf(ScorePlace? p) {
     if (p == null) return null;
-    if (p.weekly) return (text: 'Weekly Climb', spoken: 'Weekly Climb');
+    if (p.weekly) {
+      return (text: 'Weekly Climb', stage: null, spoken: 'Weekly Climb');
+    }
     final stage = p.stage!;
     final buildings = stageOf(stage).buildings;
     if (p.building! >= buildings.length) return null;
     final name = buildings[p.building!].name;
-    return (text: '$name · Stage $stage', spoken: '$name, Stage $stage');
+    return (text: name, stage: 'Stage $stage', spoken: '$name, Stage $stage');
   }
 
   @override
@@ -305,7 +320,11 @@ class ScoreRow extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         constraints: BoxConstraints(
-          minHeight: place == null ? height : placeHeight,
+          minHeight: place == null
+              ? height
+              : place!.stage == null
+              ? placeHeight
+              : placeHeightTwoLines,
         ),
         margin: const EdgeInsets.only(bottom: gap),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -343,17 +362,21 @@ class ScoreRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: rowTextStyle,
                   ),
-                  if (place case final p?)
+                  if (place case final p?) ...[
                     Text(
                       p.text,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Palette.uiInk.withValues(alpha: 0.6),
-                      ),
+                      style: _placeStyle,
                     ),
+                    if (p.stage case final stage?)
+                      Text(
+                        stage,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _placeStyle.copyWith(fontSize: 12),
+                      ),
+                  ],
                 ],
               ),
             ),

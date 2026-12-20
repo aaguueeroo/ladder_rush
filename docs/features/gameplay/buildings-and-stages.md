@@ -750,15 +750,16 @@ Ink on every chip tint is above 9:1. The season is never told by colour alone: t
 Full screen over the frozen rooftop, scrim
 SafeArea
 [CoinChip, the balance, top right, 16 margins]            (the reward's coins fly here)
-[Flexible]
-[Rays behind the title: 12 wedges, uiGold at 20%, 320 across, turning 8°/s]
-[Title: OutlinedText 48 uiGold, stroke 7, centred, up to 2 lines, scaled down to fit: "STAGE 1 CLEARED!"]
-12
+[The rest, 24 side margins and 16 above the safe area's bottom, the group centred in it:]
+[Rays behind the title: 12 wedges, uiGold at 20%, 320 across, turning 8°/s; they overflow the title and take no room]
+[Title: OutlinedText 48 uiGold, stroke 7, centred, up to 2 lines; its text grows at most 1.3× with large text]
+12 (8 compact)
 [Season chip of the stage just cleared (Season identity), "Stage 1 · Summer"]
-16
-[Reward card, comes in at 1.4 s]
-[Flexible]
+28 (20 compact)
+[Reward card, laid out from the start (so nothing moves when it comes in at 1.4 s), at most the room left]
 ```
+
+- **It always fits, COLLECT always on screen:** under 620 of room for the group (an iPhone SE, or large text), the card is **compact**: a 64 tile (icon 32), the tighter gaps marked above and in the card. If the card still can't fit (the largest text on the smallest phone), its content above COLLECT scrolls inside the card and COLLECT stays at the card's bottom. Checked by widget tests on 390 × 844 (iPhone 17e) and 375 × 667 at text 1× and 1.6×.
 
 **Celebration** (t = 0 when the arrival hands over, at 2,600 ms of the arrival):
 
@@ -772,23 +773,24 @@ SafeArea
 
 - **Skip:** a tap before 1,400 ms brings the card in at once.
 - **Reduce motion:** no rays, no confetti, no stamp or pop: the title, chip and card fade in together (150 ms); the sounds and haptics stay.
-- **Large text (1.6×):** the title wraps to 2 lines and scales down to fit; the column scrolls if it must, COLLECT stays the last thing in it.
+- **Large text (1.6×):** the title grows at most 1.3×; the card goes compact and, only if it must, its content scrolls with COLLECT pinned under it (above).
 
 **Reward card** (the `Panel`: cream, 3 px ink, radius 24, panel shadow; at most 340 wide, padding 20 / 24 top, content centred):
 
 ```
 [Label ribbon overlapping the top edge by 12: uiAccent pill, 2 px ink, 13 w900 cream: "NEW GEAR" / "NEW BADGE"]
-[Gear: icon tile 88 circle, 3 px ink, the gear's tint (GEAR tab), its icon 44 ink · Stage 4 and later: the stage badge 88 (TROPHIES)]
+[Gear: icon tile 88 circle (64 compact), 3 px ink, the gear's tint (GEAR tab), its icon half its size, ink · Stage 4 and later: the stage badge 88 (64 compact) (TROPHIES)]
 12
 [Name: 26 w900 ink, 1 line, scaled down to fit: "Rocket"]
 4
 [Line: 15 w800 ink 70%, up to 2 lines]
 4
 [Caption, gear only: 13 w800 ink 60%: "Yours for good, on every building."]
-16
+16 (10 compact)
 [Coins row: CoinIcon 22 + "+1,000" 20 w900 ink]
-20
-[COLLECT: ChunkyButton big, uiAccent, full width]
+                                 (everything above scrolls inside the card only if it can't fit)
+20 (14 compact)
+[COLLECT: ChunkyButton big, uiAccent, full width, always on screen]
 ```
 
 - **COLLECT** (or a tap on the scrim, or Android back: nothing is ever lost): `CoinFly` from the coins row to the balance chip (big tier), the chip counts up, then the title, chip and card fade out (200 ms) as the coins land, and the building-cleared screen comes in under the same scrim (its own sequence, as on every building).

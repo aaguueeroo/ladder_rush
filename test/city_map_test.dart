@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart' show FocusManager;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/ui/design.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
 
 import 'helpers/app_harness.dart';
@@ -29,6 +30,34 @@ Future<void> _clear(WidgetTester tester, ParkourRushGame game) async {
 }
 
 void main() {
+  // The iPhone 17e and a small phone, at the default and the largest text.
+  for (final (size, scale) in const [
+    (Size(390, 844), 1.0),
+    (Size(390, 844), kPanelMaxTextScale),
+    (Size(375, 667), 1.0),
+    (Size(375, 667), kPanelMaxTextScale),
+  ]) {
+    testWidgets('the stage reward card keeps COLLECT on screen '
+        '(${size.width.round()}×${size.height.round()}, text ×$scale)', (
+      tester,
+    ) async {
+      final game = await pumpApp(
+        tester,
+        progress: fakeProgress(settledProgress()),
+        size: size,
+        textScale: scale,
+      );
+      await _clear(tester, game);
+      final collect = find.bySemanticsLabel('Collect 1,000 coins');
+      expect(collect, findsOneWidget);
+      final rect = tester.getRect(collect);
+      // Inside the screen and its bottom safe area (34 on these phones).
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(size.height));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a clear leads through the city map to the next building, on '
       'a small phone with large text', (tester) async {
     final progress = fakeProgress(settledProgress(buildingsCleared: 0));

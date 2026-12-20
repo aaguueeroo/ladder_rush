@@ -212,37 +212,50 @@ class _StageClearLayerState extends State<StageClearLayer>
                         ),
                       ),
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Column(
-                            children: [
-                              const SizedBox(height: 24),
-                              _title(title, reduce),
-                              const SizedBox(height: 12),
-                              Opacity(
-                                opacity: chip,
-                                child: Transform.translate(
-                                  offset: Offset(
-                                    0,
-                                    reduce ? 0 : 8 * (1 - chip),
+                        child: LayoutBuilder(
+                          builder: (_, box) {
+                            // A short screen: smaller art and gaps first.
+                            final compact = box.maxHeight < _compactBelow;
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _title(title, reduce),
+                                  SizedBox(height: compact ? 8 : 12),
+                                  Opacity(
+                                    opacity: chip,
+                                    child: Transform.translate(
+                                      offset: Offset(
+                                        0,
+                                        reduce ? 0 : 8 * (1 - chip),
+                                      ),
+                                      child: SeasonChip(stage: reward.stage),
+                                    ),
                                   ),
-                                  child: SeasonChip(stage: reward.stage),
-                                ),
+                                  SizedBox(height: compact ? 20 : 28),
+                                  // Always laid out, so nothing moves when
+                                  // it pops in; it can't be tapped before.
+                                  Flexible(
+                                    child: IgnorePointer(
+                                      ignoring: card == 0,
+                                      child: Opacity(
+                                        opacity: reduce ? card : 1,
+                                        child: Transform.scale(
+                                          scale: reduce
+                                              ? 1
+                                              : Curves.elasticOut.transform(
+                                                  card,
+                                                ),
+                                          child: _card(compact: compact),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 28),
-                              if (card > 0)
-                                Opacity(
-                                  opacity: reduce ? card : 1,
-                                  child: Transform.scale(
-                                    scale: reduce
-                                        ? 1
-                                        : Curves.elasticOut.transform(card),
-                                    child: _card(),
-                                  ),
-                                ),
-                              const SizedBox(height: 24),
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ),
                     ],
@@ -259,11 +272,16 @@ class _StageClearLayerState extends State<StageClearLayer>
   Widget _title(double k, bool reduce) {
     final text = Semantics(
       header: true,
-      child: OutlinedText(
-        'STAGE ${reward.stage} CLEARED!',
-        size: 48,
-        stroke: 7,
-        color: Palette.uiGold,
+      // A heading, also announced: it grows a little with large text, so
+      // the card keeps its room.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: _titleMaxTextScale,
+        child: OutlinedText(
+          'STAGE ${reward.stage} CLEARED!',
+          size: 48,
+          stroke: 7,
+          color: Palette.uiGold,
+        ),
       ),
     );
     if (k == 0) return Opacity(opacity: 0, child: text);
@@ -273,14 +291,23 @@ class _StageClearLayerState extends State<StageClearLayer>
       alignment: Alignment.center,
       clipBehavior: Clip.none,
       children: [
-        ExcludeSemantics(
-          child: Opacity(
-            opacity: k,
-            child: AnimatedBuilder(
-              animation: _rays,
-              builder: (_, _) => CustomPaint(
-                size: const Size.square(320),
-                painter: _RaysPainter(_rays.value * 2 * math.pi),
+        // Behind the title, overflowing it: the rays take no room.
+        Positioned.fill(
+          child: OverflowBox(
+            minWidth: 0,
+            minHeight: 0,
+            maxWidth: _raysSize,
+            maxHeight: _raysSize,
+            child: ExcludeSemantics(
+              child: Opacity(
+                opacity: k,
+                child: AnimatedBuilder(
+                  animation: _rays,
+                  builder: (_, _) => CustomPaint(
+                    size: const Size.square(_raysSize),
+                    painter: _RaysPainter(_rays.value * 2 * math.pi),
+                  ),
+                ),
               ),
             ),
           ),
@@ -290,20 +317,30 @@ class _StageClearLayerState extends State<StageClearLayer>
     );
   }
 
-  Widget _card() {
+  static const _raysSize = 320.0;
+  static const _titleMaxTextScale = 1.3;
+
+  /// Under this much room for the title, chip and card: the compact
+  /// card (a 64 tile, tighter gaps).
+  static const _compactBelow = 620.0;
+
+  /// The card: its content scrolls only if it can't fit, COLLECT always
+  /// on screen under it.
+  Widget _card({required bool compact}) {
     final g = reward.gear;
     final ink70 = Palette.uiInk.withValues(alpha: 0.7);
+    final art = compact ? 64.0 : 88.0;
     final Widget tile = g == null
-        ? StageBadgeShield(stage: reward.stage, width: 88)
+        ? StageBadgeShield(stage: reward.stage, width: art)
         : Container(
-            width: 88,
-            height: 88,
+            width: art,
+            height: art,
             decoration: BoxDecoration(
               color: Color.alphaBlend(gearLook(g).tint, Palette.uiCream),
               shape: BoxShape.circle,
               border: Border.all(color: Palette.uiInk, width: 3),
             ),
-            child: Icon(gearLook(g).icon, size: 44, color: Palette.uiInk),
+            child: Icon(gearLook(g).icon, size: art / 2, color: Palette.uiInk),
           );
     final name = g == null ? 'Stage ${reward.stage} badge' : gearLook(g).name;
     final line = g == null ? 'Find it in TROPHIES.' : gearRewardLine(g);
@@ -314,63 +351,71 @@ class _StageClearLayerState extends State<StageClearLayer>
         alignment: Alignment.topCenter,
         children: [
           Panel(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+            padding: EdgeInsets.fromLTRB(20, compact ? 20 : 24, 20, 20),
             child: ExcludeSemantics(
               excluding: _ms < _At.burst,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _ms >= _At.burst ? UnlockBurst(child: tile) : tile,
-                  const SizedBox(height: 12),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        color: Palette.uiInk,
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          _ms >= _At.burst ? UnlockBurst(child: tile) : tile,
+                          const SizedBox(height: 12),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w900,
+                                color: Palette.uiInk,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            line,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            style: bodyTextStyle.copyWith(color: ink70),
+                          ),
+                          if (g != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Yours for good, on every building.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: Palette.uiInk.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                          SizedBox(height: compact ? 10 : 16),
+                          Row(
+                            key: _coinsRow,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const CoinIcon(size: 22),
+                              const SizedBox(width: 6),
+                              Text(
+                                '+${formatCount(reward.coins)}',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: Palette.uiInk,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    line,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: bodyTextStyle.copyWith(color: ink70),
-                  ),
-                  if (g != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Yours for good, on every building.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Palette.uiInk.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  Row(
-                    key: _coinsRow,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CoinIcon(size: 22),
-                      const SizedBox(width: 6),
-                      Text(
-                        '+${formatCount(reward.coins)}',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: Palette.uiInk,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: compact ? 14 : 20),
                   SizedBox(
                     width: double.infinity,
                     child: ChunkyButton(
