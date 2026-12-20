@@ -941,6 +941,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   }
 
   void _clearWorld() {
+    danger.reset();
     for (final e in world.children.query<Entity>()) {
       e.removeFromParent();
     }
@@ -1192,8 +1193,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// The hazards' warnings are heard only while the climb moves, and not
   /// in the rocket (it smashes them).
-  void _syncDanger() =>
-      danger.endFrame(elapsed, heard: isPlaying && !isBoosting);
+  void _syncDanger() => danger.endFrame(elapsed, heard: isPlaying);
 
   /// The rocket and magnet hum while they last, in a climb that moves; the
   /// rocket's pitch follows the climb's speed.

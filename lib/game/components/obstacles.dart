@@ -546,8 +546,7 @@ class Gap extends Entity with Hazard {
             0) {
       return;
     }
-    _jumpSaid = true;
-    game.danger.say(this, Sfx.jumpNow, pan: dangerPan(x0));
+    _jumpSaid = game.danger.say(this, Sfx.jumpNow, pan: dangerPan(x0));
   }
 
   @override
@@ -712,6 +711,9 @@ class PotThrower extends Entity {
   /// The pot once thrown.
   Pot? pot;
 
+  /// `window_creak` played.
+  bool _creaked = false;
+
   /// Seconds until a pot thrown now would reach the climber.
   double get timeToImpact => potTimeToImpact(
     h - _dropOffset - _potHalfHeight - (game.distance + kPlayerHeight / 2),
@@ -731,11 +733,13 @@ class PotThrower extends Entity {
     if (windup == null) {
       if (impact <= kPotTimeToImpact + kPotWindupTime) {
         _windup = 0;
-        // The shutter creaks as the neighbour leans out.
-        game.danger.say(this, Sfx.windowCreak, pan: dangerPan(x0));
       }
     } else {
       _windup = windup + dt;
+    }
+    // The shutter creaks as the neighbour leans out (until it throws).
+    if (isWindingUp && !_creaked) {
+      _creaked = game.danger.say(this, Sfx.windowCreak, pan: dangerPan(x0));
     }
     if (_windup != null && impact <= kPotTimeToImpact) {
       game.world.add(pot = Pot(lane, h - _dropOffset));
@@ -994,6 +998,10 @@ class Pigeon extends Entity with Hazard {
 
   PigeonBand? _band;
 
+  /// `pigeon_warn` played; `duck_now` played for the duck sign showing.
+  bool _cooed = false;
+  bool _duckSaid = false;
+
   static const _signFadeTime = 0.1;
   static const _signPopTime = 0.12;
 
@@ -1052,8 +1060,12 @@ class Pigeon extends Entity with Hazard {
     if (game.isPlaying) {
       if (!_active && screenY > 0) {
         _active = true;
-        game.danger.say(this, Sfx.pigeonWarn, pan: dangerPan(x0));
         game.world.add(_band = PigeonBand(this));
+      }
+      // Its coo as it arrives, or as soon as it can be heard while it
+      // hovers.
+      if (_active && isWarning && !_cooed) {
+        _cooed = game.danger.say(this, Sfx.pigeonWarn, pan: dangerPan(x0));
       }
       if (_active) {
         // Hold at the climber's head height on screen.
@@ -1073,6 +1085,9 @@ class Pigeon extends Entity with Hazard {
         x0 = _toScreen(_x);
         // After the duck sign, so no flap lands on its first frame.
         _updateDuckSign(dt);
+        if (_signAge != null && _signFade == null && !_duckSaid) {
+          _duckSaid = game.danger.say(this, Sfx.duckNow, pan: dangerPan(x0));
+        }
         if (isWarning && !dodged && !showsDuckSign) {
           // Wing flaps, faster as its launch nears, until "duck now".
           game.danger.offer(
@@ -1103,7 +1118,7 @@ class Pigeon extends Entity with Hazard {
     if (age == null) {
       if (wanted) {
         _signAge = 0;
-        game.danger.say(this, Sfx.duckNow, pan: dangerPan(x0));
+        _duckSaid = false;
       }
       return;
     }

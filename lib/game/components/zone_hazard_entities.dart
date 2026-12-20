@@ -64,6 +64,9 @@ class Cradle extends Entity with Hazard, Telegraphed {
   int _dir;
   double _speed = kCradleSpeed;
 
+  /// `cradle_creak` played.
+  bool _creaked = false;
+
   static const _ropeStub = 36.0;
   static const _accel = kCradleSpeed / kCradleTurnTime;
 
@@ -98,10 +101,10 @@ class Cradle extends Entity with Hazard, Telegraphed {
     final left = secondsUntil(h - hitSize.height / 2);
     if (telegraphAt == null && (_onScreen || left <= kTopEdgeWarnTime)) {
       startTelegraph();
-      // Its rope creaks as it scrolls in.
-      if (game.isPlaying) {
-        game.danger.say(this, Sfx.cradleCreak, pan: dangerPan(x0));
-      }
+    }
+    // Its rope creaks as it scrolls in (or once it can be heard).
+    if (game.isPlaying && telegraphAt != null && !isPast && !_creaked) {
+      _creaked = game.danger.say(this, Sfx.cradleCreak, pan: dangerPan(x0));
     }
     // Its winch hums, panned with it, until it is passed.
     if (game.isPlaying && telegraphAt != null && !isPast) {
@@ -552,6 +555,9 @@ class PowerLine extends Entity with Hazard, Telegraphed {
   double _sinceBurst = 0;
   int _burstIndex = 0;
 
+  /// Its first crackle played.
+  bool _noticed = false;
+
   @override
   ZoneHazard get zoneHazard => ZoneHazard.powerLine;
 
@@ -586,7 +592,10 @@ class PowerLine extends Entity with Hazard, Telegraphed {
     final left = secondsUntil(h);
     if (telegraphAt == null && (screenY > 0 || left <= kTopEdgeWarnTime)) {
       startTelegraph();
-      if (game.isPlaying) game.danger.say(this, Sfx.crackle);
+    }
+    // A crackle as it shows (or once it can be heard, if still ahead).
+    if (game.isPlaying && telegraphAt != null && left > 0 && !_noticed) {
+      _noticed = game.danger.say(this, Sfx.crackle);
     }
     // Sparks crackling faster as it nears, until the climber is at it.
     if (game.isPlaying && telegraphAt != null && left > 0) {

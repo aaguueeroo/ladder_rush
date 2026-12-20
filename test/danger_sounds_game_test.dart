@@ -166,6 +166,25 @@ void main() {
     expect(heard(feedback), [Sfx.jumpNow]);
   });
 
+  testWidgets('a jump sign that shows in the rocket\'s last frames still '
+      'gets its jump now, the frame the rocket ends', (tester) async {
+    final (game, feedback) = await climb(tester);
+    game.startBoost();
+    final gap = Gap(game.player.lane, game.topHeight + kFloorHeight * 2);
+    game.world.add(gap);
+    await tester.pump();
+    await advanceUntil(tester, game, () => gap.screenY + kFloorHeight > 0);
+    await advance(tester, game, 0.05);
+    expect(game.isBoosting, isTrue);
+    expect(heard(feedback), isEmpty);
+    expect(gap.reached, isFalse);
+
+    game.player.boostTime = 1 / 120;
+    await advance(tester, game, 1 / 60);
+    expect(game.isBoosting, isFalse);
+    expect(heard(feedback), [Sfx.jumpNow]);
+  });
+
   testWidgets('a cradle: its rope creaks as it scrolls in, its winch hums '
       'panned with it until it is passed', (tester) async {
     final (game, feedback) = await climb(tester);

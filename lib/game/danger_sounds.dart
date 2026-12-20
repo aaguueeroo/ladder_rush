@@ -99,9 +99,19 @@ class DangerSounds {
   final _lastSource = List<Object?>.filled(Sfx.values.length, null);
 
   /// [source]'s notice or now: played at once, whatever the warnings'
-  /// voice limit; never while [_silenced].
-  void say(Object source, Sfx sound, {double pan = 0}) {
-    if (!_silenced()) _play(source, sound, pan);
+  /// voice limit; never while [_silenced]. False when it didn't play: the
+  /// hazard says it again next frame if it still applies (a cue silenced
+  /// by the rocket is heard the frame after it).
+  bool say(Object source, Sfx sound, {double pan = 0}) {
+    if (_silenced()) return false;
+    _play(source, sound, pan);
+    return true;
+  }
+
+  /// A new climb: no hazard of the last one is remembered.
+  void reset() {
+    _lastSource.fillRange(0, _lastSource.length, null);
+    _seen.fillRange(0, capacity, null);
   }
 
   /// Plays [sound] for [source]: kept [kSameSoundGap] from its last play
@@ -178,9 +188,10 @@ class DangerSounds {
   }
 
   /// Plays what this frame's offers ask for, at [now] (game seconds), and
-  /// clears them. While not [heard], nothing plays and every loop stops.
+  /// clears them. While not [heard] (the climb doesn't move) or
+  /// [_silenced], nothing plays and every loop stops.
   void endFrame(double now, {required bool heard}) {
-    if (!heard) _clearOffers();
+    if (!heard || _silenced()) _clearOffers();
     // The closest offers, by a bit each, until kDangerWarningVoices voices
     // are heard: hazards sharing a loop are one voice.
     var chosen = 0;
