@@ -1,0 +1,213 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../services/feedback.dart';
+import 'config.dart';
+
+/// Each hazard's warning: a sound repeated faster as the hazard nears, or
+/// a loop held while it lasts (settings-and-sound spec, Danger sounds).
+enum DangerWarning {
+  /// A hovering pigeon: every 0.35 s, down to every 0.15 s at its launch.
+  wingFlap.repeat(
+    Sfx.wingFlap,
+    slowest: 0.35,
+    fastest: 0.15,
+    rampFrom: kPigeonWarnTime - kPigeonGlideTime,
+  ),
+
+  /// A power line's sparks: every 0.4 s, down to every 0.12 s in its last
+  /// 0.5 s.
+  sparks.repeat(Sfx.crackle, slowest: 0.4, fastest: 0.12, rampFrom: 0.5),
+  potFall.loop(SfxLoop.potFall),
+  junkWhistle.loop(SfxLoop.junkWhistle),
+  cradleHum.loop(SfxLoop.cradleHum),
+  neonHum.loop(SfxLoop.neonHum);
+
+  const DangerWarning.repeat(
+    Sfx this.sound, {
+    required this.slowest,
+    required this.fastest,
+    required this.rampFrom,
+  }) : loop = null;
+
+  const DangerWarning.loop(SfxLoop this.loop)
+    : sound = null,
+      slowest = 0,
+      fastest = 0,
+      rampFrom = 1;
+
+  /// The repeated sound, or null for a loop.
+  final Sfx? sound;
+  final SfxLoop? loop;
+
+  /// Seconds between repeats: [slowest] until [rampFrom] s from the
+  /// hazard, then closer and closer, down to [fastest] at it.
+  final double slowest;
+  final double fastest;
+  final double rampFrom;
+
+  double interval(double timeLeft) =>
+      fastest + (slowest - fastest) * (timeLeft / rampFrom).clamp(0.0, 1.0);
+}
+
+/// Where a hazard at [x] (screen x) is heard: the left column at
+/// -[kDangerPan], the middle at 0, the right at +[kDangerPan], and no
+/// further out (a pigeon or a gust at the edge is heard from its side).
+double dangerPan(double x) =>
+    ((x - laneX(1)) / (laneX(2) - laneX(1)) * kDangerPan).clamp(
+      -kDangerPan,
+      kDangerPan,
+    );
+
+/// A falling whistle's pitch with [timeLeft] of [warnTime] s to impact:
+/// as recorded at the start, sliding down to [kWhistleLowPitch] at impact.
+double fallingWhistlePitch(double timeLeft, double warnTime) => math
+    .pow(kWhistleLowPitch, 1 - (timeLeft / warnTime).clamp(0.0, 1.0))
+    .toDouble();
+
+/// The hazards' warnings, every frame: each hazard that warns offers its
+/// warning with the seconds left until it reaches the climber; [endFrame]
+/// lets the [kDangerWarningVoices] closest be heard (repeats when due,
+/// loops held) and silences the rest. A hazard that stops offering (passed,
+/// dodged, gone) stops at once, and so does everything while the climb
+/// isn't heard (pause, fall, Second Wind, rocket). Fixed slots: nothing is
+/// allocated per frame.
+class DangerSounds {
+  DangerSounds(this._feedback);
+
+  final GameFeedback _feedback;
+
+  /// At most this many hazards offer a warning in one frame; past it the
+  /// farthest are left out.
+  static const capacity = 8;
+
+  // This frame's offers.
+  final _source = List<Object?>.filled(capacity, null);
+  final _warning = List<DangerWarning>.filled(capacity, DangerWarning.potFall);
+  final _timeLeft = Float64List(capacity);
+  final _pan = Float64List(capacity);
+  final _pitch = Float64List(capacity);
+  final _volume = Float64List(capacity);
+  int _offers = 0;
+
+  /// The repeating hazards of the last frame, and when each was last
+  /// heard: it repeats once the interval for where it is now has passed,
+  /// so the repeats speed up the moment it gets closer.
+  final _repeater = List<Object?>.filled(capacity, null);
+  final _heardAt = Float64List(capacity);
+
+  /// Which repeater slots are still offered, while a frame ends.
+  final _kept = List<bool>.filled(capacity, false);
+
+  /// [source] (the hazard itself) warns with [warning], [timeLeft] s from
+  /// the climber, at [pan]; a loop at [pitch] and [volume].
+  void offer(
+    Object source,
+    DangerWarning warning,
+    double timeLeft, {
+    double pan = 0,
+    double pitch = 1,
+    double volume = 1,
+  }) {
+    var i = _offers;
+    if (i == capacity) {
+      // Full: it takes the farthest one's place, if it is closer.
+      i = 0;
+      for (var j = 1; j < capacity; j++) {
+        if (_timeLeft[j] > _timeLeft[i]) i = j;
+      }
+      if (_timeLeft[i] <= timeLeft) return;
+    } else {
+      _offers++;
+    }
+    _source[i] = source;
+    _warning[i] = warning;
+    _timeLeft[i] = timeLeft;
+    _pan[i] = pan;
+    _pitch[i] = pitch;
+    _volume[i] = volume;
+  }
+
+  /// Plays what this frame's offers ask for, at [now] (game seconds), and
+  /// clears them. While not [heard], nothing plays and every loop stops.
+  void endFrame(double now, {required bool heard}) {
+    if (!heard) _clearOffers();
+    // The closest offers, by a bit each: at most kDangerWarningVoices.
+    var chosen = 0;
+    for (var n = 0; n < kDangerWarningVoices; n++) {
+      var best = -1;
+      for (var i = 0; i < _offers; i++) {
+        if (chosen & (1 << i) != 0) continue;
+        if (best < 0 || _timeLeft[i] < _timeLeft[best]) best = i;
+      }
+      if (best < 0) break;
+      chosen |= 1 << best;
+    }
+    _keepRepeaters(now);
+    for (var i = 0; i < _offers; i++) {
+      final sound = _warning[i].sound;
+      if (sound == null || chosen & (1 << i) == 0) continue;
+      final r = _repeaterOf(_source[i]);
+      if (r < 0 || now - _heardAt[r] < _warning[i].interval(_timeLeft[i])) {
+        continue;
+      }
+      _feedback.play(sound, pan: _pan[i]);
+      _heardAt[r] = now;
+    }
+    // By index: nothing allocated per frame.
+    for (var k = 0; k < DangerWarning.values.length; k++) {
+      final w = DangerWarning.values[k];
+      final loop = w.loop;
+      if (loop == null) continue;
+      // The closest offer of this loop holds it; the others aren't heard.
+      var at = -1;
+      for (var i = 0; i < _offers; i++) {
+        if (_warning[i] != w || chosen & (1 << i) == 0) continue;
+        if (at < 0 || _timeLeft[i] < _timeLeft[at]) at = i;
+      }
+      _feedback.loop(
+        loop,
+        on: at >= 0,
+        pitch: at >= 0 ? _pitch[at] : 1,
+        volume: at >= 0 ? _volume[at] : 1,
+        pan: at >= 0 ? _pan[at] : 0,
+      );
+    }
+    _clearOffers();
+  }
+
+  /// Lets go of this frame's hazards (a removed one isn't kept alive).
+  void _clearOffers() {
+    _source.fillRange(0, _offers, null);
+    _offers = 0;
+  }
+
+  /// Keeps the repeater slot of every repeating hazard still offering
+  /// (heard or not), frees the others, and gives a newcomer a slot: its
+  /// first repeat one interval after its notice.
+  void _keepRepeaters(double now) {
+    _kept.fillRange(0, capacity, false);
+    for (var i = 0; i < _offers; i++) {
+      if (_warning[i].sound == null) continue;
+      final r = _repeaterOf(_source[i]);
+      if (r >= 0) _kept[r] = true;
+    }
+    for (var r = 0; r < capacity; r++) {
+      if (!_kept[r]) _repeater[r] = null;
+    }
+    for (var i = 0; i < _offers; i++) {
+      if (_warning[i].sound == null || _repeaterOf(_source[i]) >= 0) continue;
+      final free = _repeaterOf(null);
+      if (free < 0) return;
+      _repeater[free] = _source[i];
+      _heardAt[free] = now;
+    }
+  }
+
+  int _repeaterOf(Object? source) {
+    for (var r = 0; r < capacity; r++) {
+      if (identical(_repeater[r], source)) return r;
+    }
+    return -1;
+  }
+}

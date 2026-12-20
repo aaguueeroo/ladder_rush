@@ -40,6 +40,12 @@ class FakeFeedback implements GameFeedback {
   /// Each loop as last asked for: on or off.
   final loops = <SfxLoop, bool>{};
 
+  /// Each loop's pitch, volume and pan as last asked for while on.
+  final loopSettings = <SfxLoop, ({double pitch, double volume, double pan})>{};
+
+  /// Every sound played, with its pan, in order (as [sounds]).
+  final pans = <double>[];
+
   /// Every music cue asked for, in order; null for a stop.
   final music = <Music?>[];
   bool muffled = false;
@@ -55,8 +61,10 @@ class FakeFeedback implements GameFeedback {
   int continues = 0;
 
   @override
-  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) =>
-      sounds.add(sound);
+  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
+    sounds.add(sound);
+    pans.add(pan);
+  }
 
   @override
   void haptic(HapticLevel level) => haptics.add(level);
@@ -65,8 +73,16 @@ class FakeFeedback implements GameFeedback {
   void coin() => coins++;
 
   @override
-  void loop(SfxLoop loop, {required bool on, double pitch = 1}) =>
-      loops[loop] = on;
+  void loop(
+    SfxLoop loop, {
+    required bool on,
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  }) {
+    loops[loop] = on;
+    if (on) loopSettings[loop] = (pitch: pitch, volume: volume, pan: pan);
+  }
 
   @override
   void countTick(double progress) => countTicks++;
@@ -152,10 +168,20 @@ class FakeSoundPlayer implements SoundPlayer {
   double lengthOf(String file) => length;
 
   @override
-  void startSfxLoop(String file, {double pitch = 1}) => sfxLoops[file] = pitch;
+  void startSfxLoop(
+    String file, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  }) => sfxLoops[file] = pitch;
 
   @override
-  void setSfxLoopPitch(String file, double pitch) => sfxLoops[file] = pitch;
+  void setSfxLoop(
+    String file, {
+    required double pitch,
+    required double volume,
+    required double pan,
+  }) => sfxLoops[file] = pitch;
 
   @override
   void stopSfxLoop(String file) => sfxLoops.remove(file);

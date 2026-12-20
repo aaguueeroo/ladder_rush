@@ -95,10 +95,22 @@ class Cradle extends Entity with Hazard, Telegraphed {
   void update(double dt) {
     if (game.isPlaying) _slide(dt);
     super.update(dt);
-    if (telegraphAt == null &&
-        (_onScreen ||
-            secondsUntil(h - hitSize.height / 2) <= kTopEdgeWarnTime)) {
+    final left = secondsUntil(h - hitSize.height / 2);
+    if (telegraphAt == null && (_onScreen || left <= kTopEdgeWarnTime)) {
       startTelegraph();
+      // Its rope creaks as it scrolls in.
+      if (game.isPlaying) {
+        game.feedback.play(Sfx.cradleCreak, pan: dangerPan(x0));
+      }
+    }
+    // Its winch hums, panned with it, until it is passed.
+    if (game.isPlaying && telegraphAt != null && !isPast) {
+      game.danger.offer(
+        this,
+        DangerWarning.cradleHum,
+        left,
+        pan: dangerPan(x0),
+      );
     }
   }
 
@@ -429,8 +441,20 @@ class NeonSign extends Entity with Hazard, Telegraphed {
     if (game.isPlaying) {
       _cycle += dt;
       final lit = isLit;
-      if (lit && !_wasLit && _onScreen) game.feedback.play(Sfx.buzz);
+      if (lit && !_wasLit && _onScreen) {
+        game.feedback.play(Sfx.buzz, pan: dangerPan(x0));
+      }
       _wasLit = lit;
+      // A hum while on screen, louder while lit, until it is passed.
+      if (_onScreen && !isPast) {
+        game.danger.offer(
+          this,
+          DangerWarning.neonHum,
+          secondsUntil(h - hitSize.height / 2),
+          pan: dangerPan(x0),
+          volume: lit ? 1 : kNeonHumDarkVolume,
+        );
+      }
     }
     super.update(dt);
     if (telegraphAt == null &&
@@ -549,9 +573,6 @@ class PowerLine extends Entity with Hazard, Telegraphed {
   @override
   FallCause get cause => FallCause.powerLine;
 
-  bool get _onScreen =>
-      screenY + kFloorHeight + 20 > 0 && screenY - 20 < game.viewHeight;
-
   @override
   void update(double dt) {
     if (game.isPlaying && !game.reduceMotion) {
@@ -559,13 +580,17 @@ class PowerLine extends Entity with Hazard, Telegraphed {
       if (_sinceBurst >= _burstEvery) {
         _sinceBurst = 0;
         _burstIndex = (_burstIndex + 1) % 3;
-        if (_onScreen) game.feedback.play(Sfx.crackle);
       }
     }
     super.update(dt);
-    if (telegraphAt == null &&
-        (screenY > 0 || secondsUntil(h) <= kTopEdgeWarnTime)) {
+    final left = secondsUntil(h);
+    if (telegraphAt == null && (screenY > 0 || left <= kTopEdgeWarnTime)) {
       startTelegraph();
+      if (game.isPlaying) game.feedback.play(Sfx.crackle);
+    }
+    // Sparks crackling faster as it nears, until the climber is at it.
+    if (game.isPlaying && telegraphAt != null && left > 0) {
+      game.danger.offer(this, DangerWarning.sparks, left);
     }
   }
 
@@ -722,8 +747,24 @@ class SpaceJunk extends Entity with Hazard, Telegraphed {
           startTelegraph();
         }
       } else {
-        _t = t + dt;
+        final after = _t = t + dt;
         if (!game.reduceMotion) _spin += dt * math.pi;
+        if (t < kJunkWarnTime && after >= kJunkWarnTime) {
+          // It lands where the ring was.
+          game.feedback.play(Sfx.junkLand, pan: dangerPan(x0));
+        }
+      }
+      // Its whistle slides down over the ring, from the ring's first frame.
+      final now = _t;
+      if (now != null && now < kJunkWarnTime) {
+        final left = kJunkWarnTime - now;
+        game.danger.offer(
+          this,
+          DangerWarning.junkWhistle,
+          left,
+          pan: dangerPan(x0),
+          pitch: fallingWhistlePitch(left, kJunkWarnTime),
+        );
       }
     }
     final t = _t;

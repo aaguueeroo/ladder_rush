@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../../services/feedback.dart';
 import '../config.dart';
+import '../danger_sounds.dart';
 import '../fall_cause.dart';
 import '../palette.dart';
 import '../spawner.dart';
@@ -202,8 +203,13 @@ final _cracks = () {
 
 /// The "jump" and "duck" signs: a square with an ink arrow, centred on
 /// the origin; the arrow points up, flipped for "duck".
+const _arrowSignHalf = 11.0;
 final _arrowSign = RRect.fromRectAndRadius(
-  Rect.fromCenter(center: Offset.zero, width: 22, height: 22),
+  Rect.fromCenter(
+    center: Offset.zero,
+    width: _arrowSignHalf * 2,
+    height: _arrowSignHalf * 2,
+  ),
   const Radius.circular(5),
 );
 final _upArrow = _lines([
@@ -517,12 +523,37 @@ class Gap extends Entity with Hazard {
   @override
   FallCause get cause => tooFar ? FallCause.tooFar : FallCause.gap;
 
+  /// Its lowest floor, and its sign one floor below, from its centre.
+  double get _lowest => (floors - 1) * kFloorHeight / 2;
+  double get _signY => _lowest + kFloorHeight;
+
+  /// `jump_now` played: once, the first moment its sign is on screen
+  /// with the climber on its column.
+  bool _jumpSaid = false;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (_jumpSaid ||
+        reached ||
+        !game.isPlaying ||
+        game.player.lane != lane ||
+        screenY +
+                _signY +
+                (isLong ? _LongGapSign.height / 2 : _arrowSignHalf) <=
+            0) {
+      return;
+    }
+    _jumpSaid = true;
+    game.feedback.play(Sfx.jumpNow, pan: dangerPan(x0));
+  }
+
   @override
   void render(Canvas canvas) {
     // On each floor: cracks in the plain wall and the tape crossed over the
     // stretch to jump (exactly its height). One floor below, a sign so it
     // reads at speed: the jump sign, or a long gap's length.
-    final lowest = (floors - 1) * kFloorHeight / 2;
+    final lowest = _lowest;
     for (var f = 0; f < floors; f++) {
       canvas
         ..save()
@@ -534,7 +565,7 @@ class Gap extends Entity with Hazard {
         ..drawPath(_tapeBars, _tapeBarPaint)
         ..restore();
     }
-    final signY = lowest + kFloorHeight;
+    final signY = _signY;
     if (!isLong) {
       _drawArrowSign(canvas, _jumpSignX, signY);
       return;
@@ -625,13 +656,17 @@ class _LongGapSign {
   }
 }
 
-/// Seconds until a pot thrown now, [gap] units above the climber, reaches
-/// them while they climb at [climbSpeed]: the pot falls at
-/// [kPotStartFall], accelerating to [kPotMaxFall].
-double potTimeToImpact(double gap, double climbSpeed) {
+/// Seconds until a pot falling at [fall] (thrown now: [kPotStartFall]),
+/// [gap] units above the climber, reaches them while they climb at
+/// [climbSpeed]: it accelerates to [kPotMaxFall].
+double potTimeToImpact(
+  double gap,
+  double climbSpeed, {
+  double fall = kPotStartFall,
+}) {
   if (gap <= 0) return 0;
-  const accelTime = (kPotMaxFall - kPotStartFall) / kPotFallAcceleration;
-  final v0 = kPotStartFall + climbSpeed;
+  final accelTime = (kPotMaxFall - fall) / kPotFallAcceleration;
+  final v0 = fall + climbSpeed;
   const a = kPotFallAcceleration / 2;
   final accelGap = v0 * accelTime + a * accelTime * accelTime;
   if (gap <= accelGap) {
@@ -694,7 +729,8 @@ class PotThrower extends Entity {
     if (windup == null) {
       if (impact <= kPotTimeToImpact + kPotWindupTime) {
         _windup = 0;
-        game.feedback.play(Sfx.potWarn);
+        // The shutter creaks as the neighbour leans out.
+        game.feedback.play(Sfx.windowCreak, pan: dangerPan(x0));
       }
     } else {
       _windup = windup + dt;
@@ -866,12 +902,30 @@ class Pot extends Entity with Hazard {
   @override
   FallCause get cause => FallCause.pot;
 
+  /// Seconds until it reaches the climber's head.
+  double get timeToImpact => potTimeToImpact(
+    h - hitSize.height / 2 - (game.distance + kPlayerHeight / 2),
+    game.speed,
+    fall: _fall,
+  );
+
   @override
   void update(double dt) {
     if (game.isPlaying) {
       _fall = math.min(_fall + kPotFallAcceleration * dt, kPotMaxFall);
       h -= _fall * dt;
       _spin += dt * 3;
+      // Its whistle slides down until it reaches the climber.
+      final left = timeToImpact;
+      if (left > 0) {
+        game.danger.offer(
+          this,
+          DangerWarning.potFall,
+          left,
+          pan: dangerPan(x0),
+          pitch: fallingWhistlePitch(left, kPotTimeToImpact),
+        );
+      }
     }
     super.update(dt);
   }
@@ -996,7 +1050,7 @@ class Pigeon extends Entity with Hazard {
     if (game.isPlaying) {
       if (!_active && screenY > 0) {
         _active = true;
-        game.feedback.play(Sfx.pigeonWarn);
+        game.feedback.play(Sfx.pigeonWarn, pan: dangerPan(x0));
         game.world.add(_band = PigeonBand(this));
       }
       if (_active) {
@@ -1015,6 +1069,15 @@ class Pigeon extends Entity with Hazard {
           if (_x > kDesignWidth + 80) removeFromParent();
         }
         x0 = _toScreen(_x);
+        if (isWarning && !dodged) {
+          // Wing flaps, faster as its launch nears.
+          game.danger.offer(
+            this,
+            DangerWarning.wingFlap,
+            kPigeonWarnTime - _warn,
+            pan: dangerPan(x0),
+          );
+        }
         _updateDuckSign(dt);
       }
     }
@@ -1037,7 +1100,7 @@ class Pigeon extends Entity with Hazard {
     if (age == null) {
       if (wanted) {
         _signAge = 0;
-        game.feedback.play(Sfx.duckNow);
+        game.feedback.play(Sfx.duckNow, pan: dangerPan(x0));
       }
       return;
     }

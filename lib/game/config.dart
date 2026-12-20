@@ -447,6 +447,16 @@ const double kPowerUpWarnGap = 0.5;
 /// copies at once only sound louder and phasey.
 const double kSameSoundGap = 0.08;
 
+/// Danger sounds (settings-and-sound spec): hazards are panned from
+/// -[kDangerPan] (left column) to +[kDangerPan] (right column); at most
+/// [kDangerWarningVoices] warnings are heard at once, the closest; a
+/// falling whistle slides down to [kWhistleLowPitch] of its pitch at
+/// impact; a dark neon sign hums at [kNeonHumDarkVolume] of its lit hum.
+const double kDangerPan = 0.6;
+const int kDangerWarningVoices = 2;
+const double kWhistleLowPitch = 0.55;
+const double kNeonHumDarkVolume = 0.45;
+
 /// Jingles (zone, milestone, mission, trophy...) that arrive together play
 /// one after another, this many seconds apart, the most important first.
 const double kJingleGap = 0.15;

@@ -32,6 +32,7 @@ import 'components/pop_text.dart';
 import 'components/sky.dart';
 import 'config.dart';
 import 'course.dart';
+import 'danger_sounds.dart';
 import 'fall_cause.dart';
 import 'game_events.dart';
 import 'missions.dart';
@@ -254,6 +255,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   final GameFeedback feedback;
   final OnlineLeaderboard online;
   final RewardedAds ads;
+
+  /// The hazards' warnings: offered by each hazard as it updates, heard
+  /// at the end of the frame.
+  late final danger = DangerSounds(feedback);
 
   /// The Supporter Pack, for the shop and Settings; null without a store.
   final SupporterPack? pack;
@@ -866,6 +871,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     feedback.muffleMusic(true);
     // The engine stops: no frame will turn the hums off.
     _syncLoops();
+    _syncDanger();
     pauseEngine();
   }
 
@@ -1180,7 +1186,14 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _updateCamera(realDt);
     _syncLoops();
     super.update(gameDt);
+    // After the hazards, so a warning is heard the frame it is offered.
+    _syncDanger();
   }
+
+  /// The hazards' warnings are heard only while the climb moves, and not
+  /// in the rocket (it smashes them).
+  void _syncDanger() =>
+      danger.endFrame(elapsed, heard: isPlaying && !isBoosting);
 
   /// The rocket and magnet hum while they last, in a climb that moves; the
   /// rocket's pitch follows the climb's speed.
@@ -1635,7 +1648,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       return false;
     }
     _activeGust = gust;
-    feedback.play(Sfx.gust);
+    // From the side it blows from.
+    feedback.play(Sfx.gust, pan: -gust.pushDir * kDangerPan);
     return true;
   }
 
@@ -1645,18 +1659,25 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void gustBlows(Gust gust) {
     final into = -gust.pushDir;
     final target = player.lane + gust.pushDir;
+    final holdPan = dangerPan(player.centerX);
     if (gust.held) {
       pops.show('STEADY!');
-      feedback.haptic(HapticLevel.light);
+      feedback
+        ..play(Sfx.gustHold, pan: holdPan)
+        ..haptic(HapticLevel.light);
     } else if (target < 0 ||
         target >= kLaneCount ||
         !_pushIsSafe(target, distance)) {
       player.leanInto(into);
+      feedback.play(Sfx.gustHold, pan: holdPan);
     } else {
       effects.puff(player.centerX, distance);
       player.pushLane(gust.pushDir);
       _lastPushAt = elapsed;
-      feedback.haptic(HapticLevel.medium);
+      feedback
+        // Toward where it pushes.
+        ..play(Sfx.gustPush, pan: gust.pushDir * kDangerPan)
+        ..haptic(HapticLevel.medium);
     }
     _gustRiddenAt = elapsed + kGustBlameTime;
   }

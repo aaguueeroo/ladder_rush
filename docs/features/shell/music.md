@@ -46,7 +46,7 @@ Original music composed and synthesized by our own code (no licences, no samples
 - **Rocket:** while the rocket boost runs, the ROCKET arp layer joins (fades in 1 beat, out over 1 bar after).
 - **Fall:** the hit's slow motion is a tape stop: the climb music slows from its speed to 40% and closes to 700 Hz over 400 ms, then stops.
 - **Second Wind:** a 4 s tension loop (A minor, a heartbeat bass, a ticking woodblock on each second) plays at the climb's speed while the dialog is open; CONTINUE resumes the climb music where it stopped, at its speed, its filter opening over 300 ms; giving up goes to the game-over sting.
-- **Danger and the climb music:** while a hazard warning plays (`pigeon_warn`, `pot_warn`, `gust`, `duck_now`, `buzz`, `tired`) the music bus dips 3 dB in 30 ms and recovers over 400 ms.
+- **Danger and the climb music:** while a danger sound plays (every notice, warning and now of [[settings-and-sound]]'s Danger sounds but the cradle's and the neon sign's hums, and `tired`) the music bus dips 3 dB in 30 ms and recovers over 400 ms.
 - **Ducking:** while a reward fanfare-like sound effect plays (`rank_up`, `reward`, `mission`, `trophy`, `new_best`) the music bus dips 4 dB in 30 ms and recovers over 400 ms. Coins never duck it.
 
 **Rules**
