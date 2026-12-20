@@ -543,6 +543,342 @@ void main() {
       expect(sounds.busVolumes[AudioBus.music], 0);
     });
 
+    test('hazard warnings dip the music, together with the reward duck; '
+        'after a video it fades back', () {
+      sounds.length = 1;
+      feedback.play(Sfx.pigeonWarn);
+      time.runDue(until: 0.5);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kDangerDipDb), 1e-9),
+      );
+      feedback.play(Sfx.reward);
+      time.runDue(until: 0.6);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kDangerDipDb + kDuckDb), 1e-9),
+      );
+      // The warning ends first; the duck holds until the reward does.
+      time.runDue(until: 1.05);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kDuckDb), 1e-9),
+      );
+      time.runDue();
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+      expect(sounds.busFades[AudioBus.music], kDuckRelease);
+
+      feedback.muted = true;
+      expect(sounds.busVolumes[AudioBus.music], 0);
+      expect(sounds.busFades[AudioBus.music], Duration.zero);
+      feedback.muted = false;
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+      expect(sounds.busFades[AudioBus.music], kVideoFadeBack);
+    });
+
+    test('the climb music grows with the milestones and zones, and never '
+        'loses a layer on the way up', () {
+      int layers(ClimbMix m) => Stem.values.where(m.hears).length;
+      final building = [
+        for (var m = 0; m <= 3; m++) ClimbMix.building(0, milestones: m),
+        ClimbMix.building(0, milestones: 3, lastStretch: true),
+      ];
+      final zones = [for (var z = 0; z < kZones.length; z++) ClimbMix.zone(z)];
+      for (final climb in [building, zones]) {
+        for (var i = 1; i < climb.length; i++) {
+          final before = climb[i - 1], after = climb[i];
+          expect(layers(after), greaterThanOrEqualTo(layers(before)));
+          expect(Stem.values.where(before.hears).every(after.hears), isTrue);
+          expect(after.speed, greaterThanOrEqualTo(before.speed));
+        }
+        // From drums and bass to every layer.
+        expect(layers(climb.first), 2);
+        expect(layers(climb.last), 5);
+      }
+      expect(layers(ClimbMix.building(4, milestones: 9)), 5);
+    });
+
+    group('the climb', () {
+      Duration secs(double s) =>
+          Duration(microseconds: (s * Duration.microsecondsPerSecond).round());
+
+      /// Starts the climb music at [mix] (after the menu's fade).
+      Future<void> climb(ClimbMix mix) async {
+        feedback.climbMusic(mix);
+        time.runDue();
+        await pumpEventQueue();
+      }
+
+      test('it starts once the menu has faded out, every stem at once at '
+          'its mix and speed; a milestone joins on the next bar line over a '
+          'bar, and a zone glides the speed from there', () async {
+        feedback.playMusic(Music.menu, fade: kMenuFadeIn);
+        await pumpEventQueue();
+        feedback.climbMusic(ClimbMix.building(2, milestones: 0));
+        expect(sounds.music.last, isNull);
+        time.runDue(until: 0.39);
+        await pumpEventQueue();
+        expect(sounds.stems, isNull);
+        time.runDue();
+        await pumpEventQueue();
+        expect(sounds.stems, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        expect(sounds.drumsCutoff, kDrumsMuffledHz);
+        final speed = sounds.speed;
+        expect(speed, closeTo(1.1225, 1e-4));
+
+        // Half way through bar 3: the next bar line is 1.5 s of music away.
+        sounds.stemsAt = 4.5;
+        final asked = time.now;
+        final bar = secs(kClimbBarSeconds / speed);
+        feedback
+          ..climbMusic(ClimbMix.building(2, milestones: 1))
+          // Asked again inside the bar: still one move, to the latest.
+          ..climbMusic(ClimbMix.building(2, milestones: 2));
+        time.runDue(until: asked + 1.5 / speed - 0.01);
+        expect(sounds.stemFades, isEmpty);
+        time.runDue(until: asked + 1.5 / speed + 0.01);
+        expect(sounds.stemFades, [
+          (stem: Stem.harmony, volume: 1.0, fade: bar),
+          (stem: Stem.lead, volume: 1.0, fade: bar),
+        ]);
+        expect(sounds.drumsCutoffs, [(hz: kDrumsOpenHz, fade: bar)]);
+        // A building climb keeps its speed.
+        expect(sounds.speeds, hasLength(1));
+
+        // A Weekly Climb's next zone: harmony and a glide, from the bar.
+        feedback.stopMusic();
+        sounds.speeds.clear();
+        await climb(ClimbMix.zone(0));
+        sounds.stemsAt = 31.0;
+        feedback.climbMusic(ClimbMix.zone(1));
+        time.runDue(until: time.now + 0.99);
+        expect(sounds.speeds, isEmpty);
+        time.runDue(until: time.now + 0.02);
+        expect(sounds.speeds, [
+          (speed: semitonePitch(1), fade: secs(kClimbBarSeconds)),
+        ]);
+        expect(sounds.stems![Stem.harmony.index], 1);
+      });
+
+      test(
+        'the rocket layer comes in over a beat and goes over a bar; the '
+        'last stretch lifts into the roof once, from the next beat',
+        () async {
+          await climb(ClimbMix.building(4, milestones: 3));
+          final speed = sounds.speed;
+          final beat = kClimbBarSeconds / 4 / speed;
+          feedback.rocketMusic(true);
+          expect(sounds.stemFades.last, (
+            stem: Stem.rocket,
+            volume: 1.0,
+            fade: secs(beat),
+          ));
+          feedback.rocketMusic(false);
+          expect(sounds.stemFades.last, (
+            stem: Stem.rocket,
+            volume: 0.0,
+            fade: secs(kClimbBarSeconds / speed),
+          ));
+
+          // On beat 3 of bar 5 (from 1): beat 4 is 0.3 s of music away.
+          sounds.stemFades.clear();
+          sounds.stemsAt = 9.2;
+          final asked = time.now;
+          feedback.climbMusic(
+            ClimbMix.building(4, milestones: 3, lastStretch: true),
+          );
+          final riserIn = asked + 0.3 / speed;
+          time.runDue(until: riserIn - 0.01);
+          expect(sounds.stemFades, isEmpty);
+          time.runDue(until: riserIn + 0.01);
+          // The wind from beat 4, and the rocket's bells swelling over a bar.
+          expect(sounds.stemFades, [
+            (stem: Stem.riserOnBeat4, volume: 1.0, fade: secs(beat / 8)),
+            (
+              stem: Stem.rocket,
+              volume: 1.0,
+              fade: secs(kClimbBarSeconds / speed),
+            ),
+          ]);
+          // The drums open fully on the bar line.
+          time.runDue(until: asked + 0.8 / speed + 0.01);
+          expect(sounds.drumsCutoff, kMusicOpenHz);
+          // The rocket ending meanwhile leaves the riser's bells.
+          feedback.rocketMusic(false);
+          expect(sounds.stems![Stem.rocket.index], 1);
+          time.runDue(until: riserIn + 4 * beat - 0.01);
+          expect(sounds.stems![Stem.riserOnBeat4.index], 1);
+          time.runDue(until: riserIn + 4 * beat + 0.01);
+          expect(sounds.stems![Stem.riserOnBeat4.index], 0);
+          expect(sounds.stems![Stem.rocket.index], 0);
+          // Once.
+          final fades = sounds.stemFades.length;
+          feedback.climbMusic(
+            ClimbMix.building(4, milestones: 3, lastStretch: true),
+          );
+          time.runDue();
+          expect(sounds.stemFades, hasLength(fades));
+        },
+      );
+
+      test('a fall is a tape stop that holds the stems; Second Wind plays '
+          'its loop at the climb\'s speed; CONTINUE goes on where they '
+          'stopped, opening; giving up plays the sting', () async {
+        await climb(ClimbMix.zone(3));
+        final speed = sounds.speed;
+        feedback.fallMusic();
+        expect(sounds.speeds.last, (
+          speed: speed * kTapeStopSpeed,
+          fade: kTapeStopTime,
+        ));
+        expect(sounds.musicCutoffs.last, (
+          hz: kTapeStopHz,
+          fade: kTapeStopTime,
+        ));
+        final fell = time.now;
+        time.runDue(until: fell + 0.39);
+        expect(sounds.stemsHeld, isFalse);
+        time.runDue(until: fell + 0.41);
+        expect(sounds.stemsHeld, isTrue);
+        expect(sounds.speed, speed);
+
+        feedback.secondWindMusic();
+        await pumpEventQueue();
+        expect(sounds.music.last, (
+          file: secondWindMusicFile,
+          loop: true,
+          fade: Duration.zero,
+        ));
+        expect(sounds.musicCutoff, kMusicOpenHz);
+        expect(sounds.speed, speed);
+
+        final cutoffs = sounds.musicCutoffs.length;
+        feedback.continueMusic();
+        expect(sounds.music.last, isNull);
+        expect(sounds.stemsHeld, isFalse);
+        expect(sounds.stems, isNotNull);
+        expect(sounds.musicCutoffs.skip(cutoffs), [
+          (hz: kTapeStopHz, fade: Duration.zero),
+          (hz: kMusicOpenHz, fade: kContinueOpenTime),
+        ]);
+
+        // The next fall, and no thanks.
+        feedback
+          ..fallMusic()
+          ..secondWindMusic()
+          ..playMusic(Music.gameOver);
+        await pumpEventQueue();
+        expect(sounds.music.last?.file, Music.gameOver.file);
+        expect(sounds.stems, isNull);
+        expect(sounds.speed, 1);
+        expect(sounds.musicCutoff, kMusicOpenHz);
+      });
+
+      test(
+        'a move due at the bar line waits out a fall: CONTINUE makes it '
+        'from the next bar line; the climb ending puts the speed back',
+        () async {
+          await climb(ClimbMix.zone(1));
+          final speed = sounds.speed;
+          sounds
+            ..stemsAt = 1.0
+            ..speeds.clear()
+            ..stemFades.clear();
+          feedback
+            ..climbMusic(ClimbMix.zone(2))
+            ..fallMusic();
+          time.runDue(until: time.now + 0.6);
+          // Only the tape stop and its end: nothing reversed it.
+          expect(sounds.speeds, [
+            (speed: speed * kTapeStopSpeed, fade: kTapeStopTime),
+            (speed: speed, fade: Duration.zero),
+          ]);
+          expect(sounds.stemFades, isEmpty);
+
+          sounds.stemsAt = 3.5;
+          feedback.continueMusic();
+          final asked = time.now;
+          time.runDue(until: asked + 0.5 / speed - 0.01);
+          expect(sounds.stemFades, isEmpty);
+          time.runDue(until: asked + 0.5 / speed + 0.01);
+          expect(sounds.stemFades.single.stem, Stem.lead);
+          expect(sounds.speeds.last.speed, ClimbMix.zone(2).speed);
+
+          // Ending inside a tape stop: the bus is back at 1.
+          feedback.fallMusic();
+          feedback.stopMusic();
+          expect(sounds.speed, 1);
+        },
+      );
+
+      test('a fall or a video drops a riser that is due or playing; it '
+          'comes on the next beat after them', () async {
+        final last = ClimbMix.building(0, milestones: 3, lastStretch: true);
+        await climb(ClimbMix.building(0, milestones: 3));
+        sounds.stemsAt = 9;
+        feedback.climbMusic(last);
+        // Due (beat 4, at 9.5 s), then a video: its timer is dropped.
+        time.runDue(until: time.now + 0.2);
+        feedback.muted = true;
+        time.runDue(until: time.now + 20);
+        expect(sounds.stems![Stem.riserOnBeat4.index], 0);
+        // Queued again from where the stems are: beat 2, 0.4 s away.
+        sounds.stemsAt = 14.1;
+        feedback.muted = false;
+        final back = time.now;
+        time.runDue(until: back + 0.39);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 0);
+        time.runDue(until: back + 0.41);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 1);
+
+        // Playing, then a fall: silent at once, and waits for CONTINUE.
+        feedback.fallMusic();
+        expect(sounds.stems![Stem.riserOnBeat2.index], 0);
+        expect(sounds.stems![Stem.rocket.index], 0);
+        expect(sounds.stemFades.last.fade, Duration.zero);
+        time.runDue(until: time.now + 20);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 0);
+        sounds.stemsAt = 0;
+        feedback.continueMusic();
+        final on = time.now;
+        time.runDue(until: on + 0.51);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 1);
+      });
+
+      test(
+        'a roof with the music unheard still ends the climb music',
+        () async {
+          await climb(ClimbMix.building(0, milestones: 3));
+          settings.value = const GameSettings(music: false);
+          feedback.fanfare();
+          time.runDue();
+          expect(sounds.stems, isNull);
+          expect(sounds.played.last.file, Sfx.newBest.file);
+        },
+      );
+
+      test('a climb that falls before its music starts waits for CONTINUE; '
+          'stems that failed to start are tried again on wake', () async {
+        feedback
+          ..climbMusic(ClimbMix.zone(0))
+          ..fallMusic();
+        time.runDue();
+        await pumpEventQueue();
+        expect(sounds.stems, isNull);
+        feedback.continueMusic();
+        await pumpEventQueue();
+        expect(sounds.stems, isNotNull);
+
+        feedback.stopMusic();
+        sounds.stemsFail = true;
+        await climb(ClimbMix.zone(0));
+        expect(sounds.stems, isNull);
+        sounds.stemsFail = false;
+        await feedback.wake();
+        expect(sounds.stems, isNotNull);
+      });
+    });
+
     test('the fanfare is music while Music is on, the new-best jingle while '
         'it is off', () async {
       await pumpEventQueue();

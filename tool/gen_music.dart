@@ -18,7 +18,8 @@
 // - Loops are rendered three times in a row: the second pass is kept (the
 //   first one's tails wrap into its start) and the third proves the seam:
 //   pass two and three must match.
-// - Each cue gets one gain so its full mix peaks at [_peakDb].
+// - Each cue gets one gain so its full mix peaks at [_peakDb]; the run's
+//   stems share one, so all of them together peak there.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -29,6 +30,11 @@ const _rate = kSampleRate;
 const _outDir = 'assets/music';
 const _peakDb = -3.0;
 const _oggQuality = 3;
+
+/// The climb's stems: mono and many, so lighter; the quiet layers (the
+/// arpeggios, the riser), 26 dB and more under the mix, lighter still.
+const _stemQuality = 2;
+const _quietStemQuality = 1;
 const _budgetBytes = 2 * 1024 * 1024;
 
 /// The sound effects the music is compared with: its "moments".
@@ -45,17 +51,30 @@ void main() {
     '${'samples'.padLeft(8)} ${'peak'.padLeft(6)} ${'RMS'.padLeft(6)} '
     '${'vs sfx'.padLeft(7)} ${'size'.padLeft(8)}  seam',
   );
+  String row(String name, List<Float64List> channels, String size) {
+    final mix = channels.length == 1 ? channels[0] : _sum(channels);
+    final rms = rmsDb(mix);
+    return '${name.padRight(16)} ${'${channels.length}'.padLeft(2)} '
+        '${'${(mix.length / _rate).toStringAsFixed(3)}s'.padLeft(7)} '
+        '${'${mix.length}'.padLeft(8)} '
+        '${peakDb(mix).toStringAsFixed(1).padLeft(6)} '
+        '${rms.toStringAsFixed(1).padLeft(6)} '
+        '${(rms - reference).toStringAsFixed(1).padLeft(7)} '
+        '${size.padLeft(8)}  ';
+  }
+
   var total = 0;
   try {
+    final rendered = _gained([for (final c in _cues) c.render()]);
     for (final (i, cue) in _cues.indexed) {
-      final r = cue.render();
+      final r = rendered[i];
       final wav = File('${tmp.path}/${cue.name}.wav')
         ..writeAsBytesSync(wavBytes(r.channels));
       final ogg = File('${out.path}/${cue.name}.ogg');
       _run(encoder, [
         '--quiet',
         '-q',
-        '$_oggQuality',
+        '${cue.quality}',
         '--serial',
         '${1000 + i}',
         '-o',
@@ -67,18 +86,17 @@ void main() {
       final back = wavSamples(decoded.readAsBytesSync());
       final size = ogg.lengthSync();
       total += size;
-      final mix = r.channels.length == 1 ? r.channels[0] : _sum(r.channels);
-      final rms = rmsDb(mix);
       stdout.writeln(
-        '${cue.name.padRight(16)} ${'${r.channels.length}'.padLeft(2)} '
-        '${'${(r.frames / _rate).toStringAsFixed(3)}s'.padLeft(7)} '
-        '${'${r.frames}'.padLeft(8)} '
-        '${peakDb(mix).toStringAsFixed(1).padLeft(6)} '
-        '${rms.toStringAsFixed(1).padLeft(6)} '
-        '${(rms - reference).toStringAsFixed(1).padLeft(7)} '
-        '${'${(size / 1024).toStringAsFixed(0)} KB'.padLeft(8)}  '
-        '${cue.loop ? _seamReport(r, back) : _lengthReport(r, back)}',
+        row(cue.name, r.channels, '${(size / 1024).toStringAsFixed(0)} KB') +
+            (cue.loop
+                ? _seamReport(r, back, periodic: cue.wraps)
+                : _lengthReport(r, back)),
       );
+    }
+    // Each group's stems as the game plays them all at once.
+    for (final group in {for (final c in _cues) ?c.group}) {
+      final mix = _groupMix(rendered, group);
+      stdout.writeln('${row('$group (mix)', [mix], '')}stems in the mix');
     }
   } finally {
     tmp.deleteSync(recursive: true);
@@ -91,6 +109,37 @@ void main() {
     '"vs sfx": RMS against ${_sfxReference.split('/').last}.',
   );
   if (!ok) exitCode = 1;
+}
+
+/// Each cue with its gain: its own mix peaks at [_peakDb], or a stem's
+/// group's mix does ([_Cue.inMix] stems summed; one gain for the group).
+List<_Rendered> _gained(List<_Rendered> raw) {
+  final gains = <String?, double>{};
+  return [
+    for (final (i, cue) in _cues.indexed)
+      () {
+        final group = cue.group;
+        final gain = group == null
+            ? fromDb(_peakDb - peakDb(_loudest(raw[i].channels)))
+            : gains[group] ??= fromDb(_peakDb - peakDb(_groupMix(raw, group)));
+        return raw[i].scaled(gain);
+      }(),
+  ];
+}
+
+/// The [_Cue.inMix] stems of [group] summed: they all have one length.
+Float64List _groupMix(List<_Rendered> rendered, String group) {
+  final stems = [
+    for (final (i, c) in _cues.indexed)
+      if (c.group == group && c.inMix) rendered[i].channels[0],
+  ];
+  final n = stems.first.length;
+  if (stems.any((s) => s.length != n)) {
+    throw StateError('The $group stems are not one length');
+  }
+  return Float64List.fromList([
+    for (var j = 0; j < n; j++) stems.fold(0.0, (s, c) => s + c[j]),
+  ]);
 }
 
 String _tool(String name) {
@@ -118,7 +167,11 @@ Float64List _sum(List<Float64List> channels) => Float64List.fromList([
 /// the jump from the last sample to the first against the largest step
 /// inside, before and after Ogg, and whether the Ogg decodes to exactly
 /// the loop's length.
-String _seamReport(_Rendered r, List<Float64List> back) {
+String _seamReport(
+  _Rendered r,
+  List<Float64List> back, {
+  required bool periodic,
+}) {
   final jump = _seamJump(r.channels);
   final decodedJump = _seamJump(back);
   final step = _largestStep(r.channels);
@@ -131,7 +184,7 @@ String _seamReport(_Rendered r, List<Float64List> back) {
     _errorDb(r.channels, back, n - edge, n),
   );
   final overall = _errorDb(r.channels, back, 0, n);
-  return 'periodic ${toDb(r.periodError).toStringAsFixed(0)} dB, '
+  return '${periodic ? 'periodic ${toDb(r.periodError).toStringAsFixed(0)} dB' : 'one pass, ends faded'}, '
       'ogg error at the seam ${atSeam.toStringAsFixed(0)} dB '
       '(overall ${overall.toStringAsFixed(0)} dB), '
       'jump ${toDb(jump).toStringAsFixed(0)} dB '
@@ -337,6 +390,180 @@ final _cues = [
       _Part('CRASH_CYM', db: -8, hits: _grid(2, (b) => b == 1 ? 'x' : '.')),
     ],
   ),
+  // The climb: one loop in stems the game mixes (see the music spec).
+  _runStem('run_drums', [
+    _Part('KICK', hits: _grid(16, (_) => 'x......x..x.....')),
+    _Part(
+      'SNARE',
+      send: 0.10,
+      hits: _grid(16, (b) => _isFill(b) ? '.' : '....x....g..x..g'),
+    ),
+    _Part(
+      'SNARE',
+      send: 0.10,
+      hits: _grid(
+        16,
+        (b) => _isFill(b) ? '....x.......xxxx' : '.',
+        // The fill's last four rise from -10 to -3 dB.
+        stepDb: (s) => const {12: -10.0, 13: -8.0, 14: -6.0, 15: -3.0}[s] ?? 0,
+      ),
+    ),
+    _Part(
+      'HAT_C',
+      hits: _grid(
+        16,
+        (b) => _isFill(b) ? 'xxxxxxxxxxxx....' : 'xxxxxxxxxxxxxx..',
+        stepDb: (s) => s.isEven ? -12 : -18,
+      ),
+    ),
+    _Part(
+      'HAT_O',
+      db: -12,
+      hits: _grid(16, (b) => _isFill(b) ? '.' : '..............x.'),
+    ),
+  ]),
+  _runStem('run_bass', [
+    _Part(
+      'BASS',
+      db: -2,
+      hits: _bars(16, (b) => b % 4 == 3 ? _bassB2 : _bassB1, chord: _runChord),
+    ),
+  ]),
+  _runStem('run_harmony', [
+    _Part(
+      'STAB',
+      db: -8,
+      send: 0.15,
+      hits: _bars(
+        16,
+        (_) => '-:2 [v]:1 -:3 [v]:1 -:3 [v]:2 -:2 [v]:1 -:1',
+        chord: _runChord,
+      ),
+    ),
+    _Part(
+      'PAD',
+      db: -16,
+      send: 0.30,
+      hits: _bars(16, (_) => '[pad]:16', chord: _runChord),
+    ),
+  ]),
+  _runStem('run_lead', [
+    _Part('LEAD', db: -4, send: 0.20, hits: _bars(16, (b) => _runLead[b])),
+  ]),
+  _runStem('run_arp', quality: _quietStemQuality, [
+    _Part(
+      'FM_BELL',
+      db: -14,
+      send: 0.35,
+      hits: _bars(16, (_) => _arp, chord: _runChord),
+    ),
+  ]),
+  _runStem('run_rocket', inMix: false, quality: _quietStemQuality, [
+    _Part(
+      'FM_BELL_BRIGHT',
+      db: -10,
+      send: 0.25,
+      // Each beat's first note on top, the others 4 dB under.
+      hits: _accented(
+        _bars(16, (_) => _rocketArp, chord: _runChord),
+        (step) => step % 4 == 0 ? 0 : -4,
+      ),
+    ),
+  ]),
+  // The lift into the roof: one bar of wind sweeping up, from each beat
+  // of the bar (the bells come from the rocket layer, on the bar's chord).
+  // The game fades in the one that starts on the beat after the last
+  // stretch begins, so it is heard on every building.
+  for (var beat = 1; beat <= 4; beat++)
+    _runStem(
+      'run_riser_$beat',
+      steps: 16,
+      inMix: false,
+      quality: _quietStemQuality,
+      [
+        _Part(
+          'NOISE_SWEEP',
+          // Dry: a 2 s loop is too short for the reverb's tail to settle.
+          db: -2,
+          hits: _line('${beat == 1 ? '' : '-:${(beat - 1) * 4} '}C4:16'),
+        ),
+      ],
+    ),
+  _Cue(
+    'second_wind',
+    bpm: 120,
+    steps: 2 * 16,
+    loop: true,
+    reverb: const _Reverb(feedback: 0.77),
+    parts: [
+      _Part(
+        'WOOD',
+        db: -8,
+        send: 0.10,
+        hits: _bars(2, (_) => 'A5:4 E5:4 A5:4 E5:4'),
+      ),
+      _Part(
+        'PULSE_BASS',
+        // A heartbeat: the first of each pair -4 dB, the second -10 dB.
+        hits: _accented(
+          _bars(
+            2,
+            (b) => [
+              'A2:1 -:1 A2:1 -:5 A2:1 -:1 A2:1 -:5',
+              'E2:1 -:1 E2:1 -:5 E2:1 -:1 E2:1 -:5',
+            ][b],
+          ),
+          (step) => step % 8 == 0 ? -4 : -10,
+        ),
+      ),
+      _Part(
+        'PAD_TREM',
+        db: -14,
+        send: 0.30,
+        hits: _bars(2, (b) => ['[A3 C4 E4]:16', '[G#3 B3 E4]:16'][b]),
+      ),
+    ],
+  ),
+];
+
+/// One of the climb's stems: C major, 120 BPM, 16 bars (32 s), swing 55%.
+_Cue _runStem(
+  String name,
+  List<_Part> parts, {
+  int steps = 16 * 16,
+  bool inMix = true,
+  bool wraps = true,
+  int quality = _stemQuality,
+}) => _Cue(
+  name,
+  bpm: 120,
+  steps: steps,
+  loop: true,
+  swing: 0.10,
+  reverb: const _Reverb(feedback: 0.77),
+  group: 'run',
+  inMix: inMix,
+  wraps: wraps,
+  quality: quality,
+  parts: parts,
+);
+
+_Chord _runChord(int b) => _chords[_runChords[b]]!;
+
+/// Bars 8 and 16 (from 0: 7 and 15) are the drum fills.
+bool _isFill(int b) => b % 8 == 7;
+
+const _bassB1 = "R:2 -:1 R:1 R':1 -:1 5:2 -:2 R:1 -:1 3:2 5:2";
+const _bassB2 = "R:2 -:1 R:1 R':1 -:1 5:2 3:1 5:1 R':2 5:1 3:1 R:2";
+
+/// The rocket's arpeggio, every bar.
+const _rocketArp =
+    'a:1 b:1 c:1 a+12:1 a:1 b:1 c:1 a+12:1 '
+    'a:1 b:1 c:1 a+12:1 a:1 b:1 c:1 a+12:1';
+
+/// [hits] with each one's level from its step (from the part's first).
+List<_Hit> _accented(List<_Hit> hits, double Function(int step) db) => [
+  for (final h in hits) _Hit(h.step, h.steps, h.notes, db: h.db + db(h.step)),
 ];
 
 // ============================================================ sequencer
@@ -499,6 +726,11 @@ class _Rendered {
   final double periodError;
 
   int get frames => channels[0].length;
+
+  _Rendered scaled(double gain) => _Rendered([
+    for (final c in channels)
+      Float64List.fromList([for (final v in c) v * gain]),
+  ], periodError * gain);
 }
 
 class _Cue {
@@ -512,6 +744,10 @@ class _Cue {
     this.stereo = false,
     this.swing = 0,
     this.tail = 0,
+    this.group,
+    this.inMix = true,
+    this.quality = _oggQuality,
+    this.wraps = true,
   });
 
   final String name;
@@ -530,6 +766,21 @@ class _Cue {
   /// Seconds after the last step, for releases and the reverb.
   final double tail;
 
+  /// Stems played together share one gain: their mix peaks at [_peakDb].
+  final String? group;
+
+  /// A stem counted in its group's mix (a layer that comes and goes, like
+  /// the rocket's, isn't).
+  final bool inMix;
+
+  /// oggenc's quality.
+  final int quality;
+
+  /// A loop whose end wraps into its start (rendered three times, the
+  /// second kept). One that doesn't is rendered once and ends faded: it is
+  /// heard one pass at a time, from its start.
+  final bool wraps;
+
   double get _stepSeconds => 60 / bpm / 4;
 
   /// When [step] (from 0, may run past one pass) starts, in samples.
@@ -538,7 +789,7 @@ class _Cue {
 
   _Rendered render() {
     final period = (steps * _stepSeconds * _rate).round();
-    final passes = loop ? 3 : 1;
+    final passes = loop && wraps ? 3 : 1;
     final frames = loop ? period * passes : period + (tail * _rate).round();
     final left = Float64List(frames), right = Float64List(frames);
     final send = Float64List(frames);
@@ -597,9 +848,9 @@ class _Cue {
       right[j] += wr[j];
     }
 
-    final from = loop ? period : 0;
-    final to = loop ? 2 * period : frames;
-    var channels = stereo
+    final from = loop && wraps ? period : 0;
+    final to = loop ? from + period : frames;
+    final channels = stereo
         ? [left.sublist(from, to), right.sublist(from, to)]
         : [
             Float64List.fromList([
@@ -607,13 +858,9 @@ class _Cue {
             ]),
           ];
     if (!loop) _fadeTail(channels);
-    final gain = fromDb(_peakDb - peakDb(_loudest(channels)));
-    channels = [
-      for (final c in channels)
-        Float64List.fromList([for (final v in c) v * gain]),
-    ];
+    if (loop && !wraps) _fadeEnd(channels);
     var error = 0.0;
-    if (loop) {
+    if (loop && wraps) {
       for (var j = 0; j < period; j++) {
         error = math.max(
           error,
@@ -624,7 +871,17 @@ class _Cue {
         );
       }
     }
-    return _Rendered(channels, error * gain);
+    return _Rendered(channels, error);
+  }
+
+  /// A loop that doesn't wrap ends on silence: its last 10 ms fade out.
+  void _fadeEnd(List<Float64List> channels) {
+    final n = (0.010 * _rate).round();
+    for (final c in channels) {
+      for (var j = 0; j < n; j++) {
+        c[c.length - 1 - j] *= j / n;
+      }
+    }
   }
 
   /// A one-shot ends on silence: the last half of its tail (at most 0.25 s)
@@ -709,7 +966,7 @@ class _Reverb {
 
 // ======================================================== patch sheet
 
-/// Every patch, by its name in the score. Some wait for the run's cues.
+/// Every patch, by its name in the score.
 final _patchSheet = {
   'KICK': _kick,
   'SNARE': _snare,
@@ -732,6 +989,7 @@ final _patchSheet = {
   'FM_BELL_BRIGHT': _fmBellBright,
   'MARIMBA': _marimba,
   'BRASS': _brass,
+  'NOISE_SWEEP': _noiseSweep,
 };
 
 /// Attack, decay, sustain level, release; times in ms. Attack is linear;
@@ -1175,4 +1433,22 @@ final _brass = _Patch([
     ],
     const _Adsr(40, 150, 0.8, 150),
   ),
+]);
+
+// ----------------------------------------------------------- effects
+
+/// The riser's wind: noise through a band-pass (Q 1.5) sweeping from
+/// 400 Hz to 8 kHz over the note, rising from -24 dB to 0 dB, and cut
+/// short at its end so the downbeat after it lands clean.
+final _noiseSweep = _Patch([
+  _Layer((_, n, rng) {
+    final bp = Biquad();
+    final out = Float64List(n);
+    for (var i = 0; i < n; i++) {
+      final t = i / n;
+      if (i % 16 == 0) bp.bandPass(_sweep(400, 8000, 1, t), 1.5);
+      out[i] = bp.run(rng.nextDouble() * 2 - 1) * fromDb(-24 + 24 * t);
+    }
+    return [out];
+  }, const _Adsr(1, 0, 1, 5)),
 ]);
