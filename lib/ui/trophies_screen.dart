@@ -291,6 +291,7 @@ Future<void> showTrophies(
   final route = FullScreenRoute<void>(
     builder: (_) => _TrophiesScreen(game: game, fresh: fresh),
     reduce: reduceMotionOf(context),
+    feedback: game.feedback,
   );
   final nav = Navigator.of(context);
   if (replace) nav.pop();
@@ -373,6 +374,7 @@ class _TrophiesScreenState extends State<_TrophiesScreen> {
           children: [
             RoundIconButton(
               icon: Icons.arrow_back_rounded,
+              sound: PressSound.back,
               semanticLabel: 'Back',
               onTap: () => Navigator.of(context).pop(),
             ),
@@ -729,7 +731,7 @@ class _TrophyCard extends StatelessWidget {
       container: true,
       excludeSemantics: true,
       label: label,
-      child: GestureDetector(
+      child: Pressable(
         onTap: () => showTrophyDetail(context, trophy, progress, facts),
         // The card's own size reaches its content, so it stays centred
         // whatever its neighbour in the row makes the height.
@@ -885,6 +887,7 @@ Future<void> showTrophyDetail(
         ChunkyButton(
           label: 'CLOSE',
           color: Palette.uiInk,
+          sound: PressSound.back,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],

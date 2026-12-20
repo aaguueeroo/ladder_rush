@@ -34,6 +34,10 @@ class FakeFeedback implements GameFeedback {
   final haptics = <HapticLevel>[];
   int coins = 0;
   int wakes = 0;
+  int countTicks = 0;
+
+  /// Each loop as last asked for: on or off.
+  final loops = <SfxLoop, bool>{};
 
   @override
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) =>
@@ -44,6 +48,13 @@ class FakeFeedback implements GameFeedback {
 
   @override
   void coin() => coins++;
+
+  @override
+  void loop(SfxLoop loop, {required bool on, double pitch = 1}) =>
+      loops[loop] = on;
+
+  @override
+  void countTick(double progress) => countTicks++;
 
   @override
   void playMusic(String file, {Duration fade = Duration.zero}) {}
@@ -62,12 +73,24 @@ class FakeFeedback implements GameFeedback {
 }
 
 /// One sound a [FakeSoundPlayer] played.
-typedef PlayedSound = ({String file, AudioBus bus, double pitch});
+/// [at] is the time [FakeSoundPlayer.clock] gave when it started.
+typedef PlayedSound = ({String file, AudioBus bus, double pitch, double at});
 
 /// Records what a [FeedbackService] sends to the engine.
 class FakeSoundPlayer implements SoundPlayer {
+  FakeSoundPlayer({this.clock});
+
+  /// Stamps each [played] sound; 0 without one.
+  final double Function()? clock;
+
   final played = <PlayedSound>[];
   final busVolumes = <AudioBus, double>{};
+
+  /// Every file lasts this long.
+  double length = 0.1;
+
+  /// The sound effect loops playing, with their pitch.
+  final sfxLoops = <String, double>{};
 
   @override
   Future<void> load(List<String> files) async {}
@@ -79,7 +102,20 @@ class FakeSoundPlayer implements SoundPlayer {
     double pitch = 1,
     double volume = 1,
     double pan = 0,
-  }) => played.add((file: file, bus: bus, pitch: pitch));
+  }) =>
+      played.add((file: file, bus: bus, pitch: pitch, at: clock?.call() ?? 0));
+
+  @override
+  double lengthOf(String file) => length;
+
+  @override
+  void startSfxLoop(String file, {double pitch = 1}) => sfxLoops[file] = pitch;
+
+  @override
+  void setSfxLoopPitch(String file, double pitch) => sfxLoops[file] = pitch;
+
+  @override
+  void stopSfxLoop(String file) => sfxLoops.remove(file);
 
   @override
   Future<void> playLoop(String file, {Duration fade = Duration.zero}) async {}

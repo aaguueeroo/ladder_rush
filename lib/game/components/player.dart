@@ -8,6 +8,7 @@ import '../config.dart';
 import '../parkour_rush_game.dart';
 import '../palette.dart';
 import '../shop.dart';
+import '../../services/feedback.dart';
 import 'climber_art.dart';
 
 /// The climber. Game logic lives in [tick] (only called while playing);
@@ -84,6 +85,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
 
   bool get isAirborne => jumpTime > 0 || boostTime > 0;
   bool get isDucking => duckTime > 0;
+
+  /// Between columns: a leap or a gust's push.
+  bool get isSliding => laneVisual != lane;
 
   double get centerX => laneX(laneVisual);
 
@@ -233,9 +237,13 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     if (jumpTime > 0) {
       // Over a long gap the jump comes up to the top of its arc and holds
       // there.
-      jumpTime = holdJump
-          ? math.max(kJumpTime / 2, jumpTime - dt)
-          : math.max(0, jumpTime - dt);
+      const top = kJumpTime / 2;
+      jumpTime = !holdJump
+          ? math.max(0, jumpTime - dt)
+          : jumpTime < top
+          // Met late in its arc: it eases back up over about 100 ms.
+          ? math.min(top, jumpTime + dt * top / _riseTime)
+          : math.max(top, jumpTime - dt);
     }
     if (duckTime > 0) duckTime = math.max(0, duckTime - dt);
     if (boostTime > 0) boostTime = math.max(0, boostTime - dt);
@@ -249,8 +257,14 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
     super.update(dt);
     final playing = game.status.value == GameStatus.playing;
     if (playing) {
-      // Limbs cycle faster the faster we climb.
+      // Limbs cycle faster the faster we climb, a pat on the sill each
+      // hand-over-hand cycle (2 of phase), so the speed is heard; none in
+      // the air (a jump, the rocket).
+      final cycle = (_climbPhase / 2).floor();
       _climbPhase += dt * game.speed / 26;
+      if ((_climbPhase / 2).floor() != cycle && !isAirborne && !_dead) {
+        game.feedback.play(Sfx.climbTap);
+      }
     } else if (!_dead) {
       _climbPhase += dt * 1.5; // idle sway
     }
@@ -502,6 +516,9 @@ class Player extends PositionComponent with HasGameReference<ParkourRushGame> {
       _shinePaint,
     );
   }
+
+  /// A long jump met late in its arc rises back to the top in this time.
+  static const _riseTime = 0.1;
 
   /// Low grip: the hands shake ±1.5 at 12 Hz; not with reduce motion.
   double get _handShake => game.gripLow && !_dead && !game.reduceMotion

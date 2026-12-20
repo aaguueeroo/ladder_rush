@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -43,12 +44,17 @@ void main() {
     feedback
       ..coin()
       ..play(Sfx.crash)
-      ..play(Sfx.uiTap);
+      ..play(Sfx.uiPress);
     expect(sounds.played, [
-      (file: coinSoundFile, bus: AudioBus.sfx, pitch: 1.0),
-      (file: coinSoundFile, bus: AudioBus.sfx, pitch: semitonePitch(1)),
-      (file: 'crash', bus: AudioBus.sfx, pitch: 1.0),
-      (file: 'ui_tap', bus: AudioBus.ui, pitch: 1.0),
+      (file: coinSoundFile, bus: AudioBus.sfx, pitch: 1.0, at: 0.0),
+      (
+        file: coinSoundFile,
+        bus: AudioBus.sfx,
+        pitch: semitonePitch(1),
+        at: 0.0,
+      ),
+      (file: 'crash', bus: AudioBus.sfx, pitch: 1.0, at: 0.0),
+      (file: 'ui_press', bus: AudioBus.ui, pitch: 1.0, at: 0.0),
     ]);
     expect(semitonePitch(12), closeTo(2, 1e-9));
     expect(haptics, hasLength(1));
@@ -110,9 +116,216 @@ void main() {
     expect(attempts, 3);
   });
 
+  test('a varied sound never plays the same variant twice in a row, and '
+      'its pitch and volume vary a little', () {
+    final picker = VariantPicker(kSfxVariants, math.Random(3));
+    final picks = [for (var i = 0; i < 300; i++) picker.next()];
+    for (var i = 1; i < picks.length; i++) {
+      expect(picks[i], isNot(picks[i - 1]));
+    }
+    expect(picks.toSet(), {for (var v = 0; v < kSfxVariants; v++) v});
+
+    final sounds = FakeSoundPlayer();
+    var now = 0.0;
+    final feedback = FeedbackService(
+      settings: () => const GameSettings(),
+      sounds: sounds,
+      clock: () => now,
+      random: math.Random(5),
+    );
+    for (var i = 0; i < 40; i++) {
+      feedback.play(Sfx.leap);
+      now += 1;
+    }
+    final files = [for (final p in sounds.played) p.file];
+    expect(files.toSet(), Sfx.leap.files.toSet());
+    for (var i = 1; i < files.length; i++) {
+      expect(files[i], isNot(files[i - 1]));
+    }
+    final pitches = [for (final p in sounds.played) p.pitch];
+    expect(pitches.every((p) => (p - 1).abs() <= kSfxPitchJitter), isTrue);
+    expect(pitches.toSet().length, greaterThan(1));
+  });
+
+  test('when voices run short, ambience and movement are dropped first; '
+      'danger and rewards always play', () {
+    final budget = VoiceBudget(voices: 4, movement: 3, ambience: 2);
+    const long = 1.0;
+    expect(budget.admit(SfxPriority.movement, 0, long), isTrue);
+    expect(budget.admit(SfxPriority.movement, 0, long), isTrue);
+    expect(budget.admit(SfxPriority.ambience, 0, long), isFalse);
+    expect(budget.admit(SfxPriority.movement, 0, long), isTrue);
+    expect(budget.admit(SfxPriority.movement, 0, long), isFalse);
+    expect(budget.admit(SfxPriority.danger, 0, long), isTrue);
+    // Full: danger and rewards still play, in the place of a voice.
+    expect(budget.admit(SfxPriority.reward, 0, long), isTrue);
+    expect(budget.playing(0), 4);
+    // Once the voices end, movement plays again.
+    expect(budget.admit(SfxPriority.movement, 2, long), isTrue);
+  });
+
+  test('the service drops movement sounds when the voices are busy', () {
+    var now = 0.0;
+    final sounds = FakeSoundPlayer()..length = 10;
+    final feedback = FeedbackService(
+      settings: () => const GameSettings(),
+      sounds: sounds,
+      clock: () => now,
+    );
+    for (var i = 0; i < kSfxVoices; i++) {
+      feedback.play(Sfx.jump);
+      now += 0.1;
+    }
+    feedback.play(Sfx.crash);
+    final files = [for (final p in sounds.played) p.file];
+    expect(
+      files.where((f) => f.startsWith('jump_')),
+      hasLength(kMovementVoices),
+    );
+    expect(files.last, 'crash');
+  });
+
+  test('count-ups tick at most every kCountTickGap, higher as they count', () {
+    var now = 0.0;
+    final sounds = FakeSoundPlayer();
+    final feedback = FeedbackService(
+      settings: () => const GameSettings(),
+      sounds: sounds,
+      clock: () => now,
+    );
+    // A 1 s count-up at 120 frames a second.
+    for (var frame = 0; frame <= 120; frame++) {
+      now = frame / 120;
+      feedback.countTick(now);
+    }
+    final ticks = [
+      for (final p in sounds.played)
+        if (p.file == 'count_tick') p.pitch,
+    ];
+    expect(ticks.length, inInclusiveRange(25, 31));
+    for (var i = 1; i < ticks.length; i++) {
+      expect(ticks[i], greaterThan(ticks[i - 1]));
+    }
+    expect(ticks.last, closeTo(1 + kCountTickRise, 0.02));
+  });
+
+  test('loops start, follow their pitch, and stop with the setting or a '
+      'video', () {
+    var settings = const GameSettings();
+    final changed = ValueNotifier(0);
+    final sounds = FakeSoundPlayer();
+    final feedback = FeedbackService(
+      settings: () => settings,
+      settingsChanged: changed,
+      sounds: sounds,
+    );
+    feedback.loop(SfxLoop.rocket, on: true, pitch: 1);
+    feedback.loop(SfxLoop.rocket, on: true, pitch: 1.1);
+    expect(sounds.sfxLoops, {'rocket_loop': 1.1});
+
+    feedback.muted = true;
+    expect(sounds.sfxLoops, isEmpty);
+    feedback.loop(SfxLoop.rocket, on: true);
+    expect(sounds.sfxLoops, isEmpty);
+    feedback.muted = false;
+    expect(sounds.played, isEmpty, reason: 'the end of a video is silent');
+    feedback.loop(SfxLoop.rocket, on: true);
+    expect(sounds.sfxLoops, contains('rocket_loop'));
+
+    settings = const GameSettings(sfx: false);
+    changed.value++;
+    expect(sounds.sfxLoops, isEmpty);
+
+    // Turned on again: the press is its preview.
+    sounds.played.clear();
+    settings = const GameSettings();
+    changed.value++;
+    expect([for (final p in sounds.played) p.file], ['ui_press']);
+  });
+
   test('every sound file exists', () {
     for (final f in FeedbackService.allFiles) {
       expect(File('assets/audio/$f.wav').existsSync(), isTrue, reason: f);
     }
+  });
+
+  group('sounds that arrive together', () {
+    late double now;
+    late FakeSoundPlayer sounds;
+    late FeedbackService feedback;
+    late List<({double at, void Function() run})> due;
+
+    void runDue() {
+      due.sort((a, b) => a.at.compareTo(b.at));
+      while (due.isNotEmpty) {
+        final next = due.removeAt(0);
+        now = next.at;
+        next.run();
+        due.sort((a, b) => a.at.compareTo(b.at));
+      }
+    }
+
+    setUp(() {
+      now = 0;
+      due = [];
+      sounds = FakeSoundPlayer(clock: () => now);
+      feedback = FeedbackService(
+        settings: () => const GameSettings(),
+        sounds: sounds,
+        clock: () => now,
+        schedule: (seconds, run) => due.add((at: now + seconds, run: run)),
+      );
+    });
+
+    test('the same file never starts twice within kSameSoundGap', () {
+      feedback.play(Sfx.crash);
+      now = kSameSoundGap / 2;
+      feedback.play(Sfx.crash);
+      now = kSameSoundGap + 0.01;
+      feedback.play(Sfx.crash);
+      expect(sounds.played.map((p) => p.file), ['crash', 'crash']);
+    });
+
+    test('a power-up warning never plays twice within kPowerUpWarnGap', () {
+      feedback.play(Sfx.powerUpEnding);
+      now = 0.167;
+      feedback.play(Sfx.powerUpEnding);
+      now = kPowerUpWarnGap + 0.01;
+      feedback.play(Sfx.powerUpEnding);
+      expect(sounds.played, hasLength(2));
+    });
+
+    test('jingles of one moment play kJingleGap apart, the most important '
+        'first, and coins stay on the beat', () {
+      feedback.play(Sfx.milestone);
+      feedback.play(Sfx.trophy);
+      feedback.play(Sfx.trophy);
+      feedback.play(Sfx.mission);
+      feedback.coin();
+      expect(sounds.played.map((p) => p.file), ['coin']);
+      runDue();
+      expect(sounds.played.map((p) => p.file), [
+        'coin',
+        'trophy',
+        'trophy',
+        'mission',
+        'milestone',
+      ]);
+      final gaps = [
+        for (var i = 2; i < sounds.played.length; i++)
+          sounds.played[i].at - sounds.played[i - 1].at,
+      ];
+      expect(sounds.played[1].at, 0);
+      for (final gap in gaps) {
+        expect(gap, closeTo(kJingleGap, 1e-9));
+      }
+
+      // One that comes a little after still keeps the gap.
+      now += 0.05;
+      feedback.play(Sfx.zone);
+      runDue();
+      expect(sounds.played.last.file, 'zone');
+      expect(sounds.played.last.at, closeTo(4 * kJingleGap, 1e-9));
+    });
   });
 }

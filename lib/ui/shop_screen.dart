@@ -36,9 +36,13 @@ Future<void> showShop(
   return Navigator.of(context).push(
     FullScreenRoute(
       builder: (_) => _ShopScreen(game: game, showcase: showcase),
+      feedback: game.feedback,
     ),
   );
 }
+
+/// A tap on something too expensive: a soft boop, never a buzzer.
+void _cantAfford(ParkourRushGame game) => game.feedback.play(Sfx.cantAfford);
 
 enum _Tab { skills, gear, climbers }
 
@@ -110,6 +114,7 @@ class _ShopScreenState extends State<_ShopScreen> {
                   children: [
                     RoundIconButton(
                       icon: Icons.arrow_back_rounded,
+                      sound: PressSound.back,
                       semanticLabel: 'Back',
                       onTap: () => Navigator.of(context).pop(),
                     ),
@@ -346,6 +351,7 @@ class _SkillCardState extends State<_SkillCard> {
             textColor: Palette.uiInk,
             enabled: affordable,
             onPressed: _buy,
+            onDisabledTap: () => _cantAfford(widget.game),
           );
     return Semantics(
       button: price != null,
@@ -789,6 +795,7 @@ class _UpgradeCardState extends State<_UpgradeCard> {
             textColor: Palette.uiInk,
             enabled: affordable,
             onPressed: _buy,
+            onDisabledTap: () => _cantAfford(widget.game),
           );
     return Semantics(
       button: price != null,
@@ -1341,6 +1348,7 @@ class _ClimbersTabState extends State<_ClimbersTab> {
         semanticLabel: 'Need ${formatCount(short)} more coins',
         enabled: false,
         onPressed: null,
+        onDisabledTap: () => _cantAfford(widget.game),
       );
     }
     return ChunkyButton(
@@ -1474,7 +1482,7 @@ class _ClimberCard extends StatelessWidget {
       selected: focused,
       label: spoken,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: Pressable(
         onTap: onTap,
         child: Stack(
           clipBehavior: Clip.none,

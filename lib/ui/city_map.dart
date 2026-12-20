@@ -32,6 +32,7 @@ Future<bool> showCityMap(BuildContext context, ParkourRushGame game) async {
         animate: animate,
         welcome: welcome,
       ),
+      feedback: game.feedback,
     ),
   );
   return climb ?? false;
@@ -302,6 +303,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
       at(_Welcome.ribbon, () => fb.play(Sfx.zone));
       at(_Welcome.unlock, () => fb.play(Sfx.buy));
       at(_Welcome.drop + _Welcome.fall, () {
+        fb.play(Sfx.grab);
         setState(() => _selected = _map.current);
         if (!reduceMotionOf(context)) _pulse.forward(from: 0);
       });
@@ -312,7 +314,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
           ..haptic(HapticLevel.light);
       });
       at(_Clear.unlock, () => fb.play(Sfx.buy));
-      at(_Clear.walk, () => fb.play(Sfx.swipe));
+      at(_Clear.walk, () => fb.play(Sfx.leap));
       at(_Clear.land, () {
         setState(() => _selected = _map.current);
         if (!reduceMotionOf(context)) _pulse.forward(from: 0);
@@ -381,24 +383,31 @@ class _CityMapScreenState extends State<_CityMapScreen>
   }
 
   void _onSlot(int i) {
+    final fb = game.feedback;
     if (_playing) {
+      fb.play(Sfx.uiPress);
       _skip();
       return;
     }
     switch (_map.stateOf(i)) {
       case _State.current:
+        fb.play(Sfx.uiPrimary);
         _climb();
       case _State.cleared when i == _map.current:
+        fb.play(Sfx.uiPrimary);
         _climb();
       case _State.cleared:
+        fb.play(Sfx.uiPress);
         setState(() => _selected = i);
       case _State.locked:
+        fb.play(Sfx.cantAfford);
         _lockedTap(i);
     }
   }
 
   void _onSky() {
     if (_playing) {
+      game.feedback.play(Sfx.uiPress);
       _skip();
     } else {
       setState(() => _selected = _map.current);
@@ -482,6 +491,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
           RoundIconButton(
             icon: Icons.arrow_back_rounded,
             semanticLabel: 'Back',
+            sound: PressSound.back,
             onTap: () => Navigator.of(context).pop(false),
           ),
           Expanded(
@@ -866,6 +876,7 @@ class _CityMapScreenState extends State<_CityMapScreen>
         semanticLabel: 'Climb the ${_map.at(_map.current).name}',
         icon: Icons.play_arrow_rounded,
         big: true,
+        sound: PressSound.primary,
         onPressed: _climb,
       ),
     ),

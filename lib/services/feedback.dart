@@ -13,46 +13,126 @@ import '../game/progress.dart';
 /// The mixer's groups, each with its own volume, into one master limiter.
 enum AudioBus { music, sfx, ui }
 
+/// Who keeps a voice when too many sounds play at once: movement and
+/// ambience are dropped first (see [VoiceBudget]); danger and rewards
+/// always play.
+enum SfxPriority { danger, reward, movement, ambience }
+
 /// Every sound effect, by its file in `assets/audio/` (made by
-/// `tool/gen_sfx.dart`) and the bus it plays on. Coins have their own
-/// path: see [GameFeedback.coin].
+/// `tool/gen_sfx.dart`), its bus and its priority. A [varied] sound has
+/// [kSfxVariants] files (`leap_0`, `leap_1`...): each play picks another
+/// one, with a little random pitch and volume. Coins have their own path:
+/// see [GameFeedback.coin].
 enum Sfx {
-  swipe('swipe'),
-  jump('jump'),
-  duck('duck'),
+  leap('leap', priority: SfxPriority.movement, varied: true),
+  grab('grab', priority: SfxPriority.movement, varied: true),
+  jump('jump', priority: SfxPriority.movement, varied: true),
+  duck('duck', priority: SfxPriority.movement, varied: true),
+
+  /// A hand on a sill, once per hand-over-hand cycle.
+  climbTap('climb_tap', priority: SfxPriority.movement, varied: true),
   helmetGet('helmet_get'),
-  helmetBreak('helmet_break'),
+
+  /// The Glider's wing opening on a hit that would end the climb: the
+  /// leap's whoosh, never dropped for the voices.
+  glide('leap', priority: SfxPriority.danger, varied: true),
+  helmetBreak('helmet_break', priority: SfxPriority.danger),
   magnet('magnet'),
+  magnetEnd('magnet_end'),
   rocketStart('rocket_start'),
+  rocketEnd('rocket_end'),
+
+  /// A timed power-up ends in [kPowerUpWarnTime] s.
+  powerUpEnding(
+    'powerup_ending',
+    priority: SfxPriority.danger,
+    gap: kPowerUpWarnGap,
+  ),
   closeCall('close_call'),
-  pigeonWarn('pigeon_warn'),
+  pigeonWarn('pigeon_warn', priority: SfxPriority.danger),
 
   /// The pigeon's duck sign pops: duck now.
-  duckNow('duck_now'),
-  potWarn('pot_warn'),
-  crash('crash'),
-  newBest('new_best'),
-  zone('zone'),
-  milestone('milestone'),
-  mission('mission'),
-  rankUp('rank_up'),
-  buy('buy', AudioBus.ui),
-  uiTap('ui_tap', AudioBus.ui),
-  countdown('countdown'),
-  gust('gust'),
-  buzz('buzz'),
-  crackle('crackle'),
+  duckNow('duck_now', priority: SfxPriority.danger),
+  potWarn('pot_warn', priority: SfxPriority.danger),
+  gust('gust', priority: SfxPriority.danger),
 
-  /// The mission sound 1.2 times higher.
-  trophy('trophy'),
+  /// The neon sign lighting: it is deadly now.
+  buzz('buzz', priority: SfxPriority.danger),
+  crackle('crackle', priority: SfxPriority.ambience),
+  crash('crash', priority: SfxPriority.danger),
+
+  /// The slide whistle over the fall's slow motion.
+  fallWhistle('fall_whistle', priority: SfxPriority.danger),
+  countdown('countdown'),
+  go('go'),
+  secondWindTick('second_wind_tick'),
+  newBest('new_best', jingle: 0),
+  zone('zone', jingle: 3),
+  milestone('milestone', jingle: 6),
+  mission('mission', jingle: 5),
+
+  /// A perfect fourth above [mission].
+  trophy('trophy', jingle: 4),
+  rankUp('rank_up', bus: AudioBus.ui, jingle: 1),
 
   /// The grip drops below 20%.
-  tired('tired');
+  tired('tired', priority: SfxPriority.danger),
 
-  const Sfx(this.file, [this.bus = AudioBus.sfx]);
+  /// Daily reward claimed, rank-up coins, the Supporter Pack.
+  reward('reward', bus: AudioBus.ui, jingle: 2),
+  buy('buy', bus: AudioBus.ui),
+  cantAfford('cant_afford', bus: AudioBus.ui),
+
+  /// Use [GameFeedback.countTick], which throttles it (each tick higher,
+  /// so no minimum gap).
+  countTick('count_tick', bus: AudioBus.ui, gap: 0),
+  chaChing('cha_ching', bus: AudioBus.ui),
+
+  /// Finger down on a button, toggle or row.
+  uiPress('ui_press', bus: AudioBus.ui),
+
+  /// Finger down on the main button of a screen.
+  uiPrimary('ui_primary', bus: AudioBus.ui),
+
+  /// Finger down on close, back or a scrim.
+  uiBack('ui_back', bus: AudioBus.ui),
+  sheetOpen('sheet_open', bus: AudioBus.ui),
+  sheetClose('sheet_close', bus: AudioBus.ui);
+
+  const Sfx(
+    this.file, {
+    this.bus = AudioBus.sfx,
+    this.priority = SfxPriority.reward,
+    this.varied = false,
+    this.gap = kSameSoundGap,
+    this.jingle,
+  });
 
   final String file;
   final AudioBus bus;
+  final SfxPriority priority;
+  final bool varied;
+
+  /// One file never starts twice within this many seconds.
+  final double gap;
+
+  /// A jingle's rank, 0 first: jingles arriving together are spaced
+  /// [kJingleGap] apart in this order. Null: plays at once.
+  final int? jingle;
+
+  /// Its files: one, or [kSfxVariants] for a [varied] sound.
+  List<String> get files =>
+      varied ? [for (var i = 0; i < kSfxVariants; i++) '${file}_$i'] : [file];
+}
+
+/// Sound effects that loop while something lasts, on the sfx bus.
+enum SfxLoop {
+  rocket('rocket_loop'),
+  magnet('magnet_loop');
+
+  const SfxLoop(this.file);
+
+  final String file;
 }
 
 /// The one coin file, pitched up the chain at play time.
@@ -76,6 +156,14 @@ abstract class GameFeedback {
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0});
 
   void haptic(HapticLevel level);
+
+  /// Keeps [loop] playing while [on] is true, at [pitch]: call it every
+  /// frame with the state; it only acts on a change.
+  void loop(SfxLoop loop, {required bool on, double pitch = 1});
+
+  /// One step of a coin count-up, [progress] from 0 to 1: a tick at most
+  /// every [kCountTickGap] s, higher as it counts.
+  void countTick(double progress);
 
   /// A coin picked up: the coin sound, one semitone higher for each coin
   /// within [kCoinChainGap] s of the last, and a light haptic at most every
@@ -113,6 +201,17 @@ abstract class SoundPlayer {
     double volume = 1,
     double pan = 0,
   });
+
+  /// How long [file] plays at its recorded pitch, in seconds; 0 when it
+  /// isn't loaded.
+  double lengthOf(String file);
+
+  /// Loops [file] on the sfx bus until [stopSfxLoop].
+  void startSfxLoop(String file, {double pitch = 1});
+
+  void setSfxLoopPitch(String file, double pitch);
+
+  void stopSfxLoop(String file);
 
   /// Loops [file] on the music bus, replacing what plays there.
   Future<void> playLoop(String file, {Duration fade = Duration.zero});
@@ -167,6 +266,69 @@ class Throttle {
   }
 }
 
+/// Picks one of [count] variants at random, never the same twice in a row.
+class VariantPicker {
+  VariantPicker(this.count, this._random);
+
+  final int count;
+  final math.Random _random;
+  int _last = -1;
+
+  int next() {
+    if (count < 2) return 0;
+    // One of the others: skip over the last one.
+    var i = _random.nextInt(_last < 0 ? count : count - 1);
+    if (_last >= 0 && i >= _last) i++;
+    return _last = i;
+  }
+}
+
+/// Counts the sound effects playing and says whether another one may:
+/// ambience only while fewer than [ambience] play, movement while fewer
+/// than [movement]; danger and rewards always, taking the place of the
+/// voice that ends soonest when all [voices] are taken. Allocates nothing.
+class VoiceBudget {
+  VoiceBudget({
+    this.voices = kSfxVoices,
+    this.movement = kMovementVoices,
+    this.ambience = kAmbienceVoices,
+  }) : _endsAt = Float64List(voices)..fillRange(0, voices, -1);
+
+  final int voices;
+  final int movement;
+  final int ambience;
+
+  /// When each voice ends, in seconds; past ones are free.
+  final Float64List _endsAt;
+
+  /// Sounds playing at [now].
+  int playing(double now) {
+    var n = 0;
+    for (var i = 0; i < voices; i++) {
+      if (_endsAt[i] > now) n++;
+    }
+    return n;
+  }
+
+  /// Whether a sound of [priority], [length] seconds long, plays at [now];
+  /// when it does, it holds a voice until it ends.
+  bool admit(SfxPriority priority, double now, double length) {
+    final busy = playing(now);
+    final limit = switch (priority) {
+      SfxPriority.ambience => ambience,
+      SfxPriority.movement => movement,
+      SfxPriority.danger || SfxPriority.reward => voices,
+    };
+    if (busy >= limit && limit < voices) return false;
+    var slot = 0;
+    for (var i = 1; i < voices; i++) {
+      if (_endsAt[i] < _endsAt[slot]) slot = i;
+    }
+    _endsAt[slot] = now + length;
+    return true;
+  }
+}
+
 /// Runs an attempt until it succeeds: calls while it runs share that run,
 /// and after a failure (false or an error) the next call tries again.
 class RetryUntilDone {
@@ -212,22 +374,65 @@ class FeedbackService implements GameFeedback {
     Listenable? settingsChanged,
     SoundPlayer? sounds,
     double Function()? clock,
+    math.Random? random,
+    void Function(double seconds, void Function() run)? schedule,
   }) : _sounds = sounds ?? SoLoudSounds(),
-       _clock = clock ?? _monotonicSeconds {
+       _clock = clock ?? _monotonicSeconds,
+       _random = random ?? math.Random(),
+       _schedule = schedule ?? _timer {
+    _variants = [
+      for (final s in Sfx.values)
+        s.varied ? VariantPicker(kSfxVariants, _random) : null,
+    ];
+    _sfxSetting = settings().sfx;
     _syncMusic(fade: Duration.zero);
-    settingsChanged?.addListener(_syncMusic);
+    settingsChanged?.addListener(_onSettings);
   }
 
   /// The player's current settings.
   final GameSettings Function() settings;
   final SoundPlayer _sounds;
   final double Function() _clock;
+  final math.Random _random;
+
+  /// Runs something [seconds] from now: a [Timer] in the app.
+  final void Function(double seconds, void Function() run) _schedule;
   final _coinChain = CoinPitchChain();
   final _coinHaptic = Throttle(kCoinHapticGap);
+  final _countTicks = Throttle(kCountTickGap);
+  final _voices = VoiceBudget();
+
+  /// Per [Sfx], by index: its picker when it is varied.
+  late final List<VariantPicker?> _variants;
+
+  /// Per [SfxLoop], by index: playing, and at what pitch.
+  final _loopOn = List.filled(SfxLoop.values.length, false);
+  final _loopPitch = List.filled(SfxLoop.values.length, 1.0);
+
+  /// Per [Sfx], by index: its files, built once.
+  static final _files = [for (final s in Sfx.values) s.files];
+
+  /// When each file last started: [Sfx.index] times [kSfxVariants] plus
+  /// the variant.
+  final _startedAt = Float64List(Sfx.values.length * kSfxVariants)
+    ..fillRange(0, Sfx.values.length * kSfxVariants, double.negativeInfinity);
+
+  /// Jingles waiting their turn, and when the last one started.
+  final _jingles = <({Sfx sound, double pitch, double volume, double pan})>[];
+  bool _jingleDue = false;
+  double _jingleAt = double.negativeInfinity;
+
+  static void _timer(double seconds, void Function() run) => Timer(
+    Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round()),
+    run,
+  );
 
   /// Whether the music bus was last set audible; null before the first
   /// time.
   bool? _musicAudible;
+
+  /// The Sound effects setting as last seen.
+  late bool _sfxSetting;
 
   bool _muted = false;
 
@@ -238,9 +443,15 @@ class FeedbackService implements GameFeedback {
   set muted(bool value) {
     _muted = value;
     _syncMusic(fade: Duration.zero);
+    if (value) _stopLoops();
   }
 
   bool get _sfxOn => settings().sfx && !_muted;
+
+  void _onSettings() {
+    _syncMusic();
+    _syncSfxSetting();
+  }
 
   void _syncMusic({Duration fade = kMusicToggleFade}) {
     final audible = settings().music && !_muted;
@@ -249,12 +460,32 @@ class FeedbackService implements GameFeedback {
     _sounds.setBusVolume(AudioBus.music, audible ? 1 : 0, fade: fade);
   }
 
+  /// Sound effects turned off stop the loops; turned on, the press is
+  /// their preview (the toggle's own tap down was silent).
+  void _syncSfxSetting() {
+    final on = settings().sfx;
+    if (on == _sfxSetting) return;
+    _sfxSetting = on;
+    if (on) {
+      play(Sfx.uiPress);
+    } else {
+      _stopLoops();
+    }
+  }
+
+  void _stopLoops() {
+    for (final l in SfxLoop.values) {
+      loop(l, on: false);
+    }
+  }
+
   static final _stopwatch = Stopwatch()..start();
   static double _monotonicSeconds() =>
       _stopwatch.elapsedMicroseconds / Duration.microsecondsPerSecond;
 
   static List<String> get allFiles => [
-    for (final s in Sfx.values) s.file,
+    for (final files in _files) ...files,
+    for (final l in SfxLoop.values) l.file,
     coinSoundFile,
   ];
 
@@ -267,14 +498,55 @@ class FeedbackService implements GameFeedback {
   @override
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
     if (!_sfxOn) return;
-    _sounds.play(
-      sound.file,
-      bus: sound.bus,
-      pitch: pitch,
-      volume: volume,
-      pan: pan,
-    );
+    if (sound.jingle == null) {
+      _playNow(sound, pitch, volume, pan);
+      return;
+    }
+    _jingles.add((sound: sound, pitch: pitch, volume: volume, pan: pan));
+    if (_jingleDue) return;
+    _jingleDue = true;
+    // Even at once it waits for the rest of this frame's jingles, so the
+    // most important one goes first.
+    final wait = math.max(0.0, _jingleAt + kJingleGap - _clock());
+    _schedule(wait, _nextJingle);
   }
+
+  void _nextJingle() {
+    _jingleDue = false;
+    if (_jingles.isEmpty) return;
+    var first = 0;
+    for (var i = 1; i < _jingles.length; i++) {
+      if (_jingles[i].sound.jingle! < _jingles[first].sound.jingle!) first = i;
+    }
+    final j = _jingles.removeAt(first);
+    _jingleAt = _clock();
+    _playNow(j.sound, j.pitch, j.volume, j.pan);
+    if (_jingles.isEmpty) return;
+    _jingleDue = true;
+    _schedule(kJingleGap, _nextJingle);
+  }
+
+  void _playNow(Sfx sound, double pitch, double volume, double pan) {
+    if (!_sfxOn) return;
+    final files = _files[sound.index];
+    var variant = 0;
+    final picker = _variants[sound.index];
+    if (picker != null) {
+      variant = picker.next();
+      pitch *= 1 + (_random.nextDouble() * 2 - 1) * kSfxPitchJitter;
+      volume *= _decibels((_random.nextDouble() * 2 - 1) * kSfxVolumeJitterDb);
+    }
+    final file = files[variant];
+    final now = _clock();
+    final slot = sound.index * kSfxVariants + variant;
+    if (now - _startedAt[slot] < sound.gap) return;
+    final length = _sounds.lengthOf(file) / pitch;
+    if (!_voices.admit(sound.priority, now, length)) return;
+    _startedAt[slot] = now;
+    _sounds.play(file, bus: sound.bus, pitch: pitch, volume: volume, pan: pan);
+  }
+
+  static double _decibels(double db) => math.pow(10, db / 20).toDouble();
 
   @override
   void haptic(HapticLevel level) {
@@ -292,6 +564,33 @@ class FeedbackService implements GameFeedback {
     final step = _coinChain.next(now);
     if (_sfxOn) _sounds.play(coinSoundFile, pitch: semitonePitch(step));
     if (_coinHaptic.tryPass(now)) haptic(HapticLevel.light);
+  }
+
+  /// Pitch changes smaller than this aren't sent to the engine.
+  static const _loopPitchStep = 0.005;
+
+  @override
+  void loop(SfxLoop loop, {required bool on, double pitch = 1}) {
+    final i = loop.index;
+    final want = on && _sfxOn;
+    if (want != _loopOn[i]) {
+      _loopOn[i] = want;
+      _loopPitch[i] = pitch;
+      if (want) {
+        _sounds.startSfxLoop(loop.file, pitch: pitch);
+      } else {
+        _sounds.stopSfxLoop(loop.file);
+      }
+    } else if (want && (pitch - _loopPitch[i]).abs() >= _loopPitchStep) {
+      _loopPitch[i] = pitch;
+      _sounds.setSfxLoopPitch(loop.file, pitch);
+    }
+  }
+
+  @override
+  void countTick(double progress) {
+    if (!_sfxOn || !_countTicks.tryPass(_clock())) return;
+    play(Sfx.countTick, pitch: 1 + kCountTickRise * progress.clamp(0.0, 1.0));
   }
 
   @override
@@ -318,6 +617,13 @@ class SoLoudSounds implements SoundPlayer {
   /// How often a play may retry a start that failed.
   static const _playRetryGap = 1.0;
 
+  /// Voices the engine mixes at once: the buses, the music, the loops and
+  /// [kSfxVoices] effects, with room to spare.
+  static const _maxVoices = 24;
+
+  /// Sound effect loops fade in and out over this, so they never click.
+  static const _sfxLoopFade = Duration(milliseconds: 60);
+
   static const _session = AudioSessionConfiguration(
     avAudioSessionCategory: AVAudioSessionCategory.ambient,
     avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions.none,
@@ -331,6 +637,8 @@ class SoLoudSounds implements SoundPlayer {
   SoLoud get _soloud => SoLoud.instance;
   late final _startup = RetryUntilDone(_init);
   final _sources = <String, AudioSource>{};
+  final _lengths = <String, double>{};
+  final _sfxLoops = <String, SoundHandle>{};
   final _music = <String, AudioSource>{};
   final _buses = <AudioBus, Bus>{};
   bool _limiterOn = false;
@@ -363,7 +671,10 @@ class SoLoudSounds implements SoundPlayer {
       _log('activating the session', e);
     }
     try {
-      if (!_soloud.isInitialized) await _soloud.init();
+      if (!_soloud.isInitialized) {
+        await _soloud.init();
+        _soloud.setMaxActiveVoiceCount(_maxVoices);
+      }
       if (!_limiterOn) {
         final limiter = _soloud.filters.limiterFilter..activate();
         limiter.threshold.value = 0;
@@ -437,7 +748,10 @@ class SoLoudSounds implements SoundPlayer {
     if (!await _startup.run()) return;
     for (final f in files) {
       try {
-        _sources[f] ??= await _soloud.loadAsset('$_dir/$f.wav');
+        final source = _sources[f] ??= await _soloud.loadAsset('$_dir/$f.wav');
+        _lengths[f] =
+            _soloud.getLength(source).inMicroseconds /
+            Duration.microsecondsPerSecond;
       } catch (e) {
         _log('loading $f', e);
       }
@@ -479,6 +793,63 @@ class SoLoudSounds implements SoundPlayer {
       _log('playing $file', e);
       // Never leave a paused voice holding a slot.
       if (handle != null) unawaited(_soloud.stop(handle).catchError((_) {}));
+    }
+  }
+
+  @override
+  double lengthOf(String file) => _lengths[file] ?? 0;
+
+  @override
+  void startSfxLoop(String file, {double pitch = 1}) {
+    stopSfxLoop(file);
+    final source = _sources[file];
+    final busId = _buses[AudioBus.sfx]?.busId;
+    if (source == null || busId == null || !_busesRunning) {
+      _retryFromPlay();
+      return;
+    }
+    SoundHandle? handle;
+    try {
+      handle = _soloud.play(
+        source,
+        busId: busId,
+        looping: true,
+        volume: 0,
+        paused: true,
+      );
+      _soloud
+        ..setProtectVoice(handle, true)
+        ..setRelativePlaySpeed(handle, pitch)
+        ..setPause(handle, false)
+        ..fadeVolume(handle, 1, _sfxLoopFade);
+      _sfxLoops[file] = handle;
+    } catch (e) {
+      _log('looping $file', e);
+      if (handle != null) unawaited(_soloud.stop(handle).catchError((_) {}));
+    }
+  }
+
+  @override
+  void setSfxLoopPitch(String file, double pitch) {
+    final handle = _sfxLoops[file];
+    if (handle == null) return;
+    try {
+      _soloud.setRelativePlaySpeed(handle, pitch);
+    } catch (e) {
+      _log('pitching $file', e);
+    }
+  }
+
+  @override
+  void stopSfxLoop(String file) {
+    final handle = _sfxLoops.remove(file);
+    if (handle == null) return;
+    try {
+      _soloud
+        ..fadeVolume(handle, 0, _sfxLoopFade)
+        ..scheduleStop(handle, _sfxLoopFade);
+    } catch (e) {
+      _log('stopping $file', e);
     }
   }
 
@@ -592,6 +963,8 @@ class SoLoudSounds implements SoundPlayer {
     final music = _loop?.file;
     _loop = null;
     _sources.clear();
+    _lengths.clear();
+    _sfxLoops.clear();
     _music.clear();
     _buses.clear();
     _limiterOn = false;

@@ -109,7 +109,7 @@ class _SkipPill extends StatelessWidget {
     button: true,
     label: 'Skip tutorial',
     excludeSemantics: true,
-    child: GestureDetector(
+    child: Pressable(
       onTap: onTap,
       child: Container(
         height: _TutorialOverlayState._skipHeight,
