@@ -493,10 +493,11 @@ const double kDangerDipDb = -3;
 const kVideoFadeBack = Duration(milliseconds: 200);
 
 /// The climb music's loop (tool/gen_music.dart): 120 BPM, 4/4, so a bar
-/// lasts [kClimbBarSeconds] at speed 1; stems join on bar lines, the riser
-/// on [kClimbPhraseBars]-bar phrase lines.
+/// lasts [kClimbBarSeconds] at speed 1; stems join on bar lines, the
+/// last stretch's riser on the next beat.
 const double kClimbBarSeconds = 2;
-const int kClimbPhraseBars = 4;
+const int kClimbBeatsPerBar = 4;
+const double kClimbBeatSeconds = kClimbBarSeconds / kClimbBeatsPerBar;
 
 /// How many semitones faster the climb music plays (tempo and key
 /// together), by building (Corner House first; later ones as the last)

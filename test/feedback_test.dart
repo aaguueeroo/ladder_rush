@@ -621,7 +621,7 @@ void main() {
         expect(sounds.stems, isNull);
         time.runDue();
         await pumpEventQueue();
-        expect(sounds.stems, [1, 1, 0, 0, 0, 0, 0]);
+        expect(sounds.stems, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
         expect(sounds.drumsCutoff, kDrumsMuffledHz);
         final speed = sounds.speed;
         expect(speed, closeTo(1.1225, 1e-4));
@@ -662,7 +662,7 @@ void main() {
 
       test(
         'the rocket layer comes in over a beat and goes over a bar; the '
-        'last stretch lifts into the roof once, from the next phrase',
+        'last stretch lifts into the roof once, from the next beat',
         () async {
           await climb(ClimbMix.building(4, milestones: 3));
           final speed = sounds.speed;
@@ -680,34 +680,44 @@ void main() {
             fade: secs(kClimbBarSeconds / speed),
           ));
 
-          // In bar 5 (from 1): the phrase line is at 16 s, 7 s of music away.
+          // On beat 3 of bar 5 (from 1): beat 4 is 0.3 s of music away.
           sounds.stemFades.clear();
-          sounds.stemsAt = 9;
+          sounds.stemsAt = 9.2;
           final asked = time.now;
           feedback.climbMusic(
             ClimbMix.building(4, milestones: 3, lastStretch: true),
           );
-          // The drums open fully on the bar line.
-          time.runDue(until: asked + 1 / speed + 0.01);
-          expect(sounds.drumsCutoff, kMusicOpenHz);
-          final riserIn = asked + 7 / speed + beat / 2;
+          final riserIn = asked + 0.3 / speed;
           time.runDue(until: riserIn - 0.01);
           expect(sounds.stemFades, isEmpty);
-          // The stems are just past the line when the riser comes in.
-          sounds.stemsAt = 16 + 0.25;
           time.runDue(until: riserIn + 0.01);
-          expect(sounds.stemFades.single.stem, Stem.riser);
-          expect(sounds.stemFades.single.volume, 1);
-          time.runDue(until: riserIn + 7.75 / speed - 0.01);
-          expect(sounds.stems![Stem.riser.index], 1);
-          time.runDue(until: riserIn + 7.75 / speed + beat / 2 + 0.01);
-          expect(sounds.stems![Stem.riser.index], 0);
+          // The wind from beat 4, and the rocket's bells swelling over a bar.
+          expect(sounds.stemFades, [
+            (stem: Stem.riserOnBeat4, volume: 1.0, fade: secs(beat / 8)),
+            (
+              stem: Stem.rocket,
+              volume: 1.0,
+              fade: secs(kClimbBarSeconds / speed),
+            ),
+          ]);
+          // The drums open fully on the bar line.
+          time.runDue(until: asked + 0.8 / speed + 0.01);
+          expect(sounds.drumsCutoff, kMusicOpenHz);
+          // The rocket ending meanwhile leaves the riser's bells.
+          feedback.rocketMusic(false);
+          expect(sounds.stems![Stem.rocket.index], 1);
+          time.runDue(until: riserIn + 4 * beat - 0.01);
+          expect(sounds.stems![Stem.riserOnBeat4.index], 1);
+          time.runDue(until: riserIn + 4 * beat + 0.01);
+          expect(sounds.stems![Stem.riserOnBeat4.index], 0);
+          expect(sounds.stems![Stem.rocket.index], 0);
           // Once.
+          final fades = sounds.stemFades.length;
           feedback.climbMusic(
             ClimbMix.building(4, milestones: 3, lastStretch: true),
           );
           time.runDue();
-          expect(sounds.stemFades, hasLength(2));
+          expect(sounds.stemFades, hasLength(fades));
         },
       );
 
@@ -801,35 +811,38 @@ void main() {
         },
       );
 
-      test('a fall or a video drops a riser that is due or playing; it waits '
-          'for the next phrase after them', () async {
+      test('a fall or a video drops a riser that is due or playing; it '
+          'comes on the next beat after them', () async {
         final last = ClimbMix.building(0, milestones: 3, lastStretch: true);
         await climb(ClimbMix.building(0, milestones: 3));
         sounds.stemsAt = 9;
         feedback.climbMusic(last);
-        // Due, then a video: its timer is dropped.
-        time.runDue(until: time.now + 2);
+        // Due (beat 4, at 9.5 s), then a video: its timer is dropped.
+        time.runDue(until: time.now + 0.2);
         feedback.muted = true;
         time.runDue(until: time.now + 20);
-        expect(sounds.stems![Stem.riser.index], 0);
-        // Queued again from where the stems are (14 s: 2 s to the line).
-        sounds.stemsAt = 14;
+        expect(sounds.stems![Stem.riserOnBeat4.index], 0);
+        // Queued again from where the stems are: beat 2, 0.4 s away.
+        sounds.stemsAt = 14.1;
         feedback.muted = false;
         final back = time.now;
-        time.runDue(until: back + 2 + 0.25 + 0.01);
-        expect(sounds.stems![Stem.riser.index], 1);
+        time.runDue(until: back + 0.39);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 0);
+        time.runDue(until: back + 0.41);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 1);
 
         // Playing, then a fall: silent at once, and waits for CONTINUE.
         feedback.fallMusic();
-        expect(sounds.stems![Stem.riser.index], 0);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 0);
+        expect(sounds.stems![Stem.rocket.index], 0);
         expect(sounds.stemFades.last.fade, Duration.zero);
         time.runDue(until: time.now + 20);
-        expect(sounds.stems![Stem.riser.index], 0);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 0);
         sounds.stemsAt = 0;
         feedback.continueMusic();
         final on = time.now;
-        time.runDue(until: on + 8 + 0.25 + 0.01);
-        expect(sounds.stems![Stem.riser.index], 1);
+        time.runDue(until: on + 0.51);
+        expect(sounds.stems![Stem.riserOnBeat2.index], 1);
       });
 
       test(

@@ -12,15 +12,26 @@ enum Stem {
   lead('run_lead'),
   arp('run_arp'),
 
-  /// Heard while the rocket boost runs.
+  /// Heard while the rocket boost runs, and in the riser.
   rocket('run_rocket'),
 
-  /// One 4-bar phrase, heard once in the last stretch before a roof.
-  riser('run_riser');
+  /// The last stretch's riser: a bar of wind sweeping up from beat 1, 2, 3
+  /// or 4 of every bar. The one that starts on the next beat is heard once.
+  riserOnBeat1('run_riser_1', riserBeat: 0),
+  riserOnBeat2('run_riser_2', riserBeat: 1),
+  riserOnBeat3('run_riser_3', riserBeat: 2),
+  riserOnBeat4('run_riser_4', riserBeat: 3);
 
-  const Stem(this.file);
+  const Stem(this.file, {this.riserBeat});
 
   final String file;
+
+  /// The beat (from 0) a riser stem's sweep starts on; null for the others.
+  final int? riserBeat;
+
+  /// The riser stem whose sweep starts on [beat] (from 0) of the bar.
+  static Stem riserOn(int beat) =>
+      values.firstWhere((s) => s.riserBeat == beat % kClimbBeatsPerBar);
 }
 
 /// The Second Wind tension loop, in `assets/music/`.
@@ -70,13 +81,13 @@ class ClimbMix {
   final bool lastStretch;
 
   /// Whether [stem] is heard in this mix (the rocket comes and goes on its
-  /// own; the riser plays once, in the last stretch).
+  /// own; a riser plays once, in the last stretch).
   bool hears(Stem stem) => switch (stem) {
     Stem.drums || Stem.bass => true,
     Stem.harmony => layers >= 1,
     Stem.lead => layers >= 2,
     Stem.arp => layers >= 3,
-    Stem.rocket || Stem.riser => false,
+    _ => false,
   };
 
   /// The drums' low-pass cutoff, in Hz.
@@ -100,6 +111,11 @@ class ClimbMix {
   String toString() =>
       'ClimbMix(layers: $layers, speed: $speed, lastStretch: $lastStretch)';
 }
+
+/// The beat (from 0 in its bar) after [position] (seconds into the loop,
+/// at speed 1): the one [toNextLine] waits for.
+int nextBeatInBar(double position) =>
+    ((position / kClimbBeatSeconds).floor() + 1) % kClimbBeatsPerBar;
 
 /// Seconds of music from [position] (seconds into the loop, at speed 1)
 /// to the next line every [every] seconds; on a line, the one after it.

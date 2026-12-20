@@ -243,7 +243,7 @@ abstract class GameFeedback {
   /// The climb music at [mix]. Not playing yet: it starts in place of what
   /// plays, once that has faded out over [kClimbFadeOut]. Playing: stems
   /// join, the drums open and the speed glides from the next bar line, over
-  /// a bar; the last stretch's riser waits for the next phrase. Any other
+  /// a bar; the last stretch's riser comes on the next beat. Any other
   /// cue ends it.
   void climbMusic(ClimbMix mix);
 
@@ -615,6 +615,9 @@ class FeedbackService implements GameFeedback {
   double _speed = 1;
   bool _rocket = false;
   _Riser _riser = _Riser.waiting;
+
+  /// The riser stem heard while [_riser] is playing.
+  Stem? _riserStem;
 
   /// Matched by the climb's timers: a new climb drops the old one's, and
   /// a hold drops the riser's.
@@ -1058,9 +1061,13 @@ class FeedbackService implements GameFeedback {
     _queueRiser();
   }
 
-  /// Whether [stem] plays at full volume now: the mix's, and the rocket.
-  bool _heard(Stem stem, ClimbMix mix) =>
-      stem == Stem.rocket ? _rocket : mix.hears(stem);
+  /// Whether [stem] plays at full volume now: the mix's, the rocket (its
+  /// bells are the riser's too) and the riser.
+  bool _heard(Stem stem, ClimbMix mix) => switch (stem) {
+    Stem.rocket => _rocket || _riser == _Riser.playing,
+    _ when stem.riserBeat != null => stem == _riserStem,
+    _ => mix.hears(stem),
+  };
 
   void _setSpeed(double speed, {Duration fade = Duration.zero}) {
     if (speed == _speed) return;
@@ -1103,7 +1110,7 @@ class FeedbackService implements GameFeedback {
     if (mix == null || !_stemsOn || _fall != _Fall.none) return;
     final bar = _bar;
     for (final s in Stem.values) {
-      if (s == Stem.rocket || s == Stem.riser) continue;
+      if (s == Stem.rocket || s.riserBeat != null) continue;
       _fadeStem(s, mix.hears(s) ? 1 : 0, bar);
     }
     if (mix.drumsHz != _drumsHz) {
@@ -1113,10 +1120,10 @@ class FeedbackService implements GameFeedback {
     _setSpeed(mix.speed, fade: _seconds(bar));
   }
 
-  /// In the last stretch, the riser plays its phrase once: from the next
-  /// phrase line to the one after. Its first beat is silent, so it comes
-  /// in and goes out half a beat after the lines, wherever the timers land.
-  /// Not while the stems are held (a fall, a video, the background).
+  /// In the last stretch, the riser plays once, from the next beat: the
+  /// riser stem that sweeps up from that beat, and the rocket's bells
+  /// swelling over the bar. Not while the stems are held (a fall, a video,
+  /// the background).
   void _queueRiser() {
     if (_climb?.lastStretch != true ||
         _riser != _Riser.waiting ||
@@ -1126,35 +1133,44 @@ class FeedbackService implements GameFeedback {
       return;
     }
     _riser = _Riser.due;
-    const phrase = kClimbBarSeconds * kClimbPhraseBars;
-    final settle = _beat / 2;
+    final position = _sounds.stemsPosition() ?? 0;
+    final stem = Stem.riserOn(nextBeatInBar(position));
     final timer = ++_riserTimer;
-    void then(void Function() step) => _atNext(phrase, late: settle, () {
-      if (timer == _riserTimer) step();
-    });
-    then(() {
+    _atNext(kClimbBeatSeconds, () {
+      if (timer != _riserTimer) return;
       _riser = _Riser.playing;
-      _fadeStem(Stem.riser, 1, settle / 2);
-      then(() {
+      _riserStem = stem;
+      // Its first moments are near silent: a quick fade hides how late
+      // the timer may be.
+      _fadeStem(stem, 1, _beat / 8);
+      _fadeStem(Stem.rocket, 1, _bar);
+      // The sweep ends a bar later (the stem then starts again, quietly).
+      final climb = _climbTimer;
+      _schedule(_bar, () {
+        if (climb != _climbTimer || timer != _riserTimer) return;
         _riser = _Riser.played;
-        _fadeStem(Stem.riser, 0, settle / 2);
+        _riserStem = null;
+        _fadeStem(stem, 0, _beat / 8);
+        _fadeStem(Stem.rocket, _rocket ? 1 : 0, _beat);
       });
     });
   }
 
-  /// A riser due or playing waits for its phrase again.
+  /// A riser due or playing waits for its beat again.
   void _cancelRiser() {
     if (_riser != _Riser.due && _riser != _Riser.playing) return;
     _riserTimer++;
     _riser = _Riser.waiting;
-    _fadeStem(Stem.riser, 0, 0);
+    if (_riserStem case final stem?) _fadeStem(stem, 0, 0);
+    _riserStem = null;
+    _fadeStem(Stem.rocket, _rocket ? 1 : 0, 0);
   }
 
   @override
   void rocketMusic(bool on) {
     if (on == _rocket) return;
     _rocket = on;
-    if (!_stemsOn) return;
+    if (!_stemsOn || _riser == _Riser.playing) return;
     _fadeStem(
       Stem.rocket,
       on ? 1 : 0,
@@ -1236,6 +1252,7 @@ class FeedbackService implements GameFeedback {
     if (_secondWind) _sounds.stopMusic(fade: fade);
     _stemsOn = _stemsFailed = _secondWind = _rocket = false;
     _riser = _Riser.waiting;
+    _riserStem = null;
     _fall = _Fall.none;
     _stemVolume.fillRange(0, _stemVolume.length, 0);
     // Always sent: a tape stop may have left the bus slower than [_speed].
@@ -1245,7 +1262,7 @@ class FeedbackService implements GameFeedback {
   }
 }
 
-/// The last stretch's riser: not yet, waiting for its phrase, playing it,
+/// The last stretch's riser: not yet, waiting for its beat, playing,
 /// played.
 enum _Riser { waiting, due, playing, played }
 
@@ -1314,8 +1331,10 @@ class SoLoudSounds implements SoundPlayer {
   bool _musicPaused = false;
   double _musicCutoff = kMusicOpenHz;
 
-  /// The music bus's speed (see [_busCutoff] and [_drumsCutoffAtSpeed]).
+  /// The music's speed as heard now, and its glide (stepped, see
+  /// [setMusicSpeed]).
   double _musicSpeed = 1;
+  Timer? _speedGlide;
 
   /// The stems: their sources (kept, as the music's), their voices by
   /// [Stem.index] in one voice group, as set.
@@ -1329,12 +1348,8 @@ class SoLoudSounds implements SoundPlayer {
   bool _stemsHeld = false;
   bool _stemsPaused = false;
 
-  /// The stems' loop length, and the music bus's position (in seconds of
-  /// music, which its speed paces) when their loop was at 0; while they are
-  /// paused, where they stopped.
+  /// The stems' loop length, in seconds of music.
   double _stemsLength = 1;
-  double _stemsAnchor = 0;
-  double _stemsStoppedAt = 0;
   final _clock = Stopwatch()..start();
   final _playRetry = Throttle(_playRetryGap);
 
@@ -1374,7 +1389,7 @@ class SoLoudSounds implements SoundPlayer {
         final filter = _buses[AudioBus.music]!.filters.biquadFilter..activate();
         filter.type().value = 0; // low-pass
         filter.resonance().value = _musicFilterQ;
-        filter.frequency().value = _busCutoff(_musicCutoff);
+        filter.frequency().value = _musicCutoff;
         _musicFilterOn = true;
       }
     } catch (e) {
@@ -1402,9 +1417,6 @@ class SoLoudSounds implements SoundPlayer {
     _soloud
       ..setProtectVoice(handle, true)
       ..setInaudibleBehavior(handle, true, false);
-    if (which == AudioBus.music) {
-      _soloud.setRelativePlaySpeed(handle, _musicSpeed);
-    }
     _busesRunning = false;
   }
 
@@ -1584,8 +1596,12 @@ class SoLoudSounds implements SoundPlayer {
         busId: busId,
         looping: loop,
         volume: fade == Duration.zero ? 1 : 0,
-        paused: _musicPaused,
+        paused: true,
       );
+      // At the music's speed (the Second Wind loop is at the climb's).
+      _soloud
+        ..setRelativePlaySpeed(handle, _musicSpeed)
+        ..setPause(handle, _musicPaused);
       if (fade != Duration.zero) _soloud.fadeVolume(handle, 1, fade);
       _playing = (file: file, loop: loop, handle: handle);
       return _soloud.getLength(source).inMicroseconds /
@@ -1648,7 +1664,7 @@ class SoLoudSounds implements SoundPlayer {
     try {
       final frequency = _buses[AudioBus.music]!.filters.biquadFilter
           .frequency();
-      final value = _busCutoff(_musicCutoff);
+      final value = _musicCutoff;
       if (fade == Duration.zero) {
         frequency.value = value;
       } else {
@@ -1659,46 +1675,66 @@ class SoLoudSounds implements SoundPlayer {
     }
   }
 
-  /// The cutoff to set for [hz] to be heard at the music's speed.
-  /// A voice's filter runs at the voice's rate times its speed, so the
-  /// bus's own low-pass is heard where it is set, whatever the speed; but
-  /// slowed down, a cutoff near the top would pass that rate's Nyquist
-  /// (the filter blows up): it opens to [kMusicOpenHz] times the speed.
-  double _busCutoff(double hz) =>
-      hz.clamp(_minCutoff, kMusicOpenHz * math.min(1, _musicSpeed));
-
-  /// The drums play at speed 1 inside the bus, which then speeds them up
-  /// with their filter's cutoff: it is set divided by the bus's speed.
-  double _drumsCutoffAtSpeed(double hz) =>
-      (hz / _musicSpeed).clamp(_minCutoff, kMusicOpenHz);
-
   /// The biquad's lowest cutoff.
   static const _minCutoff = 10.0;
 
+  /// A voice's filter runs at its source's rate times its speed, so it is
+  /// heard where it is set at any speed; but slowed down, a cutoff near the
+  /// top would pass that rate's Nyquist (the filter blows up): the drums
+  /// open to [kMusicOpenHz] times the speed at most.
+  double get _drumsCutoffAtSpeed =>
+      _drumsCutoff.clamp(_minCutoff, kMusicOpenHz * math.min(1, _musicSpeed));
+
+  /// The music's speed (tempo and key) is each music voice's own: the
+  /// stems' through their voice group, so every stem changes in the same
+  /// mix step and they stay on one sample. A bus's speed doesn't pace its
+  /// voices (it resamples them back), and SoLoud can't glide a voice
+  /// group's speed (it would start the glide from 1), so a glide is set
+  /// in small steps, every [_speedStep].
   @override
   void setMusicSpeed(double speed, {Duration fade = Duration.zero}) {
+    _speedGlide?.cancel();
+    _speedGlide = null;
+    if (fade == Duration.zero) return _applySpeed(speed);
+    final from = _musicSpeed;
+    final start = _clock.elapsedMicroseconds;
+    _speedGlide = Timer.periodic(_speedStep, (timer) {
+      final k = ((_clock.elapsedMicroseconds - start) / fade.inMicroseconds)
+          .clamp(0.0, 1.0);
+      _applySpeed(from + (speed - from) * k);
+      if (k == 1) {
+        timer.cancel();
+        if (_speedGlide == timer) _speedGlide = null;
+      }
+    });
+  }
+
+  static const _speedStep = Duration(milliseconds: 16);
+
+  void _applySpeed(double speed) {
+    final capped = _drumsCutoffAtSpeed;
     _musicSpeed = speed;
-    final handle = _buses[AudioBus.music]?.soundHandle;
-    if (handle == null) return;
     try {
-      if (fade == Duration.zero) {
-        _soloud.setRelativePlaySpeed(handle, speed);
-      } else {
-        _soloud.fadeRelativePlaySpeed(handle, speed, fade);
+      if (_stemGroup case final group?) {
+        _soloud.setRelativePlaySpeed(group, speed);
+      }
+      final cue = _playing?.handle;
+      if (cue != null && _soloud.getIsValidVoiceHandle(cue)) {
+        _soloud.setRelativePlaySpeed(cue, speed);
       }
     } catch (e) {
       _log('pacing the music', e);
     }
-    _applyMusicCutoff(fade);
-    _applyDrumsCutoff(fade);
+    // Only when the drums' cap moves: setting it cancels their own fade.
+    if (_drumsCutoffAtSpeed != capped) _applyDrumsCutoff(Duration.zero);
   }
 
   // ------------------------------------------------------------ stems
 
-  /// The stems are children of the music bus, so its speed paces them all
-  /// as one voice: they stay on the same sample through every glide. They
-  /// start paused, in one voice group, and the group unpauses them in one
-  /// step of the mixer. A silent stem keeps playing (ticking) in step.
+  /// The stems start paused, in one voice group at the music's speed, and
+  /// the group unpauses them in one step of the mixer: they stay on the
+  /// same sample (see [setMusicSpeed]). A silent stem keeps playing
+  /// (ticking) in step.
   @override
   Future<bool> playStems(
     List<double> volumes, {
@@ -1741,7 +1777,9 @@ class SoLoudSounds implements SoundPlayer {
       filter.type(soundHandle: drumsHandle).value = 0; // low-pass
       filter.resonance(soundHandle: drumsHandle).value = _musicFilterQ;
       final group = _soloud.createVoiceGroup();
-      _soloud.addVoicesToGroup(group, handles);
+      _soloud
+        ..addVoicesToGroup(group, handles)
+        ..setRelativePlaySpeed(group, _musicSpeed);
       _stems = handles;
       _stemGroup = group;
       _stemVolumes.setAll(0, volumes);
@@ -1752,7 +1790,6 @@ class SoLoudSounds implements SoundPlayer {
           Duration.microsecondsPerSecond;
       _stemsHeld = false;
       _stemsPaused = true;
-      _stemsStoppedAt = 0;
       _syncStemsPause();
       return true;
     } catch (e) {
@@ -1790,20 +1827,19 @@ class SoLoudSounds implements SoundPlayer {
     }
   }
 
-  /// The music bus's place, in seconds of music.
-  double get _busPosition {
-    final handle = _buses[AudioBus.music]?.soundHandle;
-    if (handle == null) return 0;
-    return _soloud.getPosition(handle).inMicroseconds /
-        Duration.microsecondsPerSecond;
-  }
-
+  /// From the drums' own place, which their speed paces. SoLoud resets it
+  /// when the loop's reader wraps, a mix block ahead of what is heard, and
+  /// a resampled voice plays a little faster than its place says: it may
+  /// be up to about 90 ms behind what is heard, never more, whatever the
+  /// climb's length (tool-checked).
   @override
   double? stemsPosition() {
-    if (_stems == null) return null;
-    if (_stemsPaused) return _stemsStoppedAt;
+    final drums = _stems?[Stem.drums.index];
+    if (drums == null) return null;
     try {
-      return (_busPosition - _stemsAnchor) % _stemsLength;
+      return (_soloud.getPosition(drums).inMicroseconds /
+              Duration.microsecondsPerSecond) %
+          _stemsLength;
     } catch (e) {
       _log('placing the stems', e);
       return null;
@@ -1840,7 +1876,7 @@ class SoLoudSounds implements SoundPlayer {
       final frequency = drums.filters.biquadFilter.frequency(
         soundHandle: handle,
       );
-      final value = _drumsCutoffAtSpeed(_drumsCutoff);
+      final value = _drumsCutoffAtSpeed;
       if (fade == Duration.zero) {
         frequency.value = value;
       } else {
@@ -1864,13 +1900,7 @@ class SoLoudSounds implements SoundPlayer {
     final paused = _stemsHeld || _musicPaused;
     if (group == null || paused == _stemsPaused) return;
     try {
-      if (paused) {
-        _stemsStoppedAt = stemsPosition() ?? 0;
-        _soloud.setPause(group, true);
-      } else {
-        _soloud.setPause(group, false);
-        _stemsAnchor = _busPosition - _stemsStoppedAt;
-      }
+      _soloud.setPause(group, paused);
       _stemsPaused = paused;
     } catch (e) {
       _log('pausing the stems', e);
@@ -1918,6 +1948,8 @@ class SoLoudSounds implements SoundPlayer {
   /// The engine was shut down under us: start again from nothing, with the
   /// music that was playing.
   Future<void> _restart() async {
+    _speedGlide?.cancel();
+    _speedGlide = null;
     final music = _playing;
     final stems = _stems != null;
     final held = _stemsHeld;

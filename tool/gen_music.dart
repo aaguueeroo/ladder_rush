@@ -470,30 +470,25 @@ final _cues = [
       ),
     ),
   ]),
-  // The lift into the roof: one 4-bar phrase, looped with the stems so it
-  // is on their beat, heard once from a phrase line. Bars 1-3 sit on C and
-  // bar 4 on G, the notes every phrase of the run shares there (C, F or
-  // Am, and G or G7). Its first beat is silent and its end doesn't wrap,
-  // so the game can bring it in and out just after the phrase lines.
-  _runStem(
-    'run_riser',
-    steps: 4 * 16,
-    wraps: false,
-    inMix: false,
-    quality: _quietStemQuality,
-    [
-      _Part('NOISE_SWEEP', db: -14, send: 0.30, hits: _line('-:4 C4:60')),
-      _Part(
-        'FM_BELL_BRIGHT',
-        send: 0.30,
-        // From -20 dB to -6 dB over the phrase: always under the lead.
-        hits: _accented(
-          _bars(4, (b) => _riserBells[b]),
-          (step) => -20 + 14 * step / 63,
+  // The lift into the roof: one bar of wind sweeping up, from each beat
+  // of the bar (the bells come from the rocket layer, on the bar's chord).
+  // The game fades in the one that starts on the beat after the last
+  // stretch begins, so it is heard on every building.
+  for (var beat = 1; beat <= 4; beat++)
+    _runStem(
+      'run_riser_$beat',
+      steps: 16,
+      inMix: false,
+      quality: _quietStemQuality,
+      [
+        _Part(
+          'NOISE_SWEEP',
+          // Dry: a 2 s loop is too short for the reverb's tail to settle.
+          db: -2,
+          hits: _line('${beat == 1 ? '' : '-:${(beat - 1) * 4} '}C4:16'),
         ),
-      ),
-    ],
-  ),
+      ],
+    ),
   _Cue(
     'second_wind',
     bpm: 120,
@@ -565,16 +560,6 @@ const _bassB2 = "R:2 -:1 R:1 R':1 -:1 5:2 3:1 5:1 R':2 5:1 3:1 R:2";
 const _rocketArp =
     'a:1 b:1 c:1 a+12:1 a:1 b:1 c:1 a+12:1 '
     'a:1 b:1 c:1 a+12:1 a:1 b:1 c:1 a+12:1';
-
-/// The riser's bells: C in quarters, eighths, sixteenths, then up G B D.
-const _riserBells = [
-  '-:4 C5:4 C5:4 C5:4',
-  'C5:2 C6:2 C5:2 C6:2 C5:2 C6:2 C5:2 C6:2',
-  'C5:1 C6:1 C5:1 C6:1 C5:1 C6:1 C5:1 C6:1 '
-      'C5:1 C6:1 C5:1 C6:1 C5:1 C6:1 C5:1 C6:1',
-  'G4:1 B4:1 D5:1 G5:1 B4:1 D5:1 G5:1 B5:1 '
-      'D5:1 G5:1 B5:1 D6:1 G5:1 B5:1 D6:1 G6:1',
-];
 
 /// [hits] with each one's level from its step (from the part's first).
 List<_Hit> _accented(List<_Hit> hits, double Function(int step) db) => [
