@@ -380,6 +380,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       );
     }
     setState(() => _videoOpen = false);
+    _nameUncovered();
     return result;
   }
 
@@ -481,13 +482,29 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   bool _nameAsked = false;
 
+  /// The name's turn came while Scores or a video was open: it is asked
+  /// once that closes.
+  bool _nameWaiting = false;
+
   /// The name is asked once the screen has settled (after the rank-up's
-  /// turn), when [ParkourRushGame.namePrompt] says so.
+  /// turn), when [ParkourRushGame.namePrompt] says so; never over Scores
+  /// or a video, nor once the player is leaving.
   Future<void> _maybeAskName() async {
-    if (_nameAsked || _dialogOpen) return;
+    if (_nameAsked || _dialogOpen || _leaving || !mounted) return;
+    if (_scoresOpen || _videoOpen) {
+      _nameWaiting = true;
+      return;
+    }
     _nameAsked = true;
     final prompt = await game.namePrompt();
-    if (prompt == null || !mounted || _leaving || _dialogOpen) return;
+    if (prompt == null || !mounted || _leaving) return;
+    // Something opened meanwhile: the rank-up asks again when it closes,
+    // Scores and a video through [_nameUncovered].
+    if (_dialogOpen || _scoresOpen || _videoOpen) {
+      _nameAsked = false;
+      _nameWaiting = !_dialogOpen;
+      return;
+    }
     _dialogOpen = true;
     _cover();
     await showNameDialog(
@@ -498,6 +515,13 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     );
     _dialogOpen = false;
     _uncovered();
+  }
+
+  /// Scores or a video closed: a name that waited for it is asked now.
+  void _nameUncovered() {
+    if (!_nameWaiting || _scoresOpen || _videoOpen) return;
+    _nameWaiting = false;
+    unawaited(_maybeAskName());
   }
 
   bool get _guarded => !_armed;
@@ -524,6 +548,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     await showLeaderboard(context, game, highlightRank: rank);
     _scoresOpen = false;
     _uncovered();
+    _nameUncovered();
   }
 
   String get _summary {
@@ -1031,7 +1056,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
               ? 'Level up $name for free'
               : freeLevelSpoken(_suggested),
           allowed: () => _armed && !_dialogOpen && !_leaving && !_videoOpen,
-          onBusy: (busy) => setState(() => _videoOpen = busy),
+          onBusy: (busy) {
+            setState(() => _videoOpen = busy);
+            if (!busy) _nameUncovered();
+          },
           watch: _watchFree,
           onEarned: _onFreeEarned,
           onGone: () => setState(() => _tab = _FreeTab.gone),

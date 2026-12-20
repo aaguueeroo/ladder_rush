@@ -64,6 +64,25 @@ void main() {
     expect(scores.entries.map((e) => e.name), everyElement('Ana'));
   });
 
+  testWidgets('the name never opens over Scores: it waits until Scores '
+      'closes', (tester) async {
+    final progress = fakeProgress(settledProgress(name: null));
+    final game = await pumpApp(
+      tester,
+      progress: progress,
+      scores: FakeScoreRepository(best: 50),
+    );
+    await climbAndFall(tester, game, 120);
+    await wait(tester, 400);
+    await tapLabel(tester, 'Scores');
+    await wait(tester, 4000);
+    expect(find.text('Name your climber'), findsNothing);
+
+    await tapLabel(tester, 'CLOSE');
+    await wait(tester, 1000);
+    expect(find.text('Name your climber'), findsOneWidget);
+  });
+
   testWidgets('the shop buys a climber and puts it in use, then selects '
       'another owned one', (tester) async {
     final progress = fakeProgress(settledProgress(coins: 1200));

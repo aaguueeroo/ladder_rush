@@ -73,6 +73,27 @@ void main() {
       expect(await game.namePrompt(), isNull);
     });
 
+    testWidgets('the name waits past the coach mark\'s game over', (
+      tester,
+    ) async {
+      final progress = fakeProgress(const Progress(tutorialDone: true));
+      final game = await pumpGame(
+        tester,
+        progress: progress,
+        scores: FakeScoreRepository(best: 50),
+      );
+      game.startRun();
+      await crashAt(tester, game, 20);
+      expect(game.lastResult!.coachMark, isTrue);
+      expect(await game.namePrompt(), isNull);
+
+      progress.markCoachMarkSeen();
+      game.startRun();
+      await crashAt(tester, game, 20);
+      expect(game.lastResult!.coachMark, isFalse);
+      expect(await game.namePrompt(), isNotNull);
+    });
+
     testWidgets('adds its climbing time to Time played, on a building '
         'fall and on a roof clear', (tester) async {
       final progress = fakeProgress(
