@@ -173,7 +173,8 @@ class WeatherArt {
 class Weather extends Component with HasGameReference<ParkourRushGame> {
   Weather() : super(priority: 1);
 
-  final _arts = <Season, WeatherArt>{};
+  /// One per season, by its index: made once, when first needed.
+  final _arts = List<WeatherArt?>.filled(Season.values.length, null);
 
   /// The box it fills: the whole screen, margins included.
   static const _overscan = 20.0;
@@ -184,7 +185,7 @@ class Weather extends Component with HasGameReference<ParkourRushGame> {
     if (season == null || season == Season.summer || game.reduceMotion) {
       return;
     }
-    final art = _arts.putIfAbsent(season, () => WeatherArt(season));
+    final art = _arts[season.index] ??= WeatherArt(season);
     canvas
       ..save()
       ..translate(-_overscan, -_overscan);
@@ -199,10 +200,10 @@ class Weather extends Component with HasGameReference<ParkourRushGame> {
 
   @override
   void onRemove() {
-    for (final a in _arts.values) {
-      a.dispose();
+    for (var i = 0; i < _arts.length; i++) {
+      _arts[i]?.dispose();
+      _arts[i] = null;
     }
-    _arts.clear();
     super.onRemove();
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/fall_cause.dart';
 import 'package:parkour_rush/game/game_events.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
 import 'package:parkour_rush/game/progress.dart';
@@ -89,6 +90,27 @@ void main() {
     await _hit(tester, game);
     expect(game.status.value, GameStatus.dying);
   });
+
+  for (final gear in ['a helmet', 'a glide']) {
+    testWidgets('$gear never saves a gap too far: the fall, and it is kept', (
+      tester,
+    ) async {
+      // Stage 4: Spare helmet and Glider; the Apartment Block has long gaps.
+      final game = await _onStage(tester, 4);
+      game.startRun(startMeters: 40);
+      await emptyWorld(tester, game);
+      await advance(tester, game, kWeeklyBannerDelay + 0.1);
+      if (gear == 'a glide') game.player.hasShield = false;
+      final shield = game.player.hasShield;
+      game.grip = 1;
+      await jumpLongGap(tester, game, floors: 3);
+      expect(game.status.value, GameStatus.dying);
+      expect(game.player.hasShield, shield);
+      expect(game.glidesLeft.value, 1);
+      await advance(tester, game, 1.5);
+      expect(game.lastResult!.cause, FallCause.tooFar);
+    });
+  }
 
   testWidgets('a clear sends the buildings cleared ever to the board', (
     tester,

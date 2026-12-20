@@ -10,6 +10,7 @@ import '../services/ad_service.dart';
 import 'city_map.dart';
 import 'daily_reward_popup.dart';
 import 'design.dart';
+import 'gear_copy.dart';
 import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'season_copy.dart';
@@ -45,6 +46,10 @@ class _MenuOverlayState extends State<MenuOverlay>
 
   /// Free unlocks already announced in this session.
   static final _toasted = <String>{};
+
+  /// A save from before stages loaded with Stage 1 cleared.
+  static final _stageClearedOnLoad =
+      'Stage 1 cleared! ${gearLook(Gear.rocket).name} unlocked';
 
   ParkourRushGame get game => widget.game;
 
@@ -176,6 +181,10 @@ class _MenuOverlayState extends State<MenuOverlay>
       if (_toasted.add(id)) {
         Toast.show(context, '${climberById(id).name} unlocked!');
       }
+    }
+    if (p.stageClearUntold) {
+      Toast.show(context, _stageClearedOnLoad);
+      game.progress.markStageClearTold();
     }
     // Once after the update, before the daily reward: what past progress
     // already earned.

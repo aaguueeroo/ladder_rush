@@ -141,6 +141,10 @@ const double kGripMetersPerCoin = 1.0;
 /// Below this share the grip is low: the bar pulses, GRIP LOW.
 const double kGripLowShare = 0.2;
 
+/// The tutorial's coin row starts the (frozen) grip here, so its coins
+/// visibly fill it.
+const double kTutorialGripShare = 0.5;
+
 /// The slip when the grip runs out, before the fall (seconds).
 const double kGripSlipTime = 0.6;
 

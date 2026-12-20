@@ -59,7 +59,7 @@ Each building has its own code-drawn look, so climbing the next one feels new. C
 | Stage cleared | Reward |
 |---|---|
 | 1 | **Rocket** unlocked (gear) + 1,000 coins |
-| 2 | **Spare helmet** unlocked (gear): every climb starts wearing a helmet + 2,000 coins |
+| 2 | **Spare helmet** unlocked (gear): every climb starts wearing a helmet (it saves a hit as any helmet; never a jump too far) + 2,000 coins |
 | 3 | **Glider** unlocked (gear): once per climb, a hit that would end the climb (not Out of grip, not Too far to jump) becomes a glide back to the wall: the hazard is removed, 1.5 s invulnerability, a GLIDE! pop + 3,000 coins |
 | 4 and later | 1,000 × stage coins and a stage badge in TROPHIES ("Stage 5") |
 
@@ -78,7 +78,10 @@ Each stage is harder:
 
 **Map and menu.** The map's title shows the stage and its season ("Stage 2 · Autumn"); the menu's building line too ("Stage 2 · Apartment Block · best 62%"). The idle building behind the menu wears the season.
 
-**Save.** `stage` (1…) and `stageRewardsClaimed`. Clearing a stage moves to the next stage's Corner House and resets `buildingsCleared` for it; the per-building bests are kept per stage. Existing saves are on Stage 1.
+**A gap too far is Strength's gate.** No gear and no power-up saves a jump too far: with a helmet (the Spare helmet or one picked up) or a glide left, the climber still falls ("A jump too far, for now"), and the helmet or glide isn't used up. Only Strength clears a long gap.
+
+**Save.** `stage` (1…) and `stageRewardsClaimed`. Clearing a stage moves to the next stage's Corner House and resets `buildingsCleared` for it; the per-building bests are kept per stage. Existing saves are on Stage 1, nobody has the Rocket, except:
+- **A save from before stages with the Sky Palace cleared** (`buildingsCleared` 5, no `stageRewardsClaimed`) counts as Stage 1 cleared on load, through the same once-only path as a clear: the Rocket unlocked, +1,000 coins, `stageRewardsClaimed` 1, on Stage 2 at the Corner House (Stage 1's bests kept). The first menu shows a one-time toast (Copy), then the city map's Stage 2 welcome plays as usual the first time it opens.
 
 **Debug.** `--dart-define=STAGE=n` makes stage n the current one in debug builds.
 
@@ -240,6 +243,7 @@ The caption is the GEAR tab's own line ([[building-skills]]), so the player meet
 | Pop | the Glider turns a hit into a glide | GLIDE! | 8 |
 | Screen reader: Glider badge (HUD) | Glider ready | Glider ready, {n} left | |
 | Toast | first climb after the Spare helmet unlocks | You start with a helmet now | 30 |
+| Toast | the first menu after a save from before stages loads with the Sky Palace cleared | Stage 1 cleared! Rocket unlocked | 40 |
 | Menu building button | every stage | two lines, split at the first " · ": "Stage {stage}" over "{building} · best {n}%" | |
 
 Like SAVED!, the pop announces nothing to the screen reader (pops never do); the climb carrying on says it.
@@ -851,7 +855,7 @@ SafeArea
 | 700–850 ms | The wing folds (scaleX 1→0); the climber grabs the wall: the landing squash (1.1, 0.9) for 80 ms; the Climb pose. |
 | 850 ms–2.35 s | **Invulnerable** for 1.5 s, shown as Second Wind's: the climber blinks at 2.5 Hz (alpha 1↔0.5) with the shield ring in cream ([[climbing-run]]); the climb goes on. |
 
-  - The grip bar is frozen during the glide (as during the 3-2-1). A glide never happens on Out of grip or Too far to jump (Behavior): those falls look as today.
+  - The grip bar is frozen during the glide (as during the 3-2-1). A glide never happens on Out of grip or Too far to jump (Behavior), and neither does a helmet break on Too far to jump: those falls look as today, the glide or helmet kept.
   - Reduce motion: the hit-stop, the wing and the pose stay (they tell what happened); no scale or sway, the world's speed still eases.
   - Accessibility: the badge reads the Copy's label; the glide itself isn't announced (the climb carrying on says it).
 - **Rocket missions:** nothing to draw (there is no rocket trophy).

@@ -235,6 +235,9 @@ class ProgressStore extends ChangeNotifier
   /// The Spare helmet's one-time toast was shown.
   void markSpareHelmetTold() => _update((p) => p.tellSpareHelmet());
 
+  /// The menu told the stage cleared on load.
+  void markStageClearTold() => _update((p) => p.tellStageClear());
+
   /// The city map played the latest clear: clears the MAP tag's dot.
   void markMapClearSeen() => _update((p) => p.seeMapClear());
 

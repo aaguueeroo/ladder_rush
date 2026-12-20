@@ -374,7 +374,19 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// What is climbed: on the menu and in a normal climb the current
   /// building, in a weekly climb the endless building.
-  ClimbCourse course = const EndlessCourse();
+  /// What is climbed; setting it works out its [look] once.
+  ClimbCourse get course => _course;
+  ClimbCourse _course = const EndlessCourse();
+  set course(ClimbCourse c) {
+    _course = c;
+    _look = switch (c) {
+      final BuildingCourse b => SeasonalLook.of(
+        b.building.style,
+        b.building.season,
+      ),
+      _ => null,
+    };
+  }
 
   /// The building climbed (or shown behind the menu), or null in an
   /// endless climb.
@@ -383,10 +395,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   BuildingDef? get building => buildingCourse?.building;
 
   /// How the building looks; null on the endless building (zone facades).
-  BuildingLook? get look => switch (buildingCourse) {
-    final c? => SeasonalLook.of(c.building.style, c.building.season),
-    null => null,
-  };
+  BuildingLook? get look => _look;
+  BuildingLook? _look;
 
   /// Device pixels per logical pixel, for art drawn into images.
   double devicePixelRatio = 1;
@@ -1371,7 +1381,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     hasShield.value = player.hasShield && !_spareHelmetDue;
     magnetLeft.value = player.magnetTime;
     boostLeft.value = player.boostTime;
-    gripPercent.value = hasGrip && !inTutorial ? (grip * 100).floor() : null;
+    gripPercent.value = hasGrip ? (grip * 100).floor() : null;
   }
 
   void _spawnAhead() {
@@ -1466,11 +1476,14 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         _autoDodge();
         continue;
       }
-      if (player.hasShield) {
+      // A gap too far is Strength's gate: no helmet or glide saves it,
+      // and both are kept.
+      final gate = hazard.cause == FallCause.tooFar;
+      if (player.hasShield && !gate) {
         _breakShield(e);
         continue;
       }
-      if (glidesLeft.value > 0) {
+      if (glidesLeft.value > 0 && !gate) {
         _glide(e);
         continue;
       }
@@ -2407,7 +2420,13 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   void _publishTutorial() {
     final prompt = _tutorial?.prompt;
-    if (prompt != tutorialPrompt.value) tutorialPrompt.value = prompt;
+    if (prompt == tutorialPrompt.value) return;
+    // The coin row: the grip drops so its coins visibly fill it.
+    if (prompt?.step == TutorialStep.coins &&
+        tutorialPrompt.value?.step != TutorialStep.coins) {
+      grip = math.min(grip, kTutorialGripShare);
+    }
+    tutorialPrompt.value = prompt;
   }
 
   void _endTutorial() {

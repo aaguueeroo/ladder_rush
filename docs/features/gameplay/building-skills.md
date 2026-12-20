@@ -30,7 +30,7 @@ On each building the climber trains from zero: four **skills**, bought with coin
 
 **Strength and long gaps.**
 - From the Apartment Block on, bare-wall gaps can be **long**: 2 floors (from building 2), 3 (from building 3), 4 (from building 4), mixed with the usual 1-floor gaps. A long gap only ever covers one or two of the three columns at the same height, so there is always a column to leap to: with low Strength the player goes round it. A long gap's sign shows its length ("↑ ×2") and is dimmed (with a padlock-free "too far" cross) when the current Strength can't clear it.
-- A jump at a gap the climber can't clear is still a jump, but the climber lands on bare wall and falls (fall cause **Too far to jump**).
+- A jump at a gap the climber can't clear is still a jump, but the climber lands on bare wall and falls (fall cause **Too far to jump**). A helmet doesn't save it (picked up or the Spare helmet, [[buildings-and-stages]]), nor does a glide: the gap is Strength's gate. The helmet stays on.
 - Clearing a long gap: a **BIG JUMP!** pop and 3 × floors coins (counts as a close call for the combo when it was late).
 - A jump at a long gap Strength clears holds at the top of its arc until the climber is past the gap's last floor, then comes down, so it clears any length at any speed; the spawner keeps the floor after a long gap free of hazards for the landing (1 floor).
 
@@ -381,7 +381,7 @@ The [[game-over-and-retry]] panel with the [[buildings-and-stages]] roof bar, ch
 - **Empty: the slip (0.6 s).** The bar's track flashes (the empty bar's border goes `danger` twice, 150 ms each); the climber takes a new **Hang** pose (one hand up on the hold (−10, −40), the other arm and both legs dangling (14, 4), (±6, 30), in `ClimberArt` units), swinging ±6° once; the climb speed eases to 0 (`easeOut`). Then the usual fall and game over, cause "Ran out of grip".
 - **Frozen** (no drain: the rocket, the 3-2-1, Second Wind's invulnerability): the bar shows as it is; nothing else changes.
 - **Second Wind after an empty grip:** during the 3-2-1 the fill grows from 0 to 30% (400 ms `easeOutCubic`); "Grip low" can be announced again.
-- **Tutorial:** the bar is hidden (no drain, and the tutorial teaches moves); when the tutorial ends it fades in (150 ms).
+- **Tutorial:** the bar shows but never drains; the coin row (row 5, [[first-run-tutorial]]) drops it to half so its coins fill it, with a gold glow ring round it while that row's prompt shows.
 - **Roof:** the bar fades out (150 ms) with the arrival.
 - **Reduce motion:** no pulse and no hand shake; GRIP LOW, the colours and the sound stay.
 - **Text scale:** the label is clamped to 1.3× as the HUD.
@@ -492,7 +492,7 @@ All four skills at MAX. iOS simulator.
 - Design: skill tile states told apart in greyscale: can buy (raised, gold foot), can't afford (flat, padlock in the foot), MAX (flat, MAX); a buy (coins fly from the chip, pop, level rolls, haptic, `buy`); rapid taps buy one level each; a tap when short shakes the tile and shows "Need {n} more" above the row, buying nothing; reduce motion (cross-fades only).
 - Design: game over after a grip fall, a long-gap fall and a pigeon fall: the arrow and hint on Stamina, Strength and Agility, appearing after the bank; no arrow when that skill is maxed; PLAY AGAIN in the same place; the panel fits an SE without scrolling at the default text size. Weekly Climb game over unchanged (missions well, no row).
 - Design: the SKILLS tab first and opened by default, GEAR and CLIMBERS beside it, the two tab lines; the four cards at the longest next-level line ("140% → 150% of the roof") on an SE.
-- Design: the grip bar 10 under the feet, following the climber's leaps; GRIP LOW with the red fill and the pulse under 20% (with reduce motion: no pulse, the word and colour still change); the slip's Hang pose; Second Wind refills to 30%; hidden in the tutorial; absent in the Weekly Climb.
+- Design: the grip bar 10 under the feet, following the climber's leaps; GRIP LOW with the red fill and the pulse under 20% (with reduce motion: no pulse, the word and colour still change); the slip's Hang pose; Second Wind refills to 30%; shown but frozen in the tutorial (half on the coin row, its gold ring); absent in the Weekly Climb.
 - Design: a 2-, 3- and 4-floor gap: one stretch of plain wall with a tape X on every floor and the cornice broken between them; the "↑ ×n" sign one floor below on the pillar, never over a frame; with too little Strength the sign is grey with the red ✕ badge (check in greyscale: the badge shows it). BIG JUMP! with its coins; DODGE! without coins or haptic.
 - Design: the building-cleared screen with the skills line fits an SE at the default text size (Apartment Block, 2-line title; Sky Palace with its stage lines); the next menu rolls the levels to 0 once.
 - Regression: menu square tiles (dots, pips, WEEKLY's look) work in the rails; the shop's GEAR tab is the old Upgrades tab; the building-cleared screen otherwise unchanged.
@@ -523,4 +523,4 @@ All four skills at MAX. iOS simulator.
 - **The long jump is held, not physical:** the climb's speed and the jump's arc don't change with Strength beyond the speed bonus; the jump waits at the top of its arc until the gap is past (`_BigJump` in the game). A jump too far isn't held: it comes down on the gap's bare wall after its first floor.
 - **The Weekly Climb's seeded layouts must not change:** long gaps draw nothing from the spawner's random numbers when the course allows 1 floor only, and skill rolls (Agility's dodge) use no random numbers at level 0. Don't add draws on the Weekly path.
 - **BIG JUMP!'s coins are not multiplied by Income** (they aren't in Income's list); its close-call part is.
-- **The tutorial climb has no grip** and ends near 57 m: a new player's first climb almost reaches the Corner House roof (60 m) before any skill.
+- **The tutorial climb never drains the grip** (it shows it, and only the coin row lowers it) and ends near 57 m: a new player's first climb almost reaches the Corner House roof (60 m) before any skill.

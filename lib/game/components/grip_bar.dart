@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 
 import '../config.dart';
 import '../parkour_rush_game.dart';
+import '../tutorial.dart';
 import '../palette.dart';
 
 /// The grip bar under the climber's feet (building-skills spec): in the
@@ -56,9 +57,19 @@ class GripBar extends Component with HasGameReference<ParkourRushGame> {
   double _emptyTime = 0;
   double _pulse = 0;
 
+  /// The tutorial's coin row: a gold ring round the bar, pulsing over
+  /// [_glowTime] (none with reduce motion: the ring stays).
+  double _glow = 0;
+  static const _glowTime = 1.2;
+  static final _ring = _track.inflate(4);
+  static final _glowPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3;
+  static final _gold = AlphaRamp.of(Palette.uiGold);
+  bool get _glowing => game.tutorialPrompt.value?.step == TutorialStep.coins;
+
   bool get _visible =>
       game.hasGrip &&
-      !game.inTutorial &&
       game.status.value != GameStatus.rooftop &&
       game.status.value.isLive;
 
@@ -90,6 +101,7 @@ class GripBar extends Component with HasGameReference<ParkourRushGame> {
     if (_refillLeft > 0) _refillLeft = math.max(0, _refillLeft - dt);
     _emptyTime = grip <= 0 ? _emptyTime + dt : 0;
     _pulse = game.gripLow ? (_pulse + dt) % _pulseTime : 0;
+    _glow = _glowing ? (_glow + dt) % _glowTime : 0;
   }
 
   @override
@@ -146,9 +158,15 @@ class GripBar extends Component with HasGameReference<ParkourRushGame> {
         _emptyTime < 4 * _flashTime &&
         (_emptyTime ~/ _flashTime).isEven;
     _border.color = flash ? Palette.danger : Palette.uiInk;
-    canvas
-      ..drawRRect(_track, _border)
-      ..restore();
+    canvas.drawRRect(_track, _border);
+    if (_glowing) {
+      final k = game.reduceMotion
+          ? 1.0
+          : 0.5 + 0.5 * math.sin(2 * math.pi * _glow / _glowTime);
+      _glowPaint.color = _gold.at(k);
+      canvas.drawRRect(_ring, _glowPaint);
+    }
+    canvas.restore();
     if (fading) canvas.restore();
   }
 }

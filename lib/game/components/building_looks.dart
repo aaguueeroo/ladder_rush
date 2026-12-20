@@ -32,17 +32,20 @@ abstract class BuildingLook {
   static BuildingLook of(
     BuildingStyle style, [
     Season season = Season.summer,
-  ]) => _instances.putIfAbsent(
-    (style, season),
-    () => switch (style) {
-      BuildingStyle.cornerHouse => _CornerHouse(season),
-      BuildingStyle.apartmentBlock => _ApartmentBlock(season),
-      BuildingStyle.officeTower => _OfficeTower(season),
-      BuildingStyle.grandHotel => _GrandHotel(season),
-      BuildingStyle.skyPalace => _SkyPalace(season),
-    },
-  );
-  static final _instances = <(BuildingStyle, Season), BuildingLook>{};
+  ]) => _instances[slot(style, season)] ??= switch (style) {
+    BuildingStyle.cornerHouse => _CornerHouse(season),
+    BuildingStyle.apartmentBlock => _ApartmentBlock(season),
+    BuildingStyle.officeTower => _OfficeTower(season),
+    BuildingStyle.grandHotel => _GrandHotel(season),
+    BuildingStyle.skyPalace => _SkyPalace(season),
+  };
+  static final _instances = List<BuildingLook?>.filled(slots, null);
+
+  /// The looks are kept in fixed tables by style and season, so a lookup
+  /// builds no key.
+  static final slots = BuildingStyle.values.length * Season.values.length;
+  static int slot(BuildingStyle style, Season season) =>
+      style.index * Season.values.length + season.index;
 
   /// The season this look is drawn in.
   Season get season;
@@ -1830,14 +1833,13 @@ class SeasonalLook extends BuildingLook {
   /// life (its pictures are recorded once).
   static BuildingLook of(BuildingStyle style, Season season) {
     if (season == Season.summer) return BuildingLook.of(style);
-    final base = BuildingLook.of(style, season);
-    return _looks.putIfAbsent((
-      style,
+    return _looks[BuildingLook.slot(style, season)] ??= SeasonalLook._(
+      BuildingLook.of(style, season),
       season,
-    ), () => SeasonalLook._(base, season));
+    );
   }
 
-  static final _looks = <(BuildingStyle, Season), SeasonalLook>{};
+  static final _looks = List<SeasonalLook?>.filled(BuildingLook.slots, null);
 
   final BuildingLook base;
   @override

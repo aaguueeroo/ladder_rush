@@ -215,6 +215,7 @@ class Progress {
     this.gearSeen = 0,
     this.mapStageSeen = 1,
     this.spareHelmetTold = false,
+    this.stageClearUntold = false,
   });
 
   /// Bumped when the JSON shape changes incompatibly; [fromJson] migrates.
@@ -309,6 +310,10 @@ class Progress {
   /// The one-time "You start with a helmet now" toast was shown.
   final bool spareHelmetTold;
 
+  /// A save from before stages had the Sky Palace cleared: Stage 1 was
+  /// cleared on load, and the menu's one-time toast says so.
+  final bool stageClearUntold;
+
   StageDef get stageDef => stageOf(stage);
 
   /// The building climbed now: the first of the stage not cleared.
@@ -395,6 +400,10 @@ class Progress {
   Progress? tellSpareHelmet() =>
       spareHelmetTold ? null : copyWith(spareHelmetTold: true);
 
+  /// The menu told the stage cleared on load.
+  Progress? tellStageClear() =>
+      stageClearUntold ? copyWith(stageClearUntold: false) : null;
+
   int upgradeLevel(UpgradeTrack t) => upgrades[t] ?? 0;
 
   /// What the gear gives a building climb.
@@ -467,6 +476,7 @@ class Progress {
     int? gearSeen,
     int? mapStageSeen,
     bool? spareHelmetTold,
+    bool? stageClearUntold,
   }) => Progress(
     coins: coins ?? this.coins,
     upgrades: upgrades ?? this.upgrades,
@@ -500,6 +510,7 @@ class Progress {
     gearSeen: gearSeen ?? this.gearSeen,
     mapStageSeen: mapStageSeen ?? this.mapStageSeen,
     spareHelmetTold: spareHelmetTold ?? this.spareHelmetTold,
+    stageClearUntold: stageClearUntold ?? this.stageClearUntold,
   );
 
   // ------------------------------------------------------------- rules
@@ -582,15 +593,21 @@ class Progress {
     final next = _withClimb(run);
     final i = run.building;
     if (i == null || !run.cleared || i != stageDef.length - 1) return next;
-    final reward = stageRewardFor(i);
-    return next.copyWith(
+    return next._clearStage(now);
+  }
+
+  /// The stage cleared: on to the next stage's first building, its bests
+  /// kept, the stage reward paid once (a badge dated [now]).
+  Progress _clearStage(DateTime? now) {
+    final reward = stageRewardFor(stageDef.length - 1);
+    return copyWith(
       stage: stage + 1,
       buildingsCleared: 0,
       buildingBest: const [],
       mapClearsSeen: 0,
       skills: SkillLevels.zero,
-      earlierBests: {...earlierBests, stage: next.buildingBest},
-      coins: reward == null ? null : next.coins + reward.coins,
+      earlierBests: {...earlierBests, stage: buildingBest},
+      coins: reward == null ? null : coins + reward.coins,
       stageRewardsClaimed: reward == null ? null : stage,
       stageBadges: reward != null && reward.gear == null
           ? {...stageBadges, stage: now ?? DateTime.now()}
@@ -760,6 +777,7 @@ class Progress {
     'gearSeen': gearSeen,
     'mapStageSeen': mapStageSeen,
     'spareHelmetTold': spareHelmetTold,
+    'stageClearUntold': stageClearUntold,
   };
 
   /// Reads a saved blob field by field, so one bad field never loses the
@@ -789,7 +807,7 @@ class Progress {
     final stage = math.max(1, jsonInt(j['stage']) ?? 1);
     final buildings = kStage1.length;
     final cleared = (jsonInt(j['buildingsCleared']) ?? 0).clamp(0, buildings);
-    return Progress(
+    final loaded = Progress(
       coins: math.max(0, jsonInt(j['coins']) ?? 0),
       upgrades: upgrades,
       ownedClimbers: owned,
@@ -863,6 +881,14 @@ class Progress {
       gearSeen: math.max(0, jsonInt(j['gearSeen']) ?? 0),
       mapStageSeen: (jsonInt(j['mapStageSeen']) ?? stage).clamp(1, stage),
       spareHelmetTold: jsonBool(j['spareHelmetTold']) ?? false,
+      stageClearUntold: jsonBool(j['stageClearUntold']) ?? false,
     );
+    // A save from before stages (no stage rewards yet) with the Sky
+    // Palace cleared: the stage is cleared now, its reward paid once, and
+    // the menu says so. A newer save is only held in range.
+    final beforeStages = j['stageRewardsClaimed'] == null;
+    return !beforeStages || cleared < buildings
+        ? loaded
+        : loaded._clearStage(null).copyWith(stageClearUntold: true);
   }
 }

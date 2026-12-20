@@ -10,7 +10,6 @@ import '../game/config.dart';
 import '../game/game_events.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
-import '../game/tutorial.dart';
 import 'design.dart';
 import 'run_banners.dart';
 import 'slot_toasts.dart';
@@ -464,115 +463,89 @@ class _BoostMeterState extends State<_BoostMeter>
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: game.tutorialPrompt,
-    builder: (_, prompt, _) {
-      final glow = prompt?.step == TutorialStep.coins;
-      return ValueListenableBuilder(
-        valueListenable: game.boostLeft,
-        builder: (_, boost, _) => ValueListenableBuilder(
-          valueListenable: game.boostCharge,
-          builder: (_, charge, _) {
-            final boosting = boost > 0;
-            final fill = (boosting ? boost / game.tuning.boostTime : charge)
-                .clamp(0.0, 1.0);
-            final hot = !boosting && charge >= _pulseFrom;
-            _syncPulse(hot || glow);
-            return Semantics(
-              label: boosting
-                  ? 'Rocket on'
-                  : 'Rocket, ${(charge * 100).round()} percent charged',
-              excludeSemantics: true,
-              child: Row(
-                children: [
-                  RotationTransition(
-                    turns: hot ? _wiggle : _noTurn,
-                    child: Icon(
-                      Icons.rocket_launch_rounded,
-                      size: 18,
-                      color: boosting ? Palette.flame : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        if (glow)
-                          // 4 outside the track on every side.
-                          Positioned(
-                            left: -4,
-                            top: -4,
-                            right: -4,
-                            bottom: -4,
-                            child: FadeTransition(
-                              opacity: _wave,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(13),
-                                  border: Border.all(
-                                    color: Palette.uiGold,
-                                    width: 3,
+    valueListenable: game.boostLeft,
+    builder: (_, boost, _) => ValueListenableBuilder(
+      valueListenable: game.boostCharge,
+      builder: (_, charge, _) {
+        final boosting = boost > 0;
+        final fill = (boosting ? boost / game.tuning.boostTime : charge).clamp(
+          0.0,
+          1.0,
+        );
+        final hot = !boosting && charge >= _pulseFrom;
+        _syncPulse(hot);
+        return Semantics(
+          label: boosting
+              ? 'Rocket on'
+              : 'Rocket, ${(charge * 100).round()} percent charged',
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              RotationTransition(
+                turns: hot ? _wiggle : _noTurn,
+                child: Icon(
+                  Icons.rocket_launch_rounded,
+                  size: 18,
+                  color: boosting ? Palette.flame : Colors.white,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Palette.uiInk.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: Palette.uiInk, width: 2),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: fill,
+                              child: FadeTransition(
+                                opacity: hot ? _fillAlpha : _still,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: boosting
+                                        ? Palette.flame
+                                        : Palette.uiGold,
+                                    borderRadius: BorderRadius.circular(7),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        Container(
-                          height: 18,
-                          decoration: BoxDecoration(
-                            color: Palette.uiInk.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: Palette.uiInk, width: 2),
-                          ),
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: FractionallySizedBox(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: fill,
-                                  child: FadeTransition(
-                                    opacity: hot ? _fillAlpha : _still,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: boosting
-                                            ? Palette.flame
-                                            : Palette.uiGold,
-                                        borderRadius: BorderRadius.circular(7),
-                                      ),
-                                    ),
-                                  ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'ROCKET',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1,
+                                  fontWeight: FontWeight.w900,
+                                  color: Palette.uiCream.withValues(alpha: 0.8),
                                 ),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    'ROCKET',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1,
-                                      fontWeight: FontWeight.w900,
-                                      color: Palette.uiCream.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            );
-          },
-        ),
-      );
-    },
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 

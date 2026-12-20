@@ -6,6 +6,7 @@ import 'package:parkour_rush/game/game_events.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
 import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/game/skills.dart';
+import 'package:parkour_rush/game/tutorial.dart';
 
 import 'helpers/game_harness.dart';
 
@@ -28,29 +29,6 @@ Future<ParkourRushGame> _onBuilding(
   );
   await progress.ready;
   return pumpGame(tester, progress: progress);
-}
-
-/// A long gap of [floors] on the climber's column, [above] units up; the
-/// climber jumps just before it and plays until past it or down.
-Future<Gap> _jumpLongGap(
-  WidgetTester tester,
-  ParkourRushGame game, {
-  required int floors,
-  double above = 2 * kFloorHeight,
-}) async {
-  final gap = Gap(game.player.lane, game.distance + above, floors: floors);
-  game.world.add(gap);
-  await tester.pump();
-  await advanceUntil(tester, game, () => gap.baseH - game.distance < 70);
-  game.jump();
-  await advanceUntil(
-    tester,
-    game,
-    () =>
-        game.status.value != GameStatus.playing ||
-        (game.distance > gap.topEdge + kFloorHeight && !game.player.isAirborne),
-  );
-  return gap;
 }
 
 void main() {
@@ -144,13 +122,40 @@ void main() {
     });
   });
 
+  testWidgets('the tutorial shows the grip; its coin row drops it to half '
+      'and the coins fill it, all under the Corner House roof', (tester) async {
+    final progress = fakeProgress(
+      Progress(trophies: allTrophies, trophiesBackfilled: true),
+    );
+    await progress.ready;
+    final game = await pumpGame(tester, progress: progress);
+    game.startRun();
+    expect(game.inTutorial, isTrue);
+    await advanceUntil(
+      tester,
+      game,
+      () => game.tutorialPrompt.value?.step == TutorialStep.coins,
+      seconds: 90,
+    );
+    expect(game.tutorialPrompt.value?.step, TutorialStep.coins);
+    expect(game.grip, kTutorialGripShare);
+    await advance(tester, game, 0.3);
+    expect(game.gripPercent.value, 50);
+    game.collectCoin();
+    expect(game.grip, greaterThan(kTutorialGripShare));
+    await advanceUntil(tester, game, () => !game.inTutorial, seconds: 30);
+    expect(game.inTutorial, isFalse);
+    expect(game.status.value, GameStatus.playing);
+    expect(game.climbedMeters, lessThan(game.building!.roofMeters));
+  });
+
   group('long gaps', () {
     testWidgets('too far with Strength 0: the jump comes down on the bare '
         'wall, "A jump too far, for now"', (tester) async {
       final game = await _onBuilding(tester, building: 1);
       game.startRun(startMeters: 40);
       await emptyWorld(tester, game);
-      await _jumpLongGap(tester, game, floors: 2);
+      await jumpLongGap(tester, game, floors: 2);
       expect(game.status.value, GameStatus.dying);
       await advance(tester, game, 1.5);
       expect(game.lastResult!.cause, FallCause.tooFar);
@@ -168,7 +173,7 @@ void main() {
       game.events.listen(events.add);
       game.startRun(startMeters: 40);
       await emptyWorld(tester, game);
-      await _jumpLongGap(tester, game, floors: 2);
+      await jumpLongGap(tester, game, floors: 2);
       expect(game.status.value, GameStatus.playing);
       final big = events.whereType<BigJumpMade>().single;
       expect(big.coins, greaterThanOrEqualTo(2 * kBigJumpCoinsPerFloor));

@@ -210,6 +210,42 @@ void main() {
         Trophy.maxedOut,
       ]);
     });
+
+    test('an old save with the Sky Palace cleared has Stage 1 cleared: the '
+        'reward paid once, on Stage 2 at the Corner House, told once', () {
+      final old = const Progress(
+        tutorialDone: true,
+        coins: 200,
+        buildingsCleared: 5,
+        buildingBest: [60, 150, 300, 500, 800],
+        mapClearsSeen: 5,
+      ).toJson();
+      for (final k in [
+        'stageRewardsClaimed',
+        'mapStageSeen',
+        'stageClearUntold',
+      ]) {
+        old.remove(k);
+      }
+      final p = Progress.fromJson(jsonDecode(jsonEncode(old)));
+      expect(p.stage, 2);
+      expect(p.building.name, 'Corner House');
+      expect(p.buildingsCleared, 0);
+      expect(p.has(Gear.rocket), isTrue);
+      expect(p.coins, 200 + kStageRewardCoins.first);
+      expect(p.stageRewardsClaimed, 1);
+      expect(p.earlierBests[1], [60, 150, 300, 500, 800]);
+      expect(p.mapWelcomePending, isTrue);
+      expect(p.stageClearUntold, isTrue);
+
+      // Saved and loaded again: nothing paid twice; told once.
+      final again = Progress.fromJson(jsonDecode(jsonEncode(p.toJson())));
+      expect(again.stage, 2);
+      expect(again.coins, p.coins);
+      final told = again.tellStageClear()!;
+      expect(told.stageClearUntold, isFalse);
+      expect(told.tellStageClear(), isNull);
+    });
   });
 
   test('rocket missions are offered only once the Rocket is unlocked; the '
