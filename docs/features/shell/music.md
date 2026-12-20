@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: shipped
+status: in-progress
 updated: 2026-12-19
 ---
 
@@ -22,9 +22,32 @@ Original music composed and synthesized by our own code (no licences, no samples
 - Climb → game over (a fall): the sting plays when the game-over panel opens; the menu theme fades in over 1.5 s as it ends.
 - Climb → roof: the fanfare plays on landing; the building-cleared screen and the city map's clear animation follow with no music until the fanfare ends, then the menu theme fades in over 1.5 s.
 - Quitting a climb from pause: the menu theme fades in over 600 ms.
-- **Pause:** the music bus low-passes from fully open to 700 Hz over 300 ms and drops 6 dB; on GO it opens again over 300 ms. In the menu this does nothing.
+- **Pause:** the music bus low-passes from fully open to 700 Hz over 300 ms and drops 6 dB; it stays muffled through the 3-2-1 and opens again over 300 ms on GO. In the menu this does nothing.
 - **Second Wind:** the music stays stopped while the Second Wind dialog is open (its tension loop comes with the climb music).
-- **Climb music:** none yet; during a climb only the sound effects play.
+- **Climb music** (an adaptive loop): C major, 120 BPM, 32 s, four stems that always play in sync: DRUMS, BASS, HARMONY and LEAD+ARP, plus a ROCKET arp layer. Which stems are heard, and how fast the loop plays, follow the climb:
+
+  | On a building ([[buildings-and-stages]]) | Heard |
+  |---|---|
+  | start | drums (muffled to 2 kHz) and bass |
+  | 25% milestone | drums open, + harmony |
+  | 50% milestone | + lead |
+  | 75% milestone | + arp (everything) |
+  | last 10% before the roof | everything, the drums' hats brighter, a rising sweep into the roof |
+
+  | Building | Speed (tempo, key) |
+  |---|---|
+  | Corner House | 1.000 (120 BPM, C) |
+  | Apartment Block | 1.0595 (127, C#) |
+  | Office Tower | 1.1225 (135, D) |
+  | Grand Hotel | 1.1892 (143, D#) |
+  | Sky Palace | 1.2599 (151, E) |
+
+  The **Weekly Climb** (endless, with altitude zones) follows the zones instead: STREET drums (muffled) + bass at 1.000; DOWNTOWN drums open + harmony at 1.0595; SKYLINE + lead at 1.1225; SUNSET HEIGHTS everything at 1.1892; NIGHT TOWER everything at 1.2599; STRATOSPHERE everything at 1.2599. A stem joins on the next bar line with a 1-bar fade; a speed change glides over 1 bar from the next bar line, under the milestone or zone banner's sound.
+- **Climb start:** the climb music starts with the first move after the 3-2-1, and on a resumed climb it carries on where it was.
+- **Rocket:** while the rocket boost runs, the ROCKET arp layer joins (fades in 1 beat, out over 1 bar after).
+- **Fall:** the hit's slow motion is a tape stop: the climb music slows from its speed to 40% and closes to 700 Hz over 400 ms, then stops.
+- **Second Wind:** a 4 s tension loop (A minor, a heartbeat bass, a ticking woodblock on each second) plays at the climb's speed while the dialog is open; CONTINUE resumes the climb music where it stopped, at its speed, its filter opening over 300 ms; giving up goes to the game-over sting.
+- **Danger and the climb music:** while a hazard warning plays (`pigeon_warn`, `pot_warn`, `gust`, `duck_now`, `buzz`, `tired`) the music bus dips 3 dB in 30 ms and recovers over 400 ms.
 - **Ducking:** while a reward fanfare-like sound effect plays (`rank_up`, `reward`, `mission`, `trophy`, `new_best`) the music bus dips 4 dB in 30 ms and recovers over 400 ms. Coins never duck it.
 
 **Rules**
@@ -39,7 +62,11 @@ Original music composed and synthesized by our own code (no licences, no samples
 
 - Home: the menu theme plays and loops without a gap or click (listen across the 40 s seam).
 - CLIMB!: the theme fades out. Fall: the sting plays, then the theme fades in. Reach a roof (`--dart-define=BUILDING=0` and START_METERS near the roof): the fanfare plays instead, then the theme. Second Wind: no music while it shows.
-- Pause: the music goes muffled and quieter; GO opens it again.
+- Pause: the music goes muffled and quieter, stays so through 3-2-1; GO opens it again.
+- A building climb (`--dart-define=BUILDING=n`): drums and bass at the start; harmony at 25%, lead at 50%, everything at 75%, the lift in the last 10%; each building a little faster and higher than the one before. No gap, no restart, no click when a stem joins.
+- Weekly Climb with START_METERS at each zone's start: the stems and speed of the zone table.
+- Rocket: the arp layer joins and leaves. Fall: the tape stop. Second Wind: the tension loop; CONTINUE carries the climb music on; no thanks → the sting.
+- A hazard warning dips the music a little.
 - Music off: no music anywhere, sound effects still play; Sound effects off: music still plays.
 - With Spotify playing, the game's music stays silent and Spotify keeps playing; the sound effects still play (unless the silent switch is on).
 - A rewarded video: no game music during it; after it the music carries on.
