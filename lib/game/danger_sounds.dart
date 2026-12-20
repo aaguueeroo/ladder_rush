@@ -10,6 +10,7 @@ enum DangerWarning {
   /// A hovering pigeon: every 0.35 s, down to every 0.15 s at its launch.
   wingFlap.repeat(
     Sfx.wingFlap,
+    after: Sfx.pigeonWarn,
     slowest: 0.35,
     fastest: 0.15,
     rampFrom: kPigeonWarnTime - kPigeonGlideTime,
@@ -17,7 +18,13 @@ enum DangerWarning {
 
   /// A power line's sparks: every 0.4 s, down to every 0.12 s in its last
   /// 0.5 s.
-  sparks.repeat(Sfx.crackle, slowest: 0.4, fastest: 0.12, rampFrom: 0.5),
+  sparks.repeat(
+    Sfx.crackle,
+    after: Sfx.crackle,
+    slowest: 0.4,
+    fastest: 0.12,
+    rampFrom: 0.5,
+  ),
   potFall.loop(SfxLoop.potFall),
   junkWhistle.loop(SfxLoop.junkWhistle),
   cradleHum.loop(SfxLoop.cradleHum),
@@ -25,6 +32,7 @@ enum DangerWarning {
 
   const DangerWarning.repeat(
     Sfx this.sound, {
+    required Sfx this.after,
     required this.slowest,
     required this.fastest,
     required this.rampFrom,
@@ -32,12 +40,16 @@ enum DangerWarning {
 
   const DangerWarning.loop(SfxLoop this.loop)
     : sound = null,
+      after = null,
       slowest = 0,
       fastest = 0,
       rampFrom = 1;
 
   /// The repeated sound, or null for a loop.
   final Sfx? sound;
+
+  /// The hazard's notice: the first repeat waits until it has ended.
+  final Sfx? after;
   final SfxLoop? loop;
 
   /// Seconds between repeats: [slowest] until [rampFrom] s from the
@@ -96,6 +108,14 @@ class DangerSounds {
   final _repeater = List<Object?>.filled(capacity, null);
   final _heardAt = Float64List(capacity);
 
+  /// No repeat before this: the end of the hazard's notice.
+  final _notBefore = Float64List(capacity);
+
+  /// Per [DangerWarning], by index: the hazard its loop was last heard
+  /// for. Another one taking it over starts the loop again (with its fade)
+  /// rather than jumping its pitch and pan.
+  final _loopHolder = List<Object?>.filled(DangerWarning.values.length, null);
+
   /// Which repeater slots are still offered, while a frame ends.
   final _kept = List<bool>.filled(capacity, false);
 
@@ -148,7 +168,9 @@ class DangerSounds {
       final sound = _warning[i].sound;
       if (sound == null || chosen & (1 << i) == 0) continue;
       final r = _repeaterOf(_source[i]);
-      if (r < 0 || now - _heardAt[r] < _warning[i].interval(_timeLeft[i])) {
+      if (r < 0 ||
+          now < _notBefore[r] ||
+          now - _heardAt[r] < _warning[i].interval(_timeLeft[i])) {
         continue;
       }
       _feedback.play(sound, pan: _pan[i]);
@@ -165,6 +187,12 @@ class DangerSounds {
         if (_warning[i] != w || chosen & (1 << i) == 0) continue;
         if (at < 0 || _timeLeft[i] < _timeLeft[at]) at = i;
       }
+      final holder = at >= 0 ? _source[at] : null;
+      final was = _loopHolder[k];
+      if (was != null && holder != null && !identical(was, holder)) {
+        _feedback.loop(loop, on: false);
+      }
+      _loopHolder[k] = holder;
       _feedback.loop(
         loop,
         on: at >= 0,
@@ -184,7 +212,8 @@ class DangerSounds {
 
   /// Keeps the repeater slot of every repeating hazard still offering
   /// (heard or not), frees the others, and gives a newcomer a slot: its
-  /// first repeat one interval after its notice.
+  /// first repeat one interval after its notice, and not before the notice
+  /// has ended.
   void _keepRepeaters(double now) {
     _kept.fillRange(0, capacity, false);
     for (var i = 0; i < _offers; i++) {
@@ -201,6 +230,7 @@ class DangerSounds {
       if (free < 0) return;
       _repeater[free] = _source[i];
       _heardAt[free] = now;
+      _notBefore[free] = now + _feedback.lengthOf(_warning[i].after!);
     }
   }
 

@@ -528,7 +528,8 @@ class Gap extends Entity with Hazard {
   double get _signY => _lowest + kFloorHeight;
 
   /// `jump_now` played: once, the first moment its sign is on screen
-  /// with the climber on its column.
+  /// with the climber on its column; never for a long gap too far to jump
+  /// (its grey sign: going round it is the way).
   bool _jumpSaid = false;
 
   @override
@@ -536,6 +537,7 @@ class Gap extends Entity with Hazard {
     super.update(dt);
     if (_jumpSaid ||
         reached ||
+        isLong && _sign.tooFar ||
         !game.isPlaying ||
         game.player.lane != lane ||
         screenY +
@@ -1069,8 +1071,8 @@ class Pigeon extends Entity with Hazard {
           if (_x > kDesignWidth + 80) removeFromParent();
         }
         x0 = _toScreen(_x);
-        if (isWarning && !dodged) {
-          // Wing flaps, faster as its launch nears.
+        if (isWarning && !dodged && !showsDuckSign) {
+          // Wing flaps, faster as its launch nears, until "duck now".
           game.danger.offer(
             this,
             DangerWarning.wingFlap,

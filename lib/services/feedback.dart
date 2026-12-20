@@ -259,6 +259,10 @@ abstract class GameFeedback {
 
   void haptic(HapticLevel level);
 
+  /// How long [sound] plays at its recorded pitch, in seconds (its first
+  /// variant); 0 when it isn't loaded.
+  double lengthOf(Sfx sound);
+
   /// Keeps [loop] playing while [on] is true, at [pitch], [volume] and
   /// [pan]: call it every frame with the state; it only acts on a change.
   void loop(
@@ -920,6 +924,9 @@ class FeedbackService implements GameFeedback {
   static double _decibels(double db) => math.pow(10, db / 20).toDouble();
 
   @override
+  double lengthOf(Sfx sound) => _sounds.lengthOf(_files[sound.index].first);
+
+  @override
   void haptic(HapticLevel level) {
     if (!settings().haptics) return;
     unawaited(switch (level) {
@@ -1408,6 +1415,9 @@ class SoLoudSounds implements SoundPlayer {
   final _sources = <String, AudioSource>{};
   final _lengths = <String, double>{};
   final _sfxLoops = <String, SoundHandle>{};
+
+  /// Each loop's volume as last set, so only a change fades it.
+  final _sfxLoopVolumes = <String, double>{};
   final _music = <String, AudioSource>{};
   final _buses = <AudioBus, Bus>{};
   bool _limiterOn = false;
@@ -1628,6 +1638,7 @@ class SoLoudSounds implements SoundPlayer {
         ..setPause(handle, false)
         ..fadeVolume(handle, volume, _sfxLoopFade);
       _sfxLoops[file] = handle;
+      _sfxLoopVolumes[file] = volume;
     } catch (e) {
       _log('looping $file', e);
       if (handle != null) unawaited(_soloud.stop(handle).catchError((_) {}));
@@ -1646,9 +1657,12 @@ class SoLoudSounds implements SoundPlayer {
     try {
       _soloud
         ..setRelativePlaySpeed(handle, pitch)
-        // A fade replaces the one it started with; a set volume wouldn't.
-        ..fadeVolume(handle, volume, _sfxLoopFade)
         ..setPan(handle, pan);
+      if (_sfxLoopVolumes[file] != volume) {
+        // A fade replaces the one it started with; a set volume wouldn't.
+        _soloud.fadeVolume(handle, volume, _sfxLoopFade);
+        _sfxLoopVolumes[file] = volume;
+      }
     } catch (e) {
       _log('setting $file', e);
     }

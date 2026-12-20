@@ -69,6 +69,12 @@ class FakeFeedback implements GameFeedback {
   @override
   void haptic(HapticLevel level) => haptics.add(level);
 
+  /// What [lengthOf] says each sound lasts; 0 for the others.
+  final lengths = <Sfx, double>{};
+
+  @override
+  double lengthOf(Sfx sound) => lengths[sound] ?? 0;
+
   @override
   void coin() => coins++;
 

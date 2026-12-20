@@ -5,6 +5,25 @@ import 'package:parkour_rush/services/feedback.dart';
 
 import 'helpers/fakes.dart';
 
+/// Every call for the pot's whistle: on or off, at what pitch.
+class _LoopLog extends FakeFeedback {
+  final potFall = <(bool, double)>[];
+
+  @override
+  void loop(
+    SfxLoop loop, {
+    required bool on,
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  }) {
+    if (loop == SfxLoop.potFall && (on || loops[loop] == true)) {
+      potFall.add((on, pitch));
+    }
+    super.loop(loop, on: on, pitch: pitch, volume: volume, pan: pan);
+  }
+}
+
 void main() {
   const frame = 1 / 60;
 
@@ -40,6 +59,42 @@ void main() {
       danger.endFrame(now, heard: true);
     }
     expect(feedback.sounds, hasLength(heard));
+  });
+
+  test('the first flap waits for the end of the coo', () {
+    final feedback = FakeFeedback()..lengths[Sfx.pigeonWarn] = 0.5;
+    final danger = DangerSounds(feedback);
+    final pigeon = Object();
+    double? first;
+    for (var now = 0.0; first == null && now < 2; now += frame) {
+      danger
+        ..offer(pigeon, DangerWarning.wingFlap, 0.8)
+        ..endFrame(now, heard: true);
+      if (feedback.sounds.isNotEmpty) first = now;
+    }
+    expect(first, closeTo(0.5, frame));
+  });
+
+  test('a loop taken over by another hazard starts again instead of '
+      'jumping in pitch and pan', () {
+    final feedback = _LoopLog();
+    final danger = DangerSounds(feedback);
+    final near = Object();
+    final far = Object();
+    danger
+      ..offer(near, DangerWarning.potFall, 0.1, pan: -0.6, pitch: 0.6)
+      ..offer(far, DangerWarning.potFall, 0.7, pan: 0.6, pitch: 0.9)
+      ..endFrame(0, heard: true)
+      // Same holder: it just follows.
+      ..offer(near, DangerWarning.potFall, 0.05, pan: -0.6, pitch: 0.58)
+      ..offer(far, DangerWarning.potFall, 0.68, pan: 0.6, pitch: 0.9)
+      ..endFrame(frame, heard: true);
+    expect(feedback.potFall, [(true, 0.6), (true, 0.58)]);
+    // The near pot has landed: the far one takes the whistle over.
+    danger
+      ..offer(far, DangerWarning.potFall, 0.66, pan: 0.6, pitch: 0.9)
+      ..endFrame(2 * frame, heard: true);
+    expect(feedback.potFall.skip(2), [(false, 1.0), (true, 0.9)]);
   });
 
   test('a power line crackles every 0.4 s, then down to every 0.12 s in '

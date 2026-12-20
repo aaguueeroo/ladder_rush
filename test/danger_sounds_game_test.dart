@@ -156,6 +156,14 @@ void main() {
     await advanceUntil(tester, game, () => mine.reached);
     await advance(tester, game, 0.5);
     expect(heard(feedback), [Sfx.jumpNow]);
+
+    // A long gap too far to jump (grey sign): going round it is the way.
+    expect(game.skills.clears(2), isFalse);
+    final tooFar = Gap(1, game.topHeight + kFloorHeight * 2, floors: 2);
+    game.world.add(tooFar);
+    await tester.pump();
+    await advanceUntil(tester, game, () => tooFar.reached);
+    expect(heard(feedback), [Sfx.jumpNow]);
   });
 
   testWidgets('a cradle: its rope creaks as it scrolls in, its winch hums '
