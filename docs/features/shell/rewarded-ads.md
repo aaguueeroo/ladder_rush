@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: in-progress
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Rewarded ads
@@ -22,14 +22,14 @@ Ads are **always optional**: the player taps a button that says it plays a video
 | Double coins | game over, in the coins row | the climb's coins again (×2 total) | once per climb, only when the climb earned at least 10 coins |
 | Daily ×2 | daily reward popup, under CLAIM | today's reward ×2 | once per day |
 | Free skill level | game over after a building climb, a green Video button on the suggested skill's tile (the one the hint arrow points at, [[building-skills]]) | one level of that skill, free | once per climb; only when that skill isn't maxed and the hint arrow shows |
-| Stage reward ×2 | the stage reward card ([[buildings-and-stages]]), under COLLECT | the stage reward's coins again (×2 total) | once per stage clear; only for a reward with coins |
+| Stage reward ×2 | the stage reward card ([[buildings-and-stages]]), a compact Video button in the coins row beside the amount (COLLECT stays the last thing) | the stage reward's coins again (×2 total) | once per stage clear; only for a reward with coins |
 
 - With an ad placement, the Second Wind dialog also shows when the player can't afford 200 coins (only the video button is active).
 - While the video is open the Second Wind ring pauses; if the video fails or is closed early, no reward, a toast "No video right now" (or nothing if closed early), and the ring goes on from where it was.
 - A button only shows when an ad is loaded and ready; it is hidden (never disabled) otherwise, and the layouts already leave room for it. Ads load in the background after the menu settles and after each one is shown.
 - Sound: the game mutes its own sounds while a video plays.
 - **Ad-free players** (see [[supporter-pack]]): every video button becomes a gold "Free" button that gives the reward at once, with no video. Where the free reward is strictly better than the other option, it replaces that option: in Second Wind the coin button is not shown, in the daily popup CLAIM ×2 replaces CLAIM, and on game over the coins are doubled automatically (same 10-coin minimum). The free skill level becomes a gold "Free" tag on the suggested tile (once per climb), and the stage reward's coins are doubled automatically on the reward card.
-- **Free skill level and Stage reward ×2** follow the same rules as the other placements: decided when the screen opens, hidden while `AdsConfig.enabled` is off (supporters still get the Free versions), no reward if the video fails or is closed early. A free level goes through the same path as a bought one (same pop, same save), costs no coins and doesn't change the next price. The stage reward ×2 is paid in the same save as the reward, so it can never be paid twice.
+- **Free skill level and Stage reward ×2** follow the same rules as the other placements: decided when the screen opens, hidden while `AdsConfig.enabled` is off (supporters still get the Free versions), no reward if the video fails or is closed early. A free level goes through the same path as a bought one (same pop, same save) and costs no coins; the price strip then shows the next level's price, exactly as after a buy. The supporter's free level is a tap on the tile with the FREE tab (not automatic), so the player sees which skill got it. No free-level offer on the game over that shows the tutorial's coach mark ([[first-run-tutorial]]): it starts from the next game over. The stage reward itself is saved at the roof; the ×2 is saved the moment it's earned, with a per-stage flag (`stageDoubleClaimed`), so it can never be paid twice, even if the app is killed on the card.
 
 **Consent and privacy**
 - Google's consent form (UMP) shows at first launch where the law requires it (EEA, UK, Switzerland), before any ad loads. "Privacy choices" in Settings opens it again.
@@ -169,6 +169,106 @@ It goes in the slot [[daily-reward]] left, 12 under CLAIM:
 
 **Accessibility:** the Video button reads "Claim 300 coins with a video". The supporter's button reads "Claim 300 coins".
 
+### Free skill level on game over
+
+**Purpose:** "I fell for lack of grip and I'm short of coins: give me that Stamina level for a short video, then let me climb again."
+
+It lives on [[building-skills]]' game over (Game over in a building climb): on the suggested tile, the one the hint arrow points at. The tiles (71 wide on an iPhone SE, 92 on a Pro Max) have no free room inside: the icon, name and level fill the top and the price foot is the buy part. So the button is a **tab standing on the tile's top edge**, in the space above it, and it takes the arrow's place: its tail is the pointer.
+
+```
+[PLAY AGAIN]
+44                                   (12 without a free level)
+          ┌──────────┐
+          │ ▶  +1    │  tab, 32 tall incl. depth, the tile's width
+          └────▽─────┘  tail: its tip 2 into the tile's top border (no arrow)
+[Stamina][Strength][Agility][Income]  the skills row, unchanged
+6
+[Hint line]                          (unchanged)
+```
+
+**The tab** (a new size of the reward buttons, `RewardButton` with a `tab` size; Video or Free variant as in The two reward buttons):
+- `ChunkySurface`: 32 tall including a 3 pt depth, radius 12, 3 px ink border, as wide as the tile (71 on an SE, at most 92), centred over it.
+- Content, centred: the variant's icon at 18 · 4 · the label in ink, 17 w900 (Video: "+1"; Free: "FREE", 15 w900). Text clamped to 1.3× and scaled down to fit the tab's width minus 8 each side: it never wraps and the tab never grows.
+- **Tail:** a downward triangle 12 wide × 10 tall at the tab's bottom centre, the tab's fill with the same 3 px ink border (no line where it joins the tab). Its tip goes 2 pt into the tile's top border, exactly where the arrow's tip goes. The tab doesn't bob (a moving button is hard to hit).
+- **Touch target:** the whole gap above the tile, the tab's width × 44 (from 2 under PLAY AGAIN to 2 into the tile's border, under the tail). Nothing of the tile is covered: its icon, name, level and price foot stay whole, and the tile buys with coins exactly as before.
+- **Space:** when the panel opens with a free level to offer (a video ready, or a supporter; the suggested skill not maxed; a building climb), the gap between PLAY AGAIN and the row is 44 from the first frame, so nothing moves when the tab comes in. Without the offer it stays 12.
+
+**States** (on top of the Video button's states above)
+
+| State | What the player sees |
+|---|---|
+| Waiting for the bank flight | the 44 gap is empty (the arrow isn't drawn either). |
+| Ready | when the arrow would appear (after the bank flight), the tab pops in instead (scale 0→1, `elasticOut` 400 ms, from its tail tip), with the hint fading in and the tile's one attention pulse, as the arrow does. Reduce motion: it fades in (150 ms). |
+| Opening | the icon and label cross-fade to the three dots (`BusyDots`), as every Video button; the whole panel ignores taps. |
+| Earned | the check for 300 ms (and the medium haptic), then the free level (below). |
+| Failed / Closed early | the toast "No video right now" (Failed only); the tab fades out (150 ms), the gap closes 44→12 (200 ms `easeOut`, as every reward button's space closes), then the hint arrow pops in where it always is. |
+| The skill reaches level 10 another way (bought with coins) | the tab fades out with the arrow and the hint (150 ms), and the gap closes. |
+| Weekly Climb, tile not suggested, no arrow | no tab and no 44 gap. |
+
+**The free level** (Earned, or a tap on the Free tab): the same feedback as a level bought ([[building-skills]], Skill button), without the coins:
+- the tile pops (1→1.1→1, `elasticOut` 300 ms) and its border flashes `uiGold` (300 ms);
+- the level rolls ("Lv 3" up and out, "Lv 4" in, 200 ms `easeOut`);
+- the price foot cross-fades to the price the game now asks (150 ms), or to MAX;
+- `buy` sound; no second haptic (the check already gave it); no coin flight and the balance chip doesn't move, because nothing was spent;
+- the screen reader announces "{name}, level {n}", as a buy.
+- Then the tab fades out (150 ms), the gap closes 44→12 (200 ms `easeOut`), and the arrow pops back in at its usual place (the skill is still the one that would help), unless the skill is now at 10: then no arrow and the hint fades.
+- Reduce motion: no pop, roll or gap animation: the level and price cross-fade, the tab fades, the gap closes at once.
+
+**Supporter Pack owners:** the same tab in the Free variant (`uiGold`, ink star 18, "FREE" 15 w900), once per climb. A tap gives the level at once, with the check and the sequence above. It is a tap, not automatic: the player sees which skill got the level and when.
+
+**Interactions**
+- The panel's 300 ms tap guard covers the tab.
+- A tap on the tab during the count-ups first skips them, as a tap on a skill does, so the tab only acts on a settled screen (it appears only after the bank flight, so in practice it is already settled).
+- Buying the suggested skill with coins while the tab shows keeps the tab: the free level is still there to take.
+- PLAY AGAIN, Scores and Home work while the tab is ready; the offer is lost with the screen (once per climb).
+
+**Large text:** the tab's text is clamped to 1.3× and scales to fit, as the tiles; the tab, the gap and the row never change size. At 1.6× the panel scrolls, as today.
+
+**Fit on an iPhone SE:** the offer adds 32 to the panel. PLAY AGAIN, the tab and the whole row stay on screen at the default text size; Scores and Home may need a short scroll on the SE (the panel already scrolls). This is the only game over where that happens, and only while the offer stands: after the tab goes, the panel is as tall as before.
+
+**Accessibility:** reading order PLAY AGAIN, the tab, the four tiles. The tab is one button; its label names the skill and the reward (Copy needed), "Loading video" while opening. The tail is excluded.
+
+**Not with the coach mark:** on the one game over that shows the first-run coach mark ([[first-run-tutorial]]), no free level is offered, so the new player meets one idea at a time (spend coins on skills). The offer starts from the next game over.
+
+### Stage reward ×2
+
+**Purpose:** "I just cleared the whole city and got 1,000 coins; let me make it 2,000 with one video, then collect."
+
+It lives on the stage reward card ([[buildings-and-stages]], Stage cleared), in the **coins row**, the way Double coins lives in the game over's coins row: the same reward ("×2 coins"), the same place beside the amount, the same compact button and badge. It is not under COLLECT: COLLECT stays the card's last element and keeps its pinned place at the bottom.
+
+```
+[Ribbon · tile · name · line · caption]            scrolls inside the card only if it can't fit
+16 (10 compact)
+[Coins row, centred, 12 gap: CoinIcon 22 + "+1,000" 20 w900 ink · compact Video button ▶ "×2"]   pinned
+20 (14 compact)
+[COLLECT: ChunkyButton big, uiAccent, full width]                                                pinned, last
+```
+
+**Change to the card:** the coins row moves out of the scrolling part and is pinned in the card's footer, right above COLLECT, so the amount and the ×2 are always on screen with COLLECT (on the largest text on an SE the row was scrolled away; now only the tile, name and lines scroll). Without a video ready and for a reward without coins the footer is as before, with the row at its 24 height.
+
+**Sizes:**
+- **Compact Video button:** the game over's: `ChunkyButton` 44 tall (the minimum target), horizontal padding 14, depth 4, radius 18, ink icon 22 + "×2" 20 w900. About 84 wide; with "+1,000" the row is about 230 wide, inside the card's inner width on an SE (287).
+- **The coins row** is 44 tall with the button (24 without), at every card size. The card's other sizes don't change: normal and compact gaps as marked, compact tile 64.
+- **Fit:** at the default text size the card grows by 20; on an iPhone SE the compact card with the button still fits with COLLECT on screen and no scrolling (about 340 of card in about 450 of room). Up to 1.6× text on 390 × 844 and 375 × 667, the content above the footer scrolls if it must; the footer (coins row and COLLECT) never scrolls and COLLECT is always the last thing on the card.
+- **At large text** the row's text is clamped to 1.3× (as `CoinChip`), so the row stays one line on an SE at 1.6×; if it ever can't, the button wraps under the amount, centred, 8 under it, and the footer grows (the scrolling part gives the room).
+
+**When:** a video ready when the card opens (or a supporter), and a reward with coins. The row is laid out with the button's room from the start (the amount sits where it will be, nothing re-centres when the button comes in). The button fades in (150 ms) after the tile's burst (2,000 ms on the celebration's clock), as one more step: gear, coins, then ×2. A skip tap brings the card in at once, and the button 300 ms after it (so the skip tap can't land on it).
+
+**Earned: what the coins do**
+- the button collapses (150 ms) into the static badge in the same place: `success` pill, 2 px ink border, 28 tall, ink check 16 + "×2" 15 w900 (the game over's);
+- the amount counts from +1,000 to +2,000 (600 ms `easeOutCubic`) with the `coin` pitch chain and a medium haptic; the balance chip doesn't move yet (the coins are still on the card);
+- the doubled amount is saved the moment the video is earned (so closing the app now loses nothing);
+- COLLECT, a scrim tap or Android back then fly all of it: the `CoinFly` (big tier) carries +2,000 to the balance chip, which counts up by 2,000; then the card fades as before.
+- Reduce motion: the badge fades in, the amount shows +2,000 at once.
+
+**Failed or closed early:** the toast (Failed only), the button fades out and closes up, "+1,000" re-centres (200 ms). COLLECT collects +1,000.
+
+**While the video is opening** COLLECT, the scrim and Android back are ignored (as in the daily popup), so the reward can't be collected single while it is being doubled.
+
+**Supporter Pack owners: automatic, as on game over.** After the tile's burst, the gold badge stamps in where the button would be (`uiGold` pill, 2 px ink, 28 tall, ink star 16 + "×2" 15 w900; scale 1.4→1, `elasticOut` 400 ms), then the amount doubles as above. COLLECT collects the doubled coins. Reduce motion: the badge fades in, the amount is final.
+
+**Accessibility:** reading order: the card's announcement, the ×2 button, COLLECT (focus still moves to COLLECT with the card, Behavior; the ×2 is one swipe back). The button's label says what it does (Copy needed); "Loading video" while opening; after earning, "Coins doubled. {n} coins." (the game over's announcement) and COLLECT reads "Collect {n} coins" with the doubled amount.
+
 ### Consent at first launch
 
 - Google's consent form is its own native screen; the game only decides **when**: on the first launch, after the menu's first frame, before the tutorial or any popup. The daily reward and every other popup wait until it is closed ("never while another dialog is open", [[daily-reward]]).
@@ -195,10 +295,12 @@ All in slots Part 1 left, so the specs there stay true; their Design sections ne
 - **Game over** ([[game-over-and-retry]]): the ×2 button or badge at the end of the coins row; the breakdown's last part.
 - **Daily reward** ([[daily-reward]]): the CLAIM ×2 row; supporters get one CLAIM ×2 button.
 - **Settings** ([[settings-and-sound]]): the privacy well.
+- **Game over in a building climb** ([[building-skills]]): with a free level to offer, the gap between PLAY AGAIN and the skills row is 44 instead of 12 and the tab replaces the arrow until it goes; the tile itself is unchanged.
+- **Stage reward card** ([[buildings-and-stages]], Reward card): the coins row moves from the scrolling part into the pinned footer, right above COLLECT, and holds the ×2 button or badge. Its Design section and its fit checks (390 × 844 and 375 × 667, 1× and 1.6×) must say so.
 
 ## Copy
 
-English only, final. Coins over 999 take a comma. `{n}` marks a number. The player-facing word is **video**, never "ad". "Free" appears only on supporters' buttons, where nothing is watched.
+English only, final. Coins over 999 take a comma. `{n}` marks a number. The player-facing word is **video**, never "ad". "Free" appears only on supporters' buttons and the supporter's skill tag, where nothing is watched.
 
 ### Reward buttons
 
@@ -243,6 +345,40 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 | Screen reader: Video button | | Claim {n} coins with a video | |
 | Screen reader: Free button | | Claim {n} coins | |
 
+### Game over: free skill level
+
+On the suggested skill's tile (the one the hint arrow points at, [[building-skills]]). `{skill}` is the skill's name (Stamina, Strength, Agility, Income).
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Video button | the arrow shows, the skill isn't maxed, a video is ready | (video icon) +1 | 4 |
+| Free tag | supporter, the arrow shows, the skill isn't maxed | (star icon) FREE | 4 |
+| Screen reader: Video button | | Level up {skill} with a video | |
+| Screen reader: tile with the Free tag | supporter | {skill}, level {n} of 10, next {value}, next level free, suggested for this fall | |
+| Screen reader announcement | the free level is given (video or Free) | {skill}, level {n} (the same as a bought level) | |
+
+"+1" sits on the tile, right above its "Lv" line, so it reads as one more level; the screen reader label names the skill. (Lead: "+1 LV" did not fit the 71 pt tab with its icon.) It never says "free": the player watches something for it. The supporter's tag says FREE because nothing is watched and no coins are spent. With the tag on, the tile's label adds "next level free" in place of the price, so a screen reader user isn't told to pay.
+
+### Stage reward ×2
+
+On the stage reward card ([[buildings-and-stages]]), in the coins row beside the amount. `{n}` is the doubled amount, as in the daily ×2.
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Video button | the reward has coins, a video is ready | (video icon) ×2 | 4 |
+| Badge | doubled with a video, in the coins row | (check) ×2 | 4 |
+| Badge | supporter, automatic, in the coins row | (star) ×2 | 4 |
+| Screen reader: Video button | | Double to {n} coins with a video | |
+| Screen reader announcement | doubled with a video | Coins doubled. {n} coins. | |
+| Screen reader: COLLECT | after doubling, or supporter | Collect {n} coins (the doubled amount) | |
+| Screen reader announcement: the card opens | supporter | (the card's announcement in [[buildings-and-stages]], ending) {n} coins, doubled with your supporter bonus. | |
+
+The badges and the "Coins doubled" announcement are the game over's, so doubling reads the same everywhere.
+
+### No video available
+
+Every placement uses the toast at the top of this section, "No video right now", including the two above. No new text.
+
 ### Settings: privacy
 
 | Element | When it shows | English | Limit |
@@ -272,6 +408,8 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 - Design: as a supporter, Second Wind shows only CONTINUE FREE and No thanks; game over doubles by itself with the gold badge; the daily popup shows one gold CLAIM ×2.
 - Design: no button or text anywhere says "ad". Labels on green and gold are ink. On an iPhone SE the Second Wind dialog with caption and Video button fits without scrolling at the default text size.
 - Design: Privacy choices shows only in a consent region (test with the consent SDK's debug geography set to EEA); Privacy policy opens the browser.
+- Design, free skill level: after a grip fall with a video ready, the gap under PLAY AGAIN is 44 from the first frame, and the green "+1" tab pops in on the Stamina tile after the bank flight, with no arrow; the tile's icon, name, level and price foot are all visible on 375 × 667 and on a Pro Max. Each state: opening dots, earned (check, tile pop, level roll, no coin flight, balance unchanged, then the tab goes, the gap closes and the arrow comes back), failed (toast, close-up, arrow), closed early (no toast). A coin buy on that tile keeps the tab; reaching level 10 removes tab, arrow and hint. Supporter: the gold "FREE" tab. No tab in the Weekly Climb, on a maxed suggested skill, or on the coach mark's game over. Reduce motion: fades only.
+- Design, stage reward ×2: on the reward card the ×2 button sits beside "+1,000" in the coins row, right above COLLECT; it fades in after the tile's burst. Earned: the badge, +1,000 counts to +2,000, COLLECT flies 2,000 and the chip counts up by 2,000. While the video opens, COLLECT, the scrim and back do nothing. Supporter: the gold badge stamps in and the amount doubles by itself. On 390 × 844 and 375 × 667 at 1× and 1.6× text: COLLECT is the last element, on screen, never scrolled; the coins row is always visible above it; at 1× on the SE nothing scrolls.
 
 ---
 
@@ -289,3 +427,5 @@ The Part 1 texts (title, CONTINUE 200, "You have {n}", No thanks, the ring) are 
 - The word "ad" never appears on screen: "video" is what the player actually sees and chooses.
 - Known SDK issue (iOS, UMP via google_mobile_ads 9.3.0): after the consent form is dismissed, its WebContent nodes ("Consent", "Do not consent", "Manage options") stay in the accessibility tree over every screen until the app restarts, although nothing is drawn. The form's window belongs to the SDK and the plugin exposes no handle to tear it down, so there is no fix on our side; check again when updating google_mobile_ads, and test VoiceOver on a real device before release.
 - **An earned video counts the moment it is earned**, not when the button's check animation ends: the daily popup sets ×2 before any close can claim, and Second Wind keeps its ring and No thanks blocked until the continue runs.
+- **The free-level button is a tab above the tile, not a badge on it:** a 71-wide tile has no room for a 44 target without taking part of the tile's own (coin-spending) target, and a mis-tap there would spend coins. The tab's target is only the gap above, so the two never overlap. Don't move it onto the tile.
+- **The stage ×2 is in the coins row, not under COLLECT:** COLLECT must stay the card's last element and pinned (the fit fix for the iPhone 17e and 375 × 667 up to 1.6×), and the game over already doubles coins beside the amount. The coins row is pinned with COLLECT so the ×2 can never be scrolled away.

@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: in-progress
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # First-run tutorial
@@ -26,8 +26,8 @@ The first run on a fresh install teaches the four moves inside the real game, wi
 - **Hits don't kill** during the tutorial: the obstacle is smashed, a small shake, "No harm done" shows, and the run continues.
 - The tutorial ends after row 5, "You're ready!" shows with +50 coins, and it's saved as done. Close calls, missions and Second Wind don't apply until then.
 - Quitting during the tutorial doesn't mark it done.
-- **The upgrade loop, taught once (coach mark).** The first game over after the tutorial, in a building climb, shows a one-time coach mark on the skills row: the suggested skill's tile pulses and a speech bubble above it says "Spend coins on skills to climb higher". It goes away on the first skill bought, on PLAY AGAIN or on leaving game over, and is saved as seen. If the player can't afford any skill yet, the bubble still shows and points at the suggested tile.
-- If the player reaches the menu after the tutorial without having bought a skill and the coach mark wasn't seen yet, the menu shows the same bubble once above its skills row instead.
+- **The upgrade loop, taught once (coach mark).** The first game over after the tutorial, in a building climb, shows a one-time coach mark on the skills row: the suggested skill's tile pulses and a speech bubble above it says "Spend coins on skills to climb higher". It goes away on any tap on a skill tile (bought or not), a tap on the bubble, PLAY AGAIN, leaving game over or the app going to the background, and is saved as seen. If the player can't afford any skill yet, the bubble still shows and points at the suggested tile. That game over shows no free-level offer ([[rewarded-ads]]).
+- If the player reaches the menu after the tutorial without having bought a skill and the coach mark wasn't seen yet, the menu shows the same bubble once above its skills row instead, pointing at Stamina.
 - Never in the Weekly Climb, never twice, and "Replay tutorial" doesn't bring it back.
 
 ## Design
@@ -109,6 +109,77 @@ The tutorial draws over the normal HUD ([[climbing-run]]), in `lib/ui/tutorial_o
 - The ghost hand is excluded from semantics.
 - The text scale of the whole overlay is clamped to 1.3× like the HUD.
 
+### Coach mark on the skills row
+
+**Purpose:** "I fell and have a few coins. What are they for?" Once, right where the answer is: the skill that would have helped, with one line that says coins buy skills and skills take you higher.
+
+It shows on the first building-climb game over after the tutorial ([[building-skills]], Game over in a building climb), or, if that never happened, once on the menu above its skills row. It is a hint, not a step: nothing is blocked, there is no scrim, every button on the screen keeps working.
+
+**The bubble** (new: `CoachBubble`, `lib/ui/widgets.dart`, from existing tokens)
+- **Shape:** a rounded rectangle, radius 16, `uiGold` fill, 3 px `uiInk` border, the panel shadow; padding 12 top and bottom, 16 at the sides; at most 220 wide (narrower if the text is shorter).
+- **Text:** the Copy's line, 15 w800 ink, centred, line height 1.25; 2 lines at the default size (37 characters at 188 inside), 3 at large text; text clamped to 1.3× (as the tiles). Ink on `uiGold` is 11:1. No icon, no close cross (a tap on it closes it, below).
+- **Tail:** an isosceles triangle 20 wide × 10 tall, the bubble's fill, its two slanted sides bordered in 3 px ink and no line where it joins the bubble (one shape). It points at the centre of the suggested tile; its tip goes 2 pt into the tile's border. Along the bubble's edge it sits at the tile's centre, at least 20 from the bubble's corners.
+- **Colour:** gold is the colour of the tiles' price feet (spending), and it stands out both on the cream game-over panel and over the menu's street; it has no depth, so it never reads as a button.
+- **Horizontal place:** centred on the suggested tile, clamped to the row's outer edges.
+
+**On game over: under the row, in the layout**
+
+PLAY AGAIN is right above the row and is the main action, so the bubble never goes above it. It takes the hint line's place under the row, in the layout (it covers nothing):
+
+```
+[PLAY AGAIN]
+12
+[Hint arrow over the suggested tile] [Skills row: the suggested tile pulses]
+8   (tail 10, its tip 2 into the tile's bottom edge, the depth band included)
+[Coach bubble: "Spend coins on skills to climb higher", tail up]
+16
+[Scores · Home]
+```
+
+- The hint line isn't shown while the bubble is (the bubble says more); its slot becomes the bubble's: 8 + the bubble (62 at 2 lines) instead of 6 + the 16 hint line, so the panel is 48 taller on this one game over. The slot is laid out from the first frame (the panel knows when it opens that this is the coach-mark game over), so nothing moves when the bubble comes in.
+- No free skill level is offered on this game over ([[rewarded-ads]], Free skill level): one idea at a time.
+- **On an iPhone SE** at the default text size, PLAY AGAIN, the row and the bubble are on screen; Scores and Home may need a short scroll (the panel scrolls).
+- **When:** with the hint arrow, after the bank flight (the tiles' states are final): the bubble pops from its tail tip (scale 0.6→1 and fade, `elasticOut` 400 ms) and the tile's pulse starts.
+- **Going away** (below): the bubble fades (150 ms), then its slot closes back to the hint line's (200 ms `easeOut`) and the hint fades in (150 ms). Scores and Home move up with it; nothing above the row moves.
+
+**On the menu: above the row, over the world**
+
+```
+[... rails, the climber on the street ...]
+[Coach bubble over the street, tail down]   bottom 8 above the row, at most 220 wide from the left margin
+[Skills row: Stamina pulses]
+12
+[CLIMB!]
+```
+
+- **The tile:** Stamina (the suggestion for any fall but a long gap or a pigeon, and the skill that fails first on the Corner House).
+- **Place:** the tail's tip 2 pt into Stamina's top border, the bubble's left edge at the screen's 24 margin (Stamina's left edge). On an iPhone SE it spans about x 24–244, y 383–445: it overlaps the lower part of the SHOP rail tile and the street at the climber's feet, never the row, CLIMB!, the top bar or the right rail. Covering SHOP for this moment is accepted: the bubble goes at the first tap on it or on anything else.
+- **When:** once the menu has settled and no dialog is open or queued (consent, daily reward, name, popups wait their turn as in [[daily-reward]]), 600 ms after the last one closes; same pop and pulse as on game over.
+- **Start transition:** if CLIMB! is tapped, the bubble goes with the bottom group (fades in the same 250 ms).
+
+**The tile's pulse** (while the bubble shows)
+- The suggested tile breathes on the 1.2 s `Motion.pulse` loop: scale 1→1.06→1 (`easeInOut`), the existing attention pulse, repeated.
+- A `uiGold` ring 2 outside the tile's ink border, 3 wide, follows the tile's shape (radius 18 + 2) and the same loop, opacity 30% ↔ 100%: the tutorial's grip-bar ring, on a tile. 2 + 3 stays inside the 6 gap, so it never touches the next tile. The ring is drawn under the hint arrow.
+- A buy, shake or level roll on that tile plays over the pulse (the pulse pauses for it).
+- **Reduce motion:** no scale; the ring stays at full opacity, still. The bubble fades in (150 ms) instead of popping.
+- When the bubble goes, the pulse finishes its current beat and stops, and the ring fades out (150 ms).
+
+**How it goes away** (and is saved as seen)
+- a tap on any skill tile: it does what it always does (buys, with the pop; or, short, the shake and "Need {n} more"), and the bubble goes at the same time. A short tap counts too: the player has found the row, and the toast would otherwise sit near the bubble;
+- a tap on the bubble itself: it only closes the bubble;
+- leaving the screen: PLAY AGAIN, Scores, Home or Android back on game over; CLIMB!, a rail tile, the map or settings on the menu: it goes with the screen;
+- the app going to the background also saves it as seen, so it never shows twice. There is no timeout.
+
+**Taps through it**
+- The bubble covers nothing of the suggested tile: only the tail's tip touches its border, and the tail ignores taps (it is outside the bubble's hit area), so the whole tile, edge included, stays the tile's target.
+- The bubble's body takes the taps on itself (to close), and nothing else: no scrim, every other control on the screen works as usual while it shows. On the menu the part of SHOP under the bubble answers only after the bubble is gone.
+
+**Accessibility**
+- When it appears, the announcement (Copy), queued after the game over's summary.
+- Reading order follows the screen. Game over: PLAY AGAIN, the four tiles (the suggested one with ", suggested for this fall"), the bubble, Scores, Home. Menu: the rails, the bubble, the four tiles, CLIMB!.
+- The bubble is one element: its text as the label, a button whose action closes it (it also answers the screen reader's dismiss gesture). The tail, the ring and the pulse are excluded.
+- With large text the bubble wraps to 3 lines and grows; on game over the slot grows with it, on the menu it grows upward.
+
 ## Copy
 
 English only. The arrows on screen are shorter than words; the screen reader gets the words instead (it would read "←" as "left arrow").
@@ -141,6 +212,15 @@ English only. The arrows on screen are shorter than words; the screen reader get
 | End banner | after row 5 | You're ready! | 14 |
 | Screen reader announcement: end | | You're ready! 50 coins. | |
 
+### Coach mark (first game over in a building climb, or the menu)
+
+| Element | When it shows | English | Limit |
+|:--|:--|:--|:--|
+| Speech bubble | once, over the skills row, pointing at the suggested skill | Spend coins on skills to climb higher | 40, 2 lines |
+| Screen reader announcement | when the bubble appears | Tip: spend coins on skills to climb higher. | |
+
+The same text on game over and on the menu. It holds when the player can't afford a skill yet: it says what coins are for, not "buy now". "Skills" is the player's word for the four ([[building-skills]]). Longest line at the bubble's width: the text is 37 characters, so it may take 2 lines on an iPhone SE.
+
 "No harm done" replaces the placeholder "Try again!": the hazard is smashed and the climb goes on, so there is nothing to try again, and the player learns that a hit is safe here.
 
 ## Screens
@@ -156,6 +236,9 @@ First prompt with the progress dots and the Skip pill. iPhone 18 Pro, iOS simula
 - Fresh install (or Replay tutorial): every prompt appears in order, the game slows down before each hazard, a wrong move or no move doesn't end the run, and the next launch starts a normal run.
 - Design: the card never covers the hazard or the climber on an iPhone SE. The ghost hand never covers the hazard. Skip is reachable at any step.
 - Design: a wrong move shakes the card; with reduce motion its border flashes instead. VoiceOver reads each prompt as it appears.
+- Design, coach mark on game over (first building-climb game over after the tutorial, on 375 × 667 and a Pro Max): the gold bubble sits under the row in the hint's place, its tail tip on the suggested tile's bottom edge, nothing above the row covered; it pops in with the arrow after the bank flight; the tile pulses with the gold ring, which never touches the next tile; no free-level tab on this game over. PLAY AGAIN, the row and the bubble are on screen on the SE at the default text size.
+- Design, coach mark on the menu (reach the menu after the tutorial without that game over, no skill bought): the bubble above Stamina, left edge at the 24 margin, never over the row, CLIMB! or the top bar; it waits for any dialog (daily reward) to close.
+- Design: it goes away, and never comes back (relaunch, Replay tutorial), on a buy, on a short tap (shake and toast still shown), on a tap on the bubble, on leaving the screen. A tap on the tile's very top or bottom edge, where the tail touches, still buys. Reduce motion: no scale, the ring still, the bubble fades. VoiceOver: the announcement once, then the bubble in the reading order after the tiles (game over) or before them (menu); activating it closes it.
 
 ---
 
