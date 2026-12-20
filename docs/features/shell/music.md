@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-20
 ---
 
