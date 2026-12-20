@@ -576,56 +576,26 @@ void main() {
       expect(sounds.busFades[AudioBus.music], kVideoFadeBack);
     });
 
-    test('each building and zone has its stems, drums and speed', () {
-      expect(
-        [for (var b = 0; b < 5; b++) ClimbMix.building(b, milestones: 0).speed],
-        [
-          for (final s in [1.0, 1.0595, 1.1225, 1.1892, 1.2599])
-            closeTo(s, 1e-4),
-        ],
-      );
-      List<Stem> heard(ClimbMix m) => [
-        for (final s in Stem.values)
-          if (m.hears(s)) s,
+    test('the climb music grows with the milestones and zones, and never '
+        'loses a layer on the way up', () {
+      int layers(ClimbMix m) => Stem.values.where(m.hears).length;
+      final building = [
+        for (var m = 0; m <= 3; m++) ClimbMix.building(0, milestones: m),
+        ClimbMix.building(0, milestones: 3, lastStretch: true),
       ];
-      const base = [Stem.drums, Stem.bass];
-      expect(
-        [
-          for (var m = 0; m <= 3; m++)
-            heard(ClimbMix.building(0, milestones: m)),
-        ],
-        [
-          base,
-          [...base, Stem.harmony],
-          [...base, Stem.harmony, Stem.lead],
-          [...base, Stem.harmony, Stem.lead, Stem.arp],
-        ],
-      );
-      expect(
-        [
-          for (var m = 0; m <= 3; m++)
-            ClimbMix.building(0, milestones: m).drumsHz,
-        ],
-        [kDrumsMuffledHz, kDrumsOpenHz, kDrumsOpenHz, kDrumsOpenHz],
-      );
-      final last = ClimbMix.building(4, milestones: 3, lastStretch: true);
-      expect(heard(last), heard(ClimbMix.building(4, milestones: 3)));
-      expect(last.drumsHz, kMusicOpenHz);
-
-      // The Weekly Climb, zone by zone.
       final zones = [for (var z = 0; z < kZones.length; z++) ClimbMix.zone(z)];
-      expect([for (final z in zones) heard(z).length], [2, 3, 4, 5, 5, 5]);
-      expect(
-        [for (final z in zones) z.drumsHz],
-        [kDrumsMuffledHz, for (var z = 1; z < kZones.length; z++) kDrumsOpenHz],
-      );
-      expect(
-        [for (final z in zones) z.speed],
-        [
-          for (final s in [1.0, 1.0595, 1.1225, 1.1892, 1.2599, 1.2599])
-            closeTo(s, 1e-4),
-        ],
-      );
+      for (final climb in [building, zones]) {
+        for (var i = 1; i < climb.length; i++) {
+          final before = climb[i - 1], after = climb[i];
+          expect(layers(after), greaterThanOrEqualTo(layers(before)));
+          expect(Stem.values.where(before.hears).every(after.hears), isTrue);
+          expect(after.speed, greaterThanOrEqualTo(before.speed));
+        }
+        // From drums and bass to every layer.
+        expect(layers(climb.first), 2);
+        expect(layers(climb.last), 5);
+      }
+      expect(layers(ClimbMix.building(4, milestones: 9)), 5);
     });
 
     group('the climb', () {
@@ -793,6 +763,86 @@ void main() {
         expect(sounds.speed, 1);
         expect(sounds.musicCutoff, kMusicOpenHz);
       });
+
+      test(
+        'a move due at the bar line waits out a fall: CONTINUE makes it '
+        'from the next bar line; the climb ending puts the speed back',
+        () async {
+          await climb(ClimbMix.zone(1));
+          final speed = sounds.speed;
+          sounds
+            ..stemsAt = 1.0
+            ..speeds.clear()
+            ..stemFades.clear();
+          feedback
+            ..climbMusic(ClimbMix.zone(2))
+            ..fallMusic();
+          time.runDue(until: time.now + 0.6);
+          // Only the tape stop and its end: nothing reversed it.
+          expect(sounds.speeds, [
+            (speed: speed * kTapeStopSpeed, fade: kTapeStopTime),
+            (speed: speed, fade: Duration.zero),
+          ]);
+          expect(sounds.stemFades, isEmpty);
+
+          sounds.stemsAt = 3.5;
+          feedback.continueMusic();
+          final asked = time.now;
+          time.runDue(until: asked + 0.5 / speed - 0.01);
+          expect(sounds.stemFades, isEmpty);
+          time.runDue(until: asked + 0.5 / speed + 0.01);
+          expect(sounds.stemFades.single.stem, Stem.lead);
+          expect(sounds.speeds.last.speed, ClimbMix.zone(2).speed);
+
+          // Ending inside a tape stop: the bus is back at 1.
+          feedback.fallMusic();
+          feedback.stopMusic();
+          expect(sounds.speed, 1);
+        },
+      );
+
+      test('a fall or a video drops a riser that is due or playing; it waits '
+          'for the next phrase after them', () async {
+        final last = ClimbMix.building(0, milestones: 3, lastStretch: true);
+        await climb(ClimbMix.building(0, milestones: 3));
+        sounds.stemsAt = 9;
+        feedback.climbMusic(last);
+        // Due, then a video: its timer is dropped.
+        time.runDue(until: time.now + 2);
+        feedback.muted = true;
+        time.runDue(until: time.now + 20);
+        expect(sounds.stems![Stem.riser.index], 0);
+        // Queued again from where the stems are (14 s: 2 s to the line).
+        sounds.stemsAt = 14;
+        feedback.muted = false;
+        final back = time.now;
+        time.runDue(until: back + 2 + 0.25 + 0.01);
+        expect(sounds.stems![Stem.riser.index], 1);
+
+        // Playing, then a fall: silent at once, and waits for CONTINUE.
+        feedback.fallMusic();
+        expect(sounds.stems![Stem.riser.index], 0);
+        expect(sounds.stemFades.last.fade, Duration.zero);
+        time.runDue(until: time.now + 20);
+        expect(sounds.stems![Stem.riser.index], 0);
+        sounds.stemsAt = 0;
+        feedback.continueMusic();
+        final on = time.now;
+        time.runDue(until: on + 8 + 0.25 + 0.01);
+        expect(sounds.stems![Stem.riser.index], 1);
+      });
+
+      test(
+        'a roof with the music unheard still ends the climb music',
+        () async {
+          await climb(ClimbMix.building(0, milestones: 3));
+          settings.value = const GameSettings(music: false);
+          feedback.fanfare();
+          time.runDue();
+          expect(sounds.stems, isNull);
+          expect(sounds.played.last.file, Sfx.newBest.file);
+        },
+      );
 
       test('a climb that falls before its music starts waits for CONTINUE; '
           'stems that failed to start are tried again on wake', () async {

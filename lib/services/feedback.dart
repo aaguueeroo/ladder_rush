@@ -615,6 +615,15 @@ class FeedbackService implements GameFeedback {
   double _speed = 1;
   bool _rocket = false;
   _Riser _riser = _Riser.waiting;
+
+  /// Matched by the climb's timers: a new climb drops the old one's, and
+  /// a hold drops the riser's.
+  int _climbTimer = 0;
+  int _riserTimer = 0;
+
+  /// Matched by the mix's bar-line move: the latest ask wins, and a fall
+  /// drops it.
+  int _mixTimer = 0;
   _Fall _fall = _Fall.none;
 
   /// The Second Wind loop plays.
@@ -671,6 +680,12 @@ class FeedbackService implements GameFeedback {
     if (hold == _held) return;
     _held = hold;
     _sounds.pauseMusic(hold);
+    // The riser's timers count wall time: it starts over after the hold.
+    if (hold) {
+      _cancelRiser();
+    } else {
+      _queueRiser();
+    }
     if (hold) {
       if (_stingEndsAt case final end?) {
         _stingTimer++;
@@ -979,6 +994,8 @@ class FeedbackService implements GameFeedback {
     if (_musicHeard) {
       playMusic(Music.rooftop);
     } else {
+      // The climb is over, heard or not.
+      _endClimb();
       play(Sfx.newBest);
     }
   }
@@ -1001,8 +1018,8 @@ class FeedbackService implements GameFeedback {
       if (mix == _climb) return;
       _climb = mix;
       if (!_stemsOn) return; // Starting: the start takes this mix.
-      _atNext(kClimbBarSeconds, _applyMix);
-      if (mix.lastStretch) _queueRiser();
+      _moveAtNextBar();
+      _queueRiser();
       return;
     }
     final cue = _newCue();
@@ -1038,7 +1055,7 @@ class FeedbackService implements GameFeedback {
     if (_fall != _Fall.none) _sounds.holdStems(true);
     // Moved on while they started.
     if (_climb != mix) _applyMix();
-    if (_climb!.lastStretch) _queueRiser();
+    _queueRiser();
   }
 
   /// Whether [stem] plays at full volume now: the mix's, and the rocket.
@@ -1059,22 +1076,31 @@ class FeedbackService implements GameFeedback {
 
   /// Runs [then] on the stems' next line every [every] seconds of music
   /// (a bar, a phrase), after [late] seconds more; at once when there is
-  /// no position. Dropped if the cue changes meanwhile.
+  /// no position. Dropped if the climb ends meanwhile.
   void _atNext(double every, void Function() then, {double late = 0}) {
     final position = _sounds.stemsPosition();
     if (position == null) return then();
-    final cue = _cue;
+    final climb = _climbTimer;
     final wait = toNextLine(position, every) / _speed + late;
     _schedule(wait, () {
-      if (cue == _cue) then();
+      if (climb == _climbTimer) then();
+    });
+  }
+
+  /// Moves the stems to the mix asked for, from the next bar line.
+  void _moveAtNextBar() {
+    final timer = ++_mixTimer;
+    _atNext(kClimbBarSeconds, () {
+      if (timer == _mixTimer) _applyMix();
     });
   }
 
   /// Moves the stems to the mix asked for now, over a bar: whatever mix
-  /// was asked for while waiting for the bar line.
+  /// was asked for while waiting for the bar line. Not while falling:
+  /// CONTINUE moves them on.
   void _applyMix() {
     final mix = _climb;
-    if (mix == null || !_stemsOn) return;
+    if (mix == null || !_stemsOn || _fall != _Fall.none) return;
     final bar = _bar;
     for (final s in Stem.values) {
       if (s == Stem.rocket || s == Stem.riser) continue;
@@ -1087,19 +1113,41 @@ class FeedbackService implements GameFeedback {
     _setSpeed(mix.speed, fade: _seconds(bar));
   }
 
-  /// The riser plays its phrase once: from the next phrase line to the one
-  /// after. Its first beat is silent, so it comes in and goes out half a
-  /// beat after the lines, wherever the timers land.
+  /// In the last stretch, the riser plays its phrase once: from the next
+  /// phrase line to the one after. Its first beat is silent, so it comes
+  /// in and goes out half a beat after the lines, wherever the timers land.
+  /// Not while the stems are held (a fall, a video, the background).
   void _queueRiser() {
-    if (_riser != _Riser.waiting || !_stemsOn) return;
+    if (_climb?.lastStretch != true ||
+        _riser != _Riser.waiting ||
+        !_stemsOn ||
+        _fall != _Fall.none ||
+        _held) {
+      return;
+    }
     _riser = _Riser.due;
     const phrase = kClimbBarSeconds * kClimbPhraseBars;
     final settle = _beat / 2;
-    _atNext(phrase, late: settle, () {
-      _riser = _Riser.played;
-      _fadeStem(Stem.riser, 1, settle / 2);
-      _atNext(phrase, late: settle, () => _fadeStem(Stem.riser, 0, settle / 2));
+    final timer = ++_riserTimer;
+    void then(void Function() step) => _atNext(phrase, late: settle, () {
+      if (timer == _riserTimer) step();
     });
+    then(() {
+      _riser = _Riser.playing;
+      _fadeStem(Stem.riser, 1, settle / 2);
+      then(() {
+        _riser = _Riser.played;
+        _fadeStem(Stem.riser, 0, settle / 2);
+      });
+    });
+  }
+
+  /// A riser due or playing waits for its phrase again.
+  void _cancelRiser() {
+    if (_riser != _Riser.due && _riser != _Riser.playing) return;
+    _riserTimer++;
+    _riser = _Riser.waiting;
+    _fadeStem(Stem.riser, 0, 0);
   }
 
   @override
@@ -1119,12 +1167,13 @@ class FeedbackService implements GameFeedback {
     if (_climb == null || _fall != _Fall.none) return;
     _fall = _Fall.slowing;
     if (!_stemsOn) return;
-    final climbSpeed = _speed;
-    _sounds.setMusicSpeed(climbSpeed * kTapeStopSpeed, fade: kTapeStopTime);
+    _mixTimer++;
+    _cancelRiser();
+    _sounds.setMusicSpeed(_speed * kTapeStopSpeed, fade: kTapeStopTime);
     _syncCutoff(kTapeStopTime);
-    final cue = _cue;
+    final climb = _climbTimer;
     _schedule(_inSeconds(kTapeStopTime), () {
-      if (cue == _cue) _endTapeStop();
+      if (climb == _climbTimer) _endTapeStop();
     });
   }
 
@@ -1172,6 +1221,9 @@ class FeedbackService implements GameFeedback {
     _cutoff = kTapeStopHz;
     _sounds.holdStems(false);
     _syncCutoff(kContinueOpenTime);
+    // What the climb asked for while falling, from the next bar line.
+    _moveAtNextBar();
+    _queueRiser();
   }
 
   /// The climb's music ends: its stems stop and the bus goes back to its
@@ -1179,19 +1231,23 @@ class FeedbackService implements GameFeedback {
   void _endClimb({Duration fade = Duration.zero}) {
     if (_climb == null) return;
     _climb = null;
+    _climbTimer++;
     if (_stemsOn) _sounds.stopStems(fade: fade);
     if (_secondWind) _sounds.stopMusic(fade: fade);
     _stemsOn = _stemsFailed = _secondWind = _rocket = false;
     _riser = _Riser.waiting;
     _fall = _Fall.none;
     _stemVolume.fillRange(0, _stemVolume.length, 0);
-    _setSpeed(1);
+    // Always sent: a tape stop may have left the bus slower than [_speed].
+    _speed = 1;
+    _sounds.setMusicSpeed(1);
     _syncCutoff(Duration.zero);
   }
 }
 
-/// The last stretch's riser: not yet, waiting for its phrase, played.
-enum _Riser { waiting, due, played }
+/// The last stretch's riser: not yet, waiting for its phrase, playing it,
+/// played.
+enum _Riser { waiting, due, playing, played }
 
 /// The fall's tape stop: none, slowing down, stopped (held).
 enum _Fall { none, slowing, stopped }
