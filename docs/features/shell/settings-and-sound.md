@@ -50,6 +50,24 @@ Variation (sounds heard hundreds of times: leap, grab, jump, duck, climb taps, c
 | `cant_afford` (new) | soft muted "boop-boop", a major 2nd down; never a buzzer |
 | `second_wind_tick` (new) | the Second Wind countdown's tick each second (replaces reusing `countdown`) |
 
+**Danger sounds** (every hazard is heard as well as seen, so the ear gets ready before the eye has to). Each one follows the same grammar: a **notice** when it appears, a **warning** that repeats faster as it gets closer, and a **now** when the move must happen. Warnings are panned to the hazard's column (left column −0.6, middle 0, right +0.6; a pigeon or gust from its side), so stereo iPhones and headphones place it; on a mono speaker nothing is lost. Never a harsh alarm: short, cartoon, under the crash.
+
+| Hazard | Notice | Warning (repeats faster as it nears) | Now |
+|---|---|---|---|
+| Flower pot | `window_creak`: a shutter creaks as the neighbour leans out | `pot_fall`: a falling whistle while the pot drops, its pitch sliding down as impact nears (replaces `pot_warn`) | — |
+| Pigeon | `pigeon_warn` (kept) | `wing_flap`: a soft flap every 0.35 s while it hovers, down to every 0.15 s just before it launches | `duck_now` (kept) |
+| Bare wall | — | — | `jump_now` (new): a short bright blip rising a fifth as the ↑ jump sign appears, the twin of `duck_now` |
+| Window-washer cradle | `cradle_creak`: a rope creak when it scrolls in | a quiet motor hum while it's on screen, panned with its position | — |
+| Gust | `gust` (kept): the wind rising over its 0.9 s warning, panned to the side it blows from | — | `gust_push`: a whoosh panned toward where it pushes, as it pushes (or a soft "hold" thud when the climber leans into it) |
+| Neon sign | — | `neon_hum`: a quiet hum while it's on screen, louder while lit | `buzz` (kept, danger priority) when it lights |
+| Power line | `crackle` (kept) | sparks crackling faster as it nears: every 0.4 s, down to every 0.12 s in the last 0.5 s | — |
+| Space junk (Weekly Climb) | — | `junk_whistle`: a lower falling whistle over its 1.0 s ring | `junk_land`: a hollow clank where it lands |
+| Grip low ([[building-skills]]) | `tired` (kept) | — | — |
+
+- At most 2 warning voices at once (the closest hazards win); a hazard's notice and now always play. Repeats stop the moment the hazard is passed, dodged or the climb stops (pause, fall, Second Wind, rocket).
+- During the rocket boost, hazards are smashed, so no warnings play.
+- Danger sounds dip the music a little ([[music]]).
+
 Voice priority: danger, reward, movement, ambience; when too many voices play, movement sounds are dropped first.
 
 Unchanged: `close_call`, `pigeon_warn`, `duck_now`, `pot_warn`, `gust`, `buzz`, `crackle`, `zone`, `milestone`, `mission`, `rank_up`, `buy`, `new_best`, `helmet_get` get only the mix rules (loudness, high-pass, harmonics). The danger warnings are redesigned later.
@@ -260,6 +278,7 @@ Pause screen. iPhone 17 Pro Max, iOS simulator.
 - Leaps, jumps and ducks never sound the same twice in a row; a landing grabs; at top speed the climbing pats are heard faster, quietly.
 - Rocket and magnet hum while active, beep three times 1.5 s before they end, and end with a "pfft".
 - 3, 2, 1 then GO; Second Wind ticks once a second; game-over coins tick up and end in a cha-ching; a too-expensive shop item boops softly.
+- Danger: each hazard of the table above plays its notice, warning and now; warnings speed up as it nears and stop as soon as it's passed; at a debug start in each zone ([[zone-hazards]]) and on each building, every hazard is heard before it must be dodged; with headphones, a hazard on the left column is heard on the left.
 - A crash is a cartoon bonk and a slide whistle, still the loudest sound; on a phone speaker nothing important is only bass.
 - Change the name: the on-phone leaderboard shows the new name for past entries.
 - Design: RESUME and QUIT are the same width. QUIT asks first, and KEEP CLIMBING comes first.
