@@ -83,7 +83,7 @@ Unchanged: `close_call`, `pigeon_warn`, `duck_now`, `gust`, `buzz`, `crackle`, `
 - Reduce motion: no screen shake, no slow-motion pulse animations, simpler banner animations
 - Name (the leaderboard name)
 - Replay tutorial
-- Stats: runs played, time played, best height, best zone, total coins earned, deaths by cause
+- Stats: runs played, time played, best height, Weekly best zone, total coins earned, deaths by cause
 All settings are saved immediately.
 
 ## Design
@@ -166,7 +166,7 @@ AppDialog
 [Section label: 13 w900 ink 60%, letter spacing 1.5: "STATS"]
 8
 [Stats well: a 2-column grid of tiles, 12 gap; each tile is a value (20 w900 ink) over a label (13 w700 ink 60%):
-   Climbs · Time played ("2 h 14 min") · Best height · Best zone · Coins earned
+   Climbs · Time played ("2 h 14 min") · Best height · Weekly best zone · Coins earned
  then the section label "HOW YOU FELL": up to 5 rows (15 w800), the cause's short name on the left, the count on the right, most frequent first]
 24
 [Footer: 13 ink 50%, centred: "Version 1.0.0 (1)"]
@@ -242,12 +242,12 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 | Tile label | always | Climbs | 14 |
 | Tile label | always | Time played | 14 |
 | Tile label | always | Best height | 14 |
-| Tile label | always | Best zone | 14 |
+| Tile label | always | Weekly best zone | 16 |
 | Tile label | always | Coins earned | 14 |
 | Tile value: Climbs | | {n} (0 when none) | 8 |
 | Tile value: Time played | none / under a minute / under an hour / more | — / Under 1 min / {m} min / {h} h {m} min | 12 |
 | Tile value: Best height | none / some | — / {n}m | 8 |
-| Tile value: Best zone | none / some | — / {ZONE} (e.g. SKYLINE) | 14 |
+| Tile value: Weekly best zone | none / some | — / {ZONE} (e.g. SKYLINE) | 14 |
 | Tile value: Coins earned | | {n} (0 when none) | 8 |
 | Section label | always | HOW YOU FELL | 16 |
 | Fall row: shutters | | Shutters | 18 |
@@ -258,7 +258,7 @@ English only. Heights: "612m". Numbers over 999 take a comma. `{n}` marks a numb
 | Fall row: pigeon | | Pigeons | 18 |
 | Fall row count | | {n} | 6 |
 | Empty | no falls yet | No falls yet | 24 |
-| Screen reader: stats tile | | {label}, {value} (e.g. Climbs, 42; Time played, 2 hours 14 minutes; Best zone, Skyline) | |
+| Screen reader: stats tile | | {label}, {value} (e.g. Climbs, 42; Time played, 2 hours 14 minutes; Weekly best zone, Skyline) | |
 | Screen reader: fall row | 1 / many | {cause}, 1 fall / {cause}, {n} falls | |
 
 "Climbs" replaces "Runs played": the player-facing word is climb. "HOW YOU FELL" replaces "Deaths by cause": the game is a cartoon fall, never a death, and it matches "No falls yet". Screen readers get "hours" and "minutes" in full, not "h" and "min".

@@ -628,6 +628,10 @@ const int kBuildingsMissionCap = 5;
 /// "Reach 75% of the {building}": the share of its roof, in percent.
 const int kThreeQuartersPercent = 75;
 
+/// The name dialog says "You made the top 10!" only once the on-phone
+/// board has this many climbs (with fewer, every climb is in it).
+const int kNameTopTenMinEntries = 3;
+
 // --------------------------------------------------------- daily reward
 
 /// Coins for each day of the 7-day streak.

@@ -160,11 +160,14 @@ Skill suggestedSkill(FallCause? cause) => switch (cause) {
   _ => Skill.stamina,
 };
 
-/// The caption under the game-over row, for the pointed-at skill.
-String skillHint(Skill s) => switch (s) {
+/// The caption under the game-over row, for the pointed-at skill after a
+/// fall [cause]: Stamina's grip line only after a grip fall, so it never
+/// contradicts "Crashed into a balcony".
+String skillHint(Skill s, FallCause? cause) => switch (s) {
   Skill.strength => 'Strength clears longer gaps',
   Skill.agility => 'Agility dodges pigeons for you',
-  _ => 'Stamina keeps your grip longer',
+  _ when cause == FallCause.grip => 'Stamina keeps your grip longer',
+  _ => 'More Stamina, more climb',
 };
 
 /// The coach mark's line, on game over and on the menu

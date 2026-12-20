@@ -1025,6 +1025,20 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     return i < 0 ? null : i + 1;
   }
 
+  /// Whether the name dialog opens for the last finished climb: once, with
+  /// no name stored, for a climb in the on-phone top 10, never after the
+  /// tutorial's climb (it would cover the first clear) and never on the
+  /// coach mark's game over (asked at the next one instead). `topTen`: say
+  /// "You made the top 10!" ([kNameTopTenMinEntries] climbs on the board).
+  Future<({bool topTen})?> namePrompt() async {
+    final r = lastResult;
+    if (r == null || r.firstClimbEver || r.coachMark) return null;
+    if (progress.value.playerName != null) return null;
+    if (await lastRunRank() == null) return null;
+    final entries = (await scores.topScores()).length;
+    return (topTen: entries >= kNameTopTenMinEntries);
+  }
+
   /// Stores the player's name and renames the on-phone entries made under
   /// the old one (or "Climber", before any name was given).
   Future<void> renamePlayer(String name) async {

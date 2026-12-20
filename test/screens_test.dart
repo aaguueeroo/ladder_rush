@@ -8,6 +8,7 @@ import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/game/shop.dart';
 import 'package:parkour_rush/services/progress_repository.dart';
 import 'package:parkour_rush/services/supporter_pack.dart';
+import 'package:parkour_rush/ui/design.dart';
 
 import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
@@ -34,15 +35,20 @@ void main() {
     expect(game.status.value, GameStatus.playing);
   });
 
-  testWidgets('the name is asked once, on the first top-10 climb, and '
-      'renames that climb', (tester) async {
-    final scores = FakeScoreRepository();
+  testWidgets('the name is asked once, on the first top-10 climb after '
+      'the very first one, and renames that climb', (tester) async {
+    // A climb was made before (the tutorial's).
+    final scores = FakeScoreRepository(best: 50);
     final progress = fakeProgress(settledProgress(name: null));
     final game = await pumpApp(tester, progress: progress, scores: scores);
 
     await climbAndFall(tester, game, 120);
+    // Once the screen has settled; one climb on the board: no "top 10".
     await wait(tester, 1000);
+    expect(find.text('Name your climber'), findsNothing);
+    await wait(tester, 1500);
     expect(find.text('Name your climber'), findsOneWidget);
+    expect(find.text('You made the top 10!'), findsNothing);
     await wait(tester);
     await tester.enterText(find.byType(TextField), 'Ana');
     await tapLabel(tester, 'SAVE');
@@ -56,6 +62,25 @@ void main() {
     await wait(tester, 2000);
     expect(find.text('Name your climber'), findsNothing);
     expect(scores.entries.map((e) => e.name), everyElement('Ana'));
+  });
+
+  testWidgets('the name never opens over Scores: it waits until Scores '
+      'closes', (tester) async {
+    final progress = fakeProgress(settledProgress(name: null));
+    final game = await pumpApp(
+      tester,
+      progress: progress,
+      scores: FakeScoreRepository(best: 50),
+    );
+    await climbAndFall(tester, game, 120);
+    await wait(tester, 400);
+    await tapLabel(tester, 'Scores');
+    await wait(tester, 4000);
+    expect(find.text('Name your climber'), findsNothing);
+
+    await tapLabel(tester, 'CLOSE');
+    await wait(tester, 1000);
+    expect(find.text('Name your climber'), findsOneWidget);
   });
 
   testWidgets('the shop buys a climber and puts it in use, then selects '
@@ -90,6 +115,29 @@ void main() {
     await wait(tester, 1000);
     expect(progress.value.selectedClimber, kDefaultClimberId);
     expect(progress.value.coins, 200);
+  });
+
+  testWidgets('every climber card scrolls clear of the pinned button, '
+      'on an iPhone 17e at the largest text', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(
+      tester,
+      progress: fakeProgress(settledProgress()),
+      size: const Size(390, 844),
+      textScale: kPanelMaxTextScale,
+    );
+    await tapLabel(tester, RegExp('^Shop'));
+    await wait(tester, 400);
+    await tester.tap(find.text('CLIMBERS'));
+    await wait(tester, 400);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -3000));
+    await wait(tester, 600);
+    final button = tester.getRect(find.bySemanticsLabel('In use')).top;
+    for (final c in kClimbers) {
+      final name = tester.getRect(find.text(c.name).last);
+      expect(name.bottom, lessThan(button), reason: c.name);
+    }
   });
 
   testWidgets('the daily reward opens on the menu, and closing it any way '
