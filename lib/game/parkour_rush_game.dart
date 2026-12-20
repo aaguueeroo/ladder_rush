@@ -94,6 +94,7 @@ class RunResult {
     this.missionsBefore = const [],
     this.missions = const [],
     this.stageReward,
+    this.coachMark = false,
   });
 
   final int meters;
@@ -148,6 +149,11 @@ class RunResult {
   /// Paid by clearing the stage's last building, already in the balance;
   /// null on any other climb (and when it was paid before).
   final StageReward? stageReward;
+
+  /// The first fall on a building after the tutorial, with the coach
+  /// mark not seen yet: its game over teaches the skills (and offers no
+  /// free level).
+  final bool coachMark;
 
   /// The climb cleared its stage: the stage-clear celebration comes first.
   bool get stageCleared => cleared && building?.next == null;
@@ -534,6 +540,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// The game-over ×2 was given for this climb.
   bool _coinsDoubled = false;
+
+  /// The game-over free skill level was given for this climb.
+  bool _freeLevelGiven = false;
   Timer? _idleTicker;
 
   /// The finished run as saved, for its rank and a rename.
@@ -844,6 +853,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _usedSecondWind = false;
     _secondWindEarned = false;
     _coinsDoubled = false;
+    _freeLevelGiven = false;
     _activeGust = null;
     _lastPushAt = double.negativeInfinity;
     _gustRiddenAt = null;
@@ -2305,6 +2315,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       missionsBefore: _missionsAtStart,
       missions: missions ?? _missionsAtStart,
       stageReward: stageReward,
+      coachMark:
+          !cleared &&
+          building != null &&
+          progress.value.tutorialDone &&
+          !progress.value.coachMarkSeen,
     );
     lastResult = result;
     // The skills start again: the next menu shows them rolling down.
@@ -2393,6 +2408,59 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _coinsDoubled = true;
     progress.addCoins(r.doubleableCoins);
     return result;
+  }
+
+  /// The game-over free level can be offered on [skill]: a fall on a
+  /// building (not the coach mark's game over), [skill] not maxed, and no
+  /// free level given for this climb yet.
+  bool canGiveFreeSkillLevel(Skill skill) {
+    final r = lastResult;
+    return status.value == GameStatus.gameOver &&
+        r != null &&
+        r.building != null &&
+        !r.cleared &&
+        !r.coachMark &&
+        !_freeLevelGiven &&
+        !progress.value.skills.isMax(skill);
+  }
+
+  /// One free level of [skill]: after a video, or at once for a
+  /// supporter. Saved the moment it is earned; once per climb.
+  Future<VideoResult> freeSkillLevel(Skill skill) async {
+    final r = lastResult;
+    if (!canGiveFreeSkillLevel(skill)) return VideoResult.failed;
+    final result = progress.value.supporter
+        ? VideoResult.earned
+        : await watchVideo();
+    if (result != VideoResult.earned) return result;
+    if (lastResult != r || !canGiveFreeSkillLevel(skill)) {
+      return VideoResult.failed;
+    }
+    _freeLevelGiven = true;
+    return progress.giveSkillLevel(skill) ? result : VideoResult.failed;
+  }
+
+  /// The stage reward of the last climb can be doubled (once per stage,
+  /// saved: never twice, even after the app is killed on the card).
+  bool get canDoubleStageReward {
+    final reward = lastResult?.stageReward;
+    return status.value == GameStatus.gameOver &&
+        reward != null &&
+        progress.value.canDoubleStageReward(reward.stage);
+  }
+
+  /// The stage reward's coins once more: after a video, or at once for a
+  /// supporter. Saved the moment it is earned.
+  Future<VideoResult> doubleStageReward() async {
+    final reward = lastResult?.stageReward;
+    if (!canDoubleStageReward || reward == null) return VideoResult.failed;
+    final result = progress.value.supporter
+        ? VideoResult.earned
+        : await watchVideo();
+    if (result != VideoResult.earned) return result;
+    return progress.doubleStageReward(reward.stage)
+        ? result
+        : VideoResult.failed;
   }
 
   /// Saves a finished run straight away, under the stored name, so it

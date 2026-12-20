@@ -7,10 +7,12 @@ import 'package:flutter/semantics.dart';
 import '../game/palette.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/shop.dart';
+import '../services/ad_service.dart';
 import '../services/feedback.dart';
 import 'design.dart';
 import 'format.dart';
 import 'gear_copy.dart';
+import 'reward_button.dart';
 import 'stage_badges.dart';
 import 'widgets.dart';
 
@@ -72,6 +74,26 @@ class _StageClearLayerState extends State<StageClearLayer>
   /// Focus (and the screen reader's) moves to COLLECT with the card.
   final _collectFocus = FocusNode(debugLabel: 'COLLECT');
 
+  /// Sampled once, when the card opens: a supporter's automatic ×2, or a
+  /// video that was ready then (rewarded-ads spec, Stage reward ×2).
+  late final bool _supporter = game.progress.value.supporter;
+  late final bool _offerDouble =
+      game.canDoubleStageReward && (_supporter || game.ads.ready.value);
+
+  /// The ×2 button (or a supporter's badge) is in the coins row.
+  bool _doubleShown = false;
+  _Doubled _doubled = _Doubled.no;
+
+  /// A video is opening or playing: COLLECT, the scrim and back wait.
+  bool _videoOpen = false;
+  Timer? _doubleTimer;
+
+  /// After a skip, the ×2 comes this long after the card, so the skip
+  /// tap can't land on it.
+  static const _doubleAfterSkip = Duration(milliseconds: 300);
+
+  int get _coinsShown => reward.coins * (_doubled == _Doubled.no ? 1 : 2);
+
   ParkourRushGame get game => widget.game;
   StageReward get reward => widget.reward;
   double get _ms => _clock.value * _At.end;
@@ -90,6 +112,7 @@ class _StageClearLayerState extends State<StageClearLayer>
 
   @override
   void dispose() {
+    _doubleTimer?.cancel();
     _clock.dispose();
     _rays.dispose();
     _out.dispose();
@@ -116,7 +139,39 @@ class _StageClearLayerState extends State<StageClearLayer>
       _announce(_cardSpoken);
       _collectFocus.requestFocus();
     });
+    at(_At.end, _showDouble);
     setState(() {});
+  }
+
+  /// The ×2 joins the coins row: the Video button, or for a supporter the
+  /// gold badge and the doubling at once.
+  void _showDouble() {
+    if (!_offerDouble || _doubleShown || _collecting) return;
+    setState(() => _doubleShown = true);
+    if (_supporter) unawaited(_doubleNow());
+  }
+
+  /// A supporter's ×2: saved, then the amount doubles.
+  Future<void> _doubleNow() async {
+    if (_doubled != _Doubled.no) return;
+    if (await game.doubleStageReward() != VideoResult.earned) return;
+    widget.coins.grow(reward.coins);
+    if (mounted) _countDouble(_Doubled.supporter);
+  }
+
+  Future<VideoResult> _watchDouble() async {
+    final result = await game.doubleStageReward();
+    // Saved already: COLLECT now flies all of it.
+    if (result == VideoResult.earned) widget.coins.grow(reward.coins);
+    return result;
+  }
+
+  void _countDouble(_Doubled how) {
+    setState(() => _doubled = how);
+    game.feedback.haptic(HapticLevel.medium);
+    if (how == _Doubled.video) {
+      _announce('Coins doubled. ${formatCount(_coinsShown)} coins.');
+    }
   }
 
   void _announce(String text) => SemanticsService.sendAnnouncement(
@@ -126,7 +181,10 @@ class _StageClearLayerState extends State<StageClearLayer>
   );
 
   String get _cardSpoken {
-    final coins = '${formatCount(reward.coins)} coins.';
+    final coins = _offerDouble && _supporter
+        ? '${formatCount(reward.coins * 2)} coins, doubled with your '
+              'supporter bonus.'
+        : '${formatCount(reward.coins)} coins.';
     return switch (reward.gear) {
       final g? =>
         'New gear, ${gearLook(g).name}. ${gearRewardLine(g)} Yours for good. '
@@ -137,10 +195,14 @@ class _StageClearLayerState extends State<StageClearLayer>
 
   /// A tap before the card brings it in at once; after it, collects.
   void _onTap() {
+    if (_videoOpen) return;
     final fb = game.feedback;
     if (_ms < _At.card) {
       fb.play(Sfx.uiPress);
       _clock.value = _At.card / _At.end;
+      _doubleTimer = Timer(_doubleAfterSkip, () {
+        if (mounted) _showDouble();
+      });
       return;
     }
     if (!_collecting) fb.play(Sfx.uiPrimary);
@@ -148,8 +210,11 @@ class _StageClearLayerState extends State<StageClearLayer>
   }
 
   Future<void> _onCollect() async {
-    if (_collecting) return;
+    if (_collecting || _videoOpen) return;
     _collecting = true;
+    // A supporter's ×2 is never lost to a quick COLLECT.
+    if (_offerDouble && _supporter) await _doubleNow();
+    if (!mounted) return;
     // Every sound of the timeline still to come stays silent.
     _played.addAll(const [_At.title, _At.burst]);
     _clock.value = 1;
@@ -394,34 +459,21 @@ class _StageClearLayerState extends State<StageClearLayer>
                               ),
                             ),
                           ],
-                          SizedBox(height: compact ? 10 : 16),
-                          Row(
-                            key: _coinsRow,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const CoinIcon(size: 22),
-                              const SizedBox(width: 6),
-                              Text(
-                                '+${formatCount(reward.coins)}',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: Palette.uiInk,
-                                ),
-                              ),
-                            ],
-                          ),
                         ],
                       ),
                     ),
                   ),
+                  // Pinned with COLLECT: the amount and its ×2 never scroll
+                  // away.
+                  SizedBox(height: compact ? 10 : 16),
+                  _coins(),
                   SizedBox(height: compact ? 14 : 20),
                   SizedBox(
                     width: double.infinity,
                     child: ChunkyButton(
                       label: 'COLLECT',
                       semanticLabel:
-                          'Collect ${formatCount(reward.coins)} coins',
+                          'Collect ${formatCount(_coinsShown)} coins',
                       big: true,
                       sound: PressSound.primary,
                       focusNode: _collectFocus,
@@ -455,7 +507,78 @@ class _StageClearLayerState extends State<StageClearLayer>
       ),
     );
   }
+
+  /// The coins row: the amount, and beside it the ×2 (its room laid out
+  /// from the start, so nothing re-centres when it comes in). It wraps
+  /// the ×2 under the amount only if the row can't fit it.
+  Widget _coins() {
+    final reduce = reduceMotionOf(context);
+    final amount = ExcludeSemantics(
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: CoinChip.maxTextScale,
+        child: CoinChip.plain(
+          key: _coinsRow,
+          coins: _coinsShown,
+          gainTime: reduce ? Duration.zero : Motion.countUp,
+          countSound: true,
+        ),
+      ),
+    );
+    if (!_offerDouble) return amount;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
+        children: [amount, ?_doubleSlot(reduce)],
+      ),
+    );
+  }
+
+  /// The Video button, then the badge once doubled; a supporter's badge
+  /// stamps in. Before its time, the button's room, empty.
+  Widget? _doubleSlot(bool reduce) {
+    if (_doubled != _Doubled.no) {
+      final badge = DoubleBadge(supporter: _doubled == _Doubled.supporter);
+      if (_doubled == _Doubled.video) return badge;
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: reduce ? 1 : 1.4, end: 1),
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.elasticOut,
+        builder: (_, k, child) => Transform.scale(scale: k, child: child),
+        child: badge,
+      );
+    }
+    if (_supporter) {
+      // The badge's room until it stamps in.
+      return const Opacity(opacity: 0, child: DoubleBadge(supporter: true));
+    }
+    final button = RewardButton(
+      label: '×2',
+      spoken: 'Double to ${formatCount(reward.coins * 2)} coins with a video',
+      compact: true,
+      allowed: () => !_collecting && _doubleShown,
+      onBusy: (busy) => setState(() => _videoOpen = busy),
+      watch: _watchDouble,
+      onEarned: () => _countDouble(_Doubled.video),
+    );
+    if (!_doubleShown) {
+      return ExcludeSemantics(
+        child: IgnorePointer(child: Opacity(opacity: 0, child: button)),
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.small,
+      builder: (_, o, child) => Opacity(opacity: o, child: child),
+      child: button,
+    );
+  }
 }
+
+enum _Doubled { no, video, supporter }
 
 /// Twelve gold wedges turning behind the title.
 class _RaysPainter extends CustomPainter {

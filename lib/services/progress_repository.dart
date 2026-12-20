@@ -216,6 +216,16 @@ class ProgressStore extends ChangeNotifier
   bool buySkill(Skill skill) =>
       _update((p) => p.buySkill(skill), waitForLoad: false);
 
+  /// One free level of [skill] (the game-over free level); false when
+  /// it is maxed out.
+  bool giveSkillLevel(Skill skill) =>
+      _update((p) => p.giveSkillLevel(skill), waitForLoad: false);
+
+  /// Stage [stage]'s reward coins once more, saved at once; false when it
+  /// was doubled already (or not paid).
+  bool doubleStageReward(int stage) =>
+      _update((p) => p.doubleStageReward(stage), waitForLoad: false);
+
   bool buyClimber(String id) =>
       _update((p) => p.buyClimber(id), waitForLoad: false);
 
@@ -237,6 +247,9 @@ class ProgressStore extends ChangeNotifier
 
   /// The menu told the stage cleared on load.
   void markStageClearTold() => _update((p) => p.tellStageClear());
+
+  /// The skills row's coach mark was shown: never again.
+  void markCoachMarkSeen() => _update((p) => p.seeCoachMark());
 
   /// The city map played the latest clear: clears the MAP tag's dot.
   void markMapClearSeen() => _update((p) => p.seeMapClear());

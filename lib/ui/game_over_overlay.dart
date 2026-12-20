@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/semantics.dart';
 
 import '../game/parkour_rush_game.dart';
@@ -157,6 +159,74 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     setState(() => _hintDue = true);
     final s = _pointed;
     if (s != null) _skills.currentState?.tileOf(s).currentState?.pulse();
+    if (_coach == _CoachMark.waiting) _showCoach();
+  }
+
+  /// The skill the fall suggests (the arrow's, while it isn't maxed).
+  late final Skill _suggested = suggestedSkill(r.cause);
+
+  /// Sampled once, when the screen opens: a free level on the suggested
+  /// skill, with a video that was ready then or for a supporter; never on
+  /// the coach mark's game over.
+  late final bool _offerFree =
+      _sellsSkills &&
+      !r.coachMark &&
+      game.canGiveFreeSkillLevel(_suggested) &&
+      (_supporter || game.ads.ready.value);
+  var _tab = _FreeTab.offered;
+  Timer? _tabTimer;
+
+  /// The tab, or its room, is there: the gap above the row is 44.
+  bool get _tabRoom =>
+      _offerFree && _tab != _FreeTab.gone && (!_hintDue || _pointed != null);
+
+  /// The tab stands on the suggested tile, in the arrow's place.
+  bool get _tabShown => _tabRoom && _pointed != null;
+
+  Future<VideoResult> _watchFree() => game.freeSkillLevel(_suggested);
+
+  /// The free level was earned (or a supporter tapped FREE): the tile's
+  /// buy feedback without the coins, then the tab goes and the arrow is
+  /// back.
+  Future<void> _onFreeEarned() async {
+    if (_supporter &&
+        await game.freeSkillLevel(_suggested) != VideoResult.earned) {
+      if (mounted) setState(() => _tab = _FreeTab.gone);
+      return;
+    }
+    if (!mounted) return;
+    _skills.currentState?.tileOf(_suggested).currentState?.pop();
+    skillLevelGained(context, game, _suggested);
+    setState(() => _tab = _FreeTab.leaving);
+    _tabTimer = Timer(Motion.small, () {
+      if (mounted) setState(() => _tab = _FreeTab.gone);
+    });
+  }
+
+  /// The one-time coach mark: on this game over (decided when the climb
+  /// ended), from the bank's landing until a tap or leaving.
+  late var _coach = r.coachMark && _sellsSkills
+      ? _CoachMark.waiting
+      : _CoachMark.none;
+  Timer? _coachTimer;
+
+  void _showCoach() {
+    setState(() => _coach = _CoachMark.shown);
+    game.progress.markCoachMarkSeen();
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      coachMarkSpoken,
+      Directionality.of(context),
+    );
+  }
+
+  /// The bubble fades, then its slot closes back to the hint line's.
+  void _dismissCoach() {
+    if (_coach != _CoachMark.shown) return;
+    setState(() => _coach = _CoachMark.fading);
+    _coachTimer = Timer(Motion.small, () {
+      if (mounted) setState(() => _coach = _CoachMark.gone);
+    });
   }
 
   @override
@@ -172,6 +242,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       WidgetsBinding.instance.addPostFrameCallback((_) => _start());
     }
     _after(_tapGuard, () => _armed = true);
+    // Sampled as the screen opens: a video that loads later adds nothing.
+    _offerFree;
   }
 
   /// The stage reward was collected: the panel comes in.
@@ -205,6 +277,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     for (final t in _timers) {
       t.cancel();
     }
+    _tabTimer?.cancel();
+    _coachTimer?.cancel();
     game.trophiesOpen.removeListener(_onTrophiesOpen);
     _score.dispose();
     _fadeIn.dispose();
@@ -435,11 +509,13 @@ class _GameOverOverlayState extends State<GameOverOverlay>
       return;
     }
     _leaving = true;
+    _dismissCoach();
     action();
   }
 
   Future<void> _openScores() async {
     if (_guarded || _dialogOpen || _videoOpen) return;
+    _dismissCoach();
     final rank = await game.lastRunRank();
     if (!mounted) return;
     _scoresOpen = true;
@@ -521,23 +597,28 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   Widget _panel() {
     return FadeTransition(
       opacity: _fadeIn,
-      child: Container(
-        color: const Color(0xAA000000),
-        alignment: Alignment.center,
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Panel(child: _content()),
-                    if (_celebrated) const Positioned.fill(child: Confetti()),
-                    Positioned(top: 0, right: 16, child: _balanceChip()),
-                  ],
-                ),
+      // While a video opens, nothing on the screen takes a tap.
+      child: AbsorbPointer(absorbing: _videoOpen, child: _scrim()),
+    );
+  }
+
+  Widget _scrim() {
+    return Container(
+      color: const Color(0xAA000000),
+      alignment: Alignment.center,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Panel(child: _content()),
+                  if (_celebrated) const Positioned.fill(child: Confetti()),
+                  Positioned(top: 0, right: 16, child: _balanceChip()),
+                ],
               ),
             ),
           ),
@@ -595,7 +676,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
                 onPressed: () => _leave(game.playAgain),
               ),
       ),
-      if (_sellsSkills) ...[const SizedBox(height: 12), _skillsRow()],
+      if (_sellsSkills) _skillsRow(),
       const SizedBox(height: 16),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -805,68 +886,201 @@ class _GameOverOverlayState extends State<GameOverOverlay>
     );
   }
 
-  /// The skills row, 12 into the panel's side padding, the arrow over the
-  /// suggested skill and its hint under the row (its line always kept).
+  /// The skills row, 12 into the panel's side padding, under its gap to
+  /// PLAY AGAIN (44 while the free level's tab stands in it, else 12); the
+  /// arrow or the tab over the suggested skill, and under the row its hint
+  /// line, or the coach mark's bubble.
   Widget _skillsRow() {
     final pointed = _pointed;
     final reduce = reduceMotionOf(context);
+    const rowHeight = SkillButton.height + 5;
     return LayoutBuilder(
       builder: (context, c) {
         final width = c.maxWidth + 2 * _rowReach;
         final tile = (width - 3 * SkillsRow.gap) / 4;
+        double centre(Skill s) => s.index * (tile + SkillsRow.gap) + tile / 2;
+        final tabWidth = math.min(tile, RewardTab.maxWidth);
         return Column(
           children: [
-            SizedBox(
-              height: SkillButton.height + 5,
-              child: OverflowBox(
-                minWidth: width,
-                maxWidth: width,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    SkillsRow(
-                      key: _skills,
-                      game: game,
-                      chip: _balance,
-                      suggested: pointed,
-                      onTapFirst: _skipForSkills,
-                    ),
-                    if (pointed != null)
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: _tabRoom ? _tabGap : _rowGap),
+              duration: reduce ? Duration.zero : _gapClose,
+              curve: Curves.easeOut,
+              builder: (_, gap, _) => SizedBox(
+                height: gap + rowHeight,
+                child: OverflowBox(
+                  minWidth: width,
+                  maxWidth: width,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // Read before the tiles: PLAY AGAIN, the tab, the row.
+                      if (_tabShown)
+                        Positioned(
+                          // The tail's tip 2 into the tile's top border.
+                          top: gap + 2 - RewardTab.target,
+                          left: centre(_suggested) - tabWidth / 2,
+                          width: tabWidth,
+                          child: _freeTab(reduce),
+                        ),
                       Positioned(
-                        // The tip 2 into the tile's top border.
-                        top: 2 - _HintArrow.height,
-                        left:
-                            pointed.index * (tile + SkillsRow.gap) +
-                            tile / 2 -
-                            _HintArrow.width / 2,
-                        child: _HintArrow(reduce: reduce),
+                        top: gap,
+                        left: 0,
+                        right: 0,
+                        child: SkillsRow(
+                          key: _skills,
+                          game: game,
+                          chip: _balance,
+                          suggested: pointed,
+                          onTapFirst: _onTileTap,
+                          breathing: _coach == _CoachMark.shown
+                              ? _suggested
+                              : null,
+                          freeLevel: _tabShown && _supporter
+                              ? _suggested
+                              : null,
+                        ),
                       ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            ExcludeSemantics(
-              child: AnimatedOpacity(
-                opacity: pointed == null ? 0 : 1,
-                duration: Motion.small,
-                child: Text(
-                  skillHint(pointed ?? suggestedSkill(r.cause)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: Palette.uiInk.withValues(alpha: 0.7),
+                      if (pointed != null && !_tabShown)
+                        Positioned(
+                          // The tip 2 into the tile's top border.
+                          top: gap + 2 - _HintArrow.height,
+                          left: centre(pointed) - _HintArrow.width / 2,
+                          child: _HintArrow(reduce: reduce),
+                        ),
+                    ],
                   ),
                 ),
               ),
+            ),
+            AnimatedSize(
+              duration: reduce ? Duration.zero : _gapClose,
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: _coach == _CoachMark.none || _coach == _CoachMark.gone
+                  ? _hintLine(pointed)
+                  : OverflowBox(
+                      minWidth: width,
+                      maxWidth: width,
+                      fit: OverflowBoxFit.deferToChild,
+                      child: Transform.translate(
+                        // The tail's tip 2 into the tile's bottom edge.
+                        offset: const Offset(0, -2),
+                        child: _coachBubble(centre(_suggested), width, reduce),
+                      ),
+                    ),
             ),
           ],
         );
       },
     );
+  }
+
+  /// The gap between PLAY AGAIN and the row, and with the free level's
+  /// tab in it.
+  static const _rowGap = 12.0;
+  static const _tabGap = 44.0;
+  static const _gapClose = Duration(milliseconds: 200);
+
+  /// The suggested skill's hint under the row (its line always kept).
+  Widget _hintLine(Skill? pointed) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: ExcludeSemantics(
+      child: AnimatedOpacity(
+        opacity: pointed == null ? 0 : 1,
+        duration: Motion.small,
+        child: Text(
+          skillHint(pointed ?? _suggested),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: Palette.uiInk.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// The free level's tab: it pops in from its tail's tip; it fades out
+  /// once the level is given.
+  Widget _freeTab(bool reduce) {
+    final name = SkillInfo.of(_suggested).name;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: reduce ? Motion.small : _popIn,
+      curve: reduce ? Curves.linear : Curves.elasticOut,
+      builder: (_, k, child) => reduce
+          ? Opacity(opacity: k, child: child)
+          : Transform.scale(
+              scale: k,
+              alignment: Alignment.bottomCenter,
+              child: child,
+            ),
+      child: AnimatedOpacity(
+        opacity: _tab == _FreeTab.leaving ? 0 : 1,
+        duration: Motion.small,
+        child: RewardButton(
+          tab: true,
+          free: _supporter,
+          label: _supporter ? 'FREE' : '+1',
+          spoken: _supporter
+              ? 'Level up $name for free'
+              : freeLevelSpoken(_suggested),
+          allowed: () => _armed && !_dialogOpen && !_leaving && !_videoOpen,
+          onBusy: (busy) => setState(() => _videoOpen = busy),
+          watch: _watchFree,
+          onEarned: _onFreeEarned,
+          onGone: () => setState(() => _tab = _FreeTab.gone),
+        ),
+      ),
+    );
+  }
+
+  static const _popIn = Duration(milliseconds: 400);
+
+  /// The coach mark's bubble, laid out from the first frame: it pops in
+  /// with the arrow and fades when it goes.
+  Widget _coachBubble(double pointAt, double width, bool reduce) {
+    final shown = _coach == _CoachMark.shown;
+    final bubble = CoachBubble(
+      text: coachMarkText,
+      pointAt: pointAt,
+      tailUp: true,
+      onTap: _dismissCoach,
+    );
+    if (_coach == _CoachMark.waiting) {
+      return ExcludeSemantics(
+        child: IgnorePointer(child: Opacity(opacity: 0, child: bubble)),
+      );
+    }
+    return AnimatedOpacity(
+      opacity: shown ? 1 : 0,
+      duration: Motion.small,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: reduce ? Motion.small : _popIn,
+        curve: reduce ? Curves.linear : Curves.elasticOut,
+        builder: (_, k, child) => reduce
+            ? Opacity(opacity: k, child: child)
+            : Transform.scale(
+                scale: 0.6 + 0.4 * k,
+                // From the tail's tip.
+                alignment: Alignment(pointAt / width * 2 - 1, -1),
+                child: Opacity(opacity: k.clamp(0.0, 1.0), child: child),
+              ),
+        child: bubble,
+      ),
+    );
+  }
+
+  /// A tile tapped: the count-ups skip to the end first, and the coach
+  /// mark goes (the tap still buys, or shakes).
+  void _onTileTap() {
+    _skipForSkills();
+    _dismissCoach();
   }
 
   /// The skills row reaches this far into the panel's side padding.
@@ -1107,7 +1321,7 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   Widget _doubleSlot() {
     final reduce = reduceMotionOf(context);
     if (_double.doubled || _supporter) {
-      final badge = _DoubleBadge(supporter: _supporter);
+      final badge = DoubleBadge(supporter: _supporter);
       if (!_supporter) return badge;
       return TweenAnimationBuilder<double>(
         tween: Tween(begin: reduce ? 1 : 1.4, end: 1),
@@ -1133,53 +1347,19 @@ class _GameOverOverlayState extends State<GameOverOverlay>
   }
 }
 
+/// The free level's tab: offered, fading once given, gone.
+enum _FreeTab { offered, leaving, gone }
+
+/// The coach mark on this game over: none, its slot laid out before the
+/// bank lands, on screen, fading, gone.
+enum _CoachMark { none, waiting, shown, fading, gone }
+
 enum _Double {
   none,
   video,
   supporter;
 
   bool get doubled => this != none;
-}
-
-/// "×2" in a pill: a `success` one with a check after a video, a gold one
-/// with a star for a supporter.
-class _DoubleBadge extends StatelessWidget {
-  const _DoubleBadge({required this.supporter});
-
-  final bool supporter;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: supporter ? Palette.uiGold : Palette.success,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Palette.uiInk, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            supporter ? Icons.star_rounded : Icons.check_rounded,
-            size: 16,
-            color: Palette.uiInk,
-          ),
-          const SizedBox(width: 2),
-          const Text(
-            '×2',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: Palette.uiInk,
-              height: 1,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 /// The game over's arrow over the suggested skill: a downward triangle,

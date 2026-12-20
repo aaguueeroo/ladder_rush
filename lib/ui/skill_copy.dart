@@ -124,11 +124,23 @@ String _valueSpoken(Skill s, int level, {required bool next}) {
 /// A skill button's or card's label: "Stamina, level 3 of 10, next 93
 /// percent of the roof, buy for 120 coins[, dimmed, need 40 more]", or
 /// "…, level 10 of 10, 150 percent of the roof, maxed out".
-String skillSemantics(Skill s, int level, int? price, int coins) {
+/// With [free] (a supporter's FREE tab on it) "…, next level free" in
+/// place of the price.
+String skillSemantics(
+  Skill s,
+  int level,
+  int? price,
+  int coins, {
+  bool free = false,
+}) {
   final name = SkillInfo.of(s).name;
   if (price == null) {
     return '$name, level $level of $kMaxSkillLevel, '
         '${_valueSpoken(s, level, next: false)}, maxed out';
+  }
+  if (free) {
+    return '$name, level $level of $kMaxSkillLevel, next '
+        '${_valueSpoken(s, level, next: true)}, next level free';
   }
   final short = price - coins;
   return '$name, level $level of $kMaxSkillLevel, next '
@@ -154,3 +166,14 @@ String skillHint(Skill s) => switch (s) {
   Skill.agility => 'Agility dodges pigeons for you',
   _ => 'Stamina keeps your grip longer',
 };
+
+/// The coach mark's line, on game over and on the menu
+/// (first-run-tutorial spec, Copy).
+const coachMarkText = 'Spend coins on skills to climb higher';
+
+/// What the screen reader says when the coach mark appears.
+const coachMarkSpoken = 'Tip: spend coins on skills to climb higher.';
+
+/// The free level's tab, for the screen reader (rewarded-ads spec).
+String freeLevelSpoken(Skill s) =>
+    'Level up ${SkillInfo.of(s).name} with a video';

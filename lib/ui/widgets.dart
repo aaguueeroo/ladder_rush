@@ -808,6 +808,7 @@ class SkillButton extends StatefulWidget {
     this.sizedLike,
     this.footKey,
     this.enabled = true,
+    this.breathe = false,
   });
 
   static const height = 96.0;
@@ -841,6 +842,11 @@ class SkillButton extends StatefulWidget {
   /// taps.
   final bool enabled;
 
+  /// The coach mark points here: the tile breathes on the pulse loop
+  /// inside a gold ring. When it stops, the beat finishes and the ring
+  /// fades out.
+  final bool breathe;
+
   @override
   State<SkillButton> createState() => SkillButtonState();
 }
@@ -856,6 +862,7 @@ class SkillButtonState extends State<SkillButton>
     duration: const Duration(milliseconds: 200),
   );
   late final _pulse = AnimationController(vsync: this, duration: Motion.pulse);
+  late final _breath = AnimationController(vsync: this, duration: Motion.pulse);
   bool _flashing = false;
   Timer? _flashTimer;
 
@@ -868,6 +875,24 @@ class SkillButtonState extends State<SkillButton>
     if (widget.level != oldWidget.level) {
       _down = widget.level < oldWidget.level;
     }
+    if (widget.breathe != oldWidget.breathe) _syncBreath();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncBreath();
+  }
+
+  void _syncBreath() {
+    if (widget.breathe && !reduceMotionOf(context)) {
+      if (!_breath.isAnimating) _breath.repeat();
+    } else if (_breath.isAnimating) {
+      // The current beat finishes, then it stops.
+      _breath.animateTo(1).whenCompleteOrCancel(() {
+        if (mounted) _breath.value = 0;
+      });
+    }
   }
 
   @override
@@ -876,6 +901,7 @@ class SkillButtonState extends State<SkillButton>
     _pop.dispose();
     _shake.dispose();
     _pulse.dispose();
+    _breath.dispose();
     super.dispose();
   }
 
@@ -933,7 +959,7 @@ class SkillButtonState extends State<SkillButton>
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: CoinChip.maxTextScale,
         child: AnimatedBuilder(
-          animation: Listenable.merge([_pop, _shake, _pulse]),
+          animation: Listenable.merge([_pop, _shake, _pulse, _breath]),
           builder: (_, child) {
             final pop = _pop.isAnimating
                 ? 1 + 0.1 * math.sin(math.pi * _pop.value)
@@ -941,10 +967,52 @@ class SkillButtonState extends State<SkillButton>
             final pulse = _pulse.isAnimating
                 ? 1 + 0.06 * math.sin(math.pi * _pulse.value)
                 : 1.0;
+            // A buy or a shake plays over the breath, which pauses for it.
+            final beat = Curves.easeInOut.transform(_breath.value);
+            final breath = _pop.isAnimating || _shake.isAnimating
+                ? 1.0
+                : 1 + 0.06 * math.sin(math.pi * beat);
             final dx = 4 * math.sin(_shake.value * 4 * math.pi);
+            final ring = _breath.isAnimating
+                ? 0.3 + 0.7 * math.sin(math.pi * beat)
+                : 1.0;
             return Transform.translate(
               offset: Offset(dx, 0),
-              child: Transform.scale(scale: pop * pulse, child: child),
+              child: Transform.scale(
+                scale: pop * pulse * breath,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    child!,
+                    Positioned(
+                      left: -_ringOut,
+                      top: -_ringOut,
+                      right: -_ringOut,
+                      bottom: -_ringOut,
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: w.breathe ? 1 : 0,
+                          duration: Motion.small,
+                          child: Opacity(
+                            opacity: ring,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  18 + _ringOut,
+                                ),
+                                border: Border.all(
+                                  color: Palette.uiGold,
+                                  width: _ringWidth,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
           child: tile,
@@ -999,6 +1067,10 @@ class SkillButtonState extends State<SkillButton>
   }
 
   static const _rollTime = Duration(milliseconds: 200);
+
+  /// The coach mark's ring: 2 outside the tile's ink border, 3 wide.
+  static const _ringWidth = 3.0;
+  static const _ringOut = 2.0 + _ringWidth;
 
   static Widget _fade(Widget child, Animation<double> a) =>
       FadeTransition(opacity: a, child: child);
@@ -2997,6 +3069,198 @@ class _ToastViewState extends State<_ToastView>
       ),
     ),
   );
+}
+
+/// "×2" in a pill (the game over's and the stage reward's coins row): a `success` one with a check after a video, a gold one
+/// with a star for a supporter.
+class DoubleBadge extends StatelessWidget {
+  const DoubleBadge({super.key, required this.supporter});
+
+  final bool supporter;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: supporter ? Palette.uiGold : Palette.success,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Palette.uiInk, width: 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            supporter ? Icons.star_rounded : Icons.check_rounded,
+            size: 16,
+            color: Palette.uiInk,
+          ),
+          const SizedBox(width: 2),
+          const Text(
+            '×2',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: Palette.uiInk,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------- coach mark
+
+/// The one-time coach mark's speech bubble (first-run-tutorial spec,
+/// Coach mark on the skills row): `uiGold`, a 3 px ink border, radius 16,
+/// at most [maxWidth] wide, and a tail pointing at [pointAt] (x in this
+/// widget's own width): up from its top edge, or down from its bottom
+/// edge. The bubble centres on [pointAt], kept inside the width; the
+/// tail's tip is the widget's top (or bottom) edge. Only the body takes
+/// taps: [onTap] closes it, as the screen reader's dismiss does.
+class CoachBubble extends StatelessWidget {
+  const CoachBubble({
+    super.key,
+    required this.text,
+    required this.pointAt,
+    required this.tailUp,
+    required this.onTap,
+  });
+
+  static const maxWidth = 220.0;
+  static const tailWidth = 20.0;
+  static const tailHeight = 10.0;
+  static const radius = 16.0;
+
+  /// The tail keeps this far from the bubble's corners.
+  static const _tailInset = 20.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+  static const _style = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w800,
+    height: 1.25,
+    color: Palette.uiInk,
+  );
+
+  final String text;
+  final double pointAt;
+  final bool tailUp;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: CoinChip.maxTextScale,
+    child: LayoutBuilder(
+      builder: (context, c) {
+        final width = math.min(c.maxWidth, maxWidth);
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.merge(_style),
+          ),
+          textAlign: TextAlign.center,
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: TextDirection.ltr,
+          textWidthBasis: TextWidthBasis.longestLine,
+        )..layout(maxWidth: width - _padding.horizontal);
+        final bubble = painter.width + _padding.horizontal;
+        painter.dispose();
+        final left = (pointAt - bubble / 2).clamp(0.0, c.maxWidth - bubble);
+        final tail = (pointAt - left).clamp(
+          _tailInset + tailWidth / 2,
+          bubble - _tailInset - tailWidth / 2,
+        );
+        final body = Semantics(
+          container: true,
+          button: true,
+          label: text,
+          onDismiss: onTap,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Padding(
+              padding: _padding,
+              child: Text(text, textAlign: TextAlign.center, style: _style),
+            ),
+          ),
+        );
+        return Padding(
+          padding: EdgeInsets.only(left: left),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: bubble,
+              child: CustomPaint(
+                painter: _BubblePainter(tailAt: tail, tailUp: tailUp),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: tailUp ? tailHeight : 0,
+                    bottom: tailUp ? 0 : tailHeight,
+                  ),
+                  child: body,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// The bubble and its tail as one shape, with the panel's shadow.
+class _BubblePainter extends CustomPainter {
+  _BubblePainter({required this.tailAt, required this.tailUp});
+
+  final double tailAt;
+  final bool tailUp;
+
+  static final _fill = Paint()..color = Palette.uiGold;
+  static final _shadow = Paint()..color = const Color(0x55000000);
+  static final _stroke = Paint()
+    ..color = Palette.uiInk
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3
+    ..strokeJoin = StrokeJoin.round;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const t = CoachBubble.tailHeight;
+    const half = CoachBubble.tailWidth / 2;
+    final top = tailUp ? t : 0.0;
+    final bottom = size.height - (tailUp ? 0 : t);
+    final body = RRect.fromLTRBR(
+      1.5,
+      top + 1.5,
+      size.width - 1.5,
+      bottom - 1.5,
+      const Radius.circular(CoachBubble.radius),
+    );
+    final edge = tailUp ? body.top + 2 : body.bottom - 2;
+    final tip = tailUp ? 0.0 : size.height;
+    final tail = Path()
+      ..moveTo(tailAt - half, edge)
+      ..lineTo(tailAt + half, edge)
+      ..lineTo(tailAt, tip)
+      ..close();
+    final shape = Path.combine(
+      PathOperation.union,
+      Path()..addRRect(body),
+      tail,
+    );
+    canvas
+      ..drawRRect(body.shift(const Offset(0, 8)), _shadow)
+      ..drawPath(shape, _fill)
+      ..drawPath(shape, _stroke);
+  }
+
+  @override
+  bool shouldRepaint(_BubblePainter old) =>
+      old.tailAt != tailAt || old.tailUp != tailUp;
 }
 
 // -------------------------------------------------------- celebrations

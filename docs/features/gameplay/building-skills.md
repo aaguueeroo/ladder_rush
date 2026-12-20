@@ -320,6 +320,8 @@ The [[game-over-and-retry]] panel with the [[buildings-and-stages]] roof bar, ch
 - **Large text (1.6×):** the panel scrolls, as today; the row's tiles clamp to 1.3×.
 - **Weekly Climb:** unchanged (the missions well, no row, no hint, no arrow).
 - **Accessibility:** after PLAY AGAIN the four tiles; the suggested one adds ", suggested for this fall" (Copy). The hint text is excluded (the label says it); the arrow is excluded.
+- **Free skill level** ([[rewarded-ads]], Free skill level on game over): with a free level to offer (a video ready or a supporter, the suggested skill not maxed), the gap between PLAY AGAIN and the row is 44 instead of 12 from the first frame, and a green "+1" tab (gold "FREE" for supporters) stands in it on the suggested tile, in the arrow's place, until it goes; the tile itself is unchanged.
+- **Coach mark** ([[first-run-tutorial]]): on the first building-climb game over after the tutorial, a gold speech bubble takes the hint line's place under the row and the suggested tile breathes in a gold ring; no free level on that game over.
 
 ### Shop: SKILLS tab
 
