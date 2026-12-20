@@ -118,16 +118,16 @@ class ScreenshotDirector {
   /// so the HUD shows BEST (passed, it would say NEW BEST).
   static const _cornerHouseBest = 54;
 
-  /// #5's moment: Stage 3 · Winter, the Grand Hotel; the Spare helmet
-  /// owned (and already told).
+  /// #5's moment: Stage 3 · Winter, nothing cleared yet (the Corner House
+  /// current); the Spare helmet owned (and already told).
   static Progress _stage3(Progress seed) => seed.copyWith(
     stage: 3,
     stageRewardsClaimed: 2,
     stageDoubleClaimed: 2,
-    buildingsCleared: 3,
-    mapClearsSeen: 3,
+    buildingsCleared: 0,
+    mapClearsSeen: 0,
     mapStageSeen: 3,
-    buildingBest: [for (final b in stageOf(3).buildings.take(3)) b.roofMeters],
+    buildingBest: const [],
     spareHelmetTold: true,
     gearSeen: 2,
   );
@@ -169,7 +169,6 @@ class ScreenshotDirector {
     await _shot(3, () => _longGap(game));
     game.progress.stageScene(_stage3(seeded));
     await _shot(5, () => _winter(game));
-    game.framing = 1;
     game.progress.stageScene(seeded);
     timeDilation = 1;
     debugPrint('SHOTS done');
@@ -303,20 +302,20 @@ class ScreenshotDirector {
     game.pauseEngine();
   }
 
-  /// #5: Stage 3's Grand Hotel in the snow at 260m, framed closer so the
-  /// icicles read, the climber in the Spare helmet on the middle column
-  /// (whole in the closer frame), a lit neon sign above on the left.
+  /// #5: Stage 3 · Winter: the climber just landed on the Corner House
+  /// (Stage 3's first building, #1's summer house): snow on its gable,
+  /// ROOFTOP! popping, the snow falling. Where the season shows most at
+  /// store size, and it reads against #1.
   Future<void> _winter(ParkourRushGame game) async {
-    _climbAt(game, 260, 'firefighter');
-    game.framing = kScreenshotWinterZoom;
-    game.coins.value = 74;
-    // The helmet goes on after the start transition.
-    await _wait(900);
-    game.world.add(
-      NeonSign(0, Spawner.rowCentre(game.distance + 1.6 * kFloorHeight)),
-    );
-    // Its warning starts as it comes on screen.
-    await _wait(120);
+    _climbAt(game, game.building!.roofMeters - 8, 'firefighter');
+    game.coins.value = 38;
+    for (var i = 0; i < 2000 && game.status.value != GameStatus.rooftop; i++) {
+      await _wait(10);
+    }
+    // Landed, the camera settled on the roof, ROOFTOP! up and the roof
+    // bonus landed in the chip; before the HUD fades for the cleared
+    // screen.
+    await _wait(((kRoofCameraTime + 0.9) * 1000).round());
     game.pauseEngine();
   }
 

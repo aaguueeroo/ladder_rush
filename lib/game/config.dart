@@ -686,10 +686,6 @@ const bool kScreenshots = bool.fromEnvironment('SCREENSHOTS');
 /// whole stage reads on one screen (the ends at least half shown).
 const double kScreenshotMapScale = 0.8;
 
-/// Screenshot mode: the winter climb framed this much closer, so the
-/// icicles under the cornices read at store size.
-const double kScreenshotWinterZoom = 1.3;
-
 // ---------------------------------------------------------- weekly climb
 
 /// Night Shift: the sky and the building's lights as at this height.
