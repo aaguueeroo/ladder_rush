@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 
 import '../game/buildings.dart';
 import '../game/components/building_looks.dart';
+import '../game/config.dart' show kScreenshotMapScale, kScreenshots;
 import '../game/components/weather.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
@@ -528,13 +529,24 @@ class _CityMapScreenState extends State<_CityMapScreen>
             borderRadius: BorderRadius.circular(21),
             child: LayoutBuilder(
               builder: (_, box) {
-                _viewport = box.maxWidth;
-                return SingleChildScrollView(
+                // Store screenshots show more of the stage, scaled down.
+                const scale = kScreenshots ? kScreenshotMapScale : 1.0;
+                _viewport = box.maxWidth / scale;
+                final scene = SingleChildScrollView(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
                   child: SizedBox(
                     width: _Scene.width(_map.length),
                     child: _scene(),
+                  ),
+                );
+                if (scale == 1.0) return scene;
+                return FittedBox(
+                  fit: BoxFit.fill,
+                  child: SizedBox(
+                    width: _viewport,
+                    height: box.maxHeight / scale,
+                    child: scene,
                   ),
                 );
               },

@@ -84,6 +84,26 @@ void main() {
       expect(game.canGiveFreeSkillLevel(Skill.stamina), isTrue);
     });
 
+    testWidgets('no free level for a skill already at the top level', (
+      tester,
+    ) async {
+      final ads = FakeRewardedAds();
+      final maxed = settledProgress().copyWith(
+        skills: const SkillLevels({Skill.stamina: kMaxSkillLevel}),
+      );
+      final progress = fakeProgress(maxed);
+      final game = await pumpGame(tester, progress: progress, ads: ads);
+      game.startRun();
+      await crashAt(tester, game, 30);
+      expect(game.canGiveFreeSkillLevel(Skill.stamina), isFalse);
+      expect(await game.freeSkillLevel(Skill.stamina), VideoResult.failed);
+      expect(ads.shown, 0);
+      expect(progress.value.skills[Skill.stamina], kMaxSkillLevel);
+      expect(maxed.giveSkillLevel(Skill.stamina), isNull);
+      // Another skill still can.
+      expect(game.canGiveFreeSkillLevel(Skill.agility), isTrue);
+    });
+
     testWidgets('the coach mark\'s game over is the first building fall '
         'after the tutorial, offers no free level, and comes once', (
       tester,

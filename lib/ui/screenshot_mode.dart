@@ -169,6 +169,7 @@ class ScreenshotDirector {
     await _shot(3, () => _longGap(game));
     game.progress.stageScene(_stage3(seeded));
     await _shot(5, () => _winter(game));
+    game.framing = 1;
     game.progress.stageScene(seeded);
     timeDilation = 1;
     debugPrint('SHOTS done');
@@ -270,42 +271,49 @@ class ScreenshotDirector {
     game.pauseEngine();
   }
 
-  /// #3: the Office Tower at 140m, the climber held in the jump over a
-  /// 3-floor gap, BIG JUMP! above.
+  /// #3: the Office Tower at 140m, the climber taking off into a 3-floor
+  /// gap: the whole gap above, its sign just below, BIG JUMP! risen clear
+  /// of the climber.
   Future<void> _longGap(ParkourRushGame game) async {
-    _climbAt(game, 140, 'washer');
+    const meters = 140;
+    const at = meters * kUnitsPerMeter;
+    _climbAt(game, meters - 4, 'washer');
     game.coins.value = 96;
-    final gap = Gap(1, game.distance + 2.5 * kFloorHeight, floors: 3);
+    // The climber, at the gap's bottom edge, sits between its lowest
+    // floor and its sign a floor below it (the climber is drawn a little
+    // under [ParkourRushGame.distance]).
+    final gap = Gap(1, at + 0.6 * kFloorHeight, floors: 3);
     game.world.add(gap);
-    for (var i = 0; i < 300 && gap.baseH - game.distance >= 70; i++) {
-      await _wait(10);
+    // The pop shows first, so it has risen above the climber by the pause.
+    const popRise = 0.4;
+    while (game.distance < at - game.speed * popRise) {
+      await _wait(5);
     }
-    game.jump();
-    // Just after the take-off, held in the jump: the whole gap above and
-    // its sign a floor below it stay on screen (the camera keeps the
-    // climber at 74%, so higher in the gap the sign would be gone).
-    await _wait(150);
     game.pops.show(
       'BIG JUMP!',
       color: Palette.uiGold,
       size: 26,
       sub: '+${kBigJumpCoinsPerFloor * gap.floors}',
     );
-    await _wait(80);
+    while (game.distance < at) {
+      await _wait(5);
+    }
+    game.jump();
+    await _wait(20);
     game.pauseEngine();
   }
 
-  /// #5: Stage 3's Grand Hotel in the snow at 260m, the climber in the
-  /// Spare helmet on the right column, a lit neon sign two floors above on
-  /// the left.
+  /// #5: Stage 3's Grand Hotel in the snow at 260m, framed closer so the
+  /// icicles read, the climber in the Spare helmet on the middle column
+  /// (whole in the closer frame), a lit neon sign above on the left.
   Future<void> _winter(ParkourRushGame game) async {
     _climbAt(game, 260, 'firefighter');
+    game.framing = kScreenshotWinterZoom;
     game.coins.value = 74;
-    game.moveRight();
     // The helmet goes on after the start transition.
     await _wait(900);
     game.world.add(
-      NeonSign(0, Spawner.rowCentre(game.distance + 2.4 * kFloorHeight)),
+      NeonSign(0, Spawner.rowCentre(game.distance + 1.6 * kFloorHeight)),
     );
     // Its warning starts as it comes on screen.
     await _wait(120);

@@ -418,6 +418,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   /// The camera zoom that fits [kDesignWidth] on screen, before effects.
   double baseZoom = 1;
 
+  /// Screenshot mode only: a scene framed closer (1 everywhere else).
+  double framing = 1;
+
   late final Player player;
   late final HeightMarkers markers;
   late final Effects effects;
@@ -2622,7 +2625,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         ? math.min(1, _rocketZoom + realDt / _rocketZoomIn)
         : math.max(0, _rocketZoom - realDt / _rocketZoomBack);
     final eased = 1 - (1 - _rocketZoom) * (1 - _rocketZoom);
-    final z = 1 - _rocketZoomOut * eased;
+    final z = (1 - _rocketZoomOut * eased) * framing;
     final viewfinder = camera.viewfinder;
     if (viewfinder.zoom != baseZoom * z) viewfinder.zoom = baseZoom * z;
     // Keep the building centred and the climber where they were.
