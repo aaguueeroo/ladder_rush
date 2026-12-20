@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: shipped
+status: in-progress
 updated: 2026-12-19
 ---
 
@@ -14,19 +14,22 @@ updated: 2026-12-19
 
 Ads are **always optional**: the player taps a button that says it plays a video, and gets a reward for watching it. There are no forced ads: no interstitials, no banners, nothing during a climb.
 
-**Three placements:**
+**Five placements:**
 
 | Placement | Where | Reward | Limit |
 |---|---|---|---|
 | Free Second Wind | Second Wind dialog, a green "Watch video" button under the coin button | the revive, without spending coins | once per climb (Second Wind itself stays once per climb) |
 | Double coins | game over, in the coins row | the climb's coins again (×2 total) | once per climb, only when the climb earned at least 10 coins |
 | Daily ×2 | daily reward popup, under CLAIM | today's reward ×2 | once per day |
+| Free skill level | game over after a building climb, a green Video button on the suggested skill's tile (the one the hint arrow points at, [[building-skills]]) | one level of that skill, free | once per climb; only when that skill isn't maxed and the hint arrow shows |
+| Stage reward ×2 | the stage reward card ([[buildings-and-stages]]), under COLLECT | the stage reward's coins again (×2 total) | once per stage clear; only for a reward with coins |
 
 - With an ad placement, the Second Wind dialog also shows when the player can't afford 200 coins (only the video button is active).
 - While the video is open the Second Wind ring pauses; if the video fails or is closed early, no reward, a toast "No video right now" (or nothing if closed early), and the ring goes on from where it was.
 - A button only shows when an ad is loaded and ready; it is hidden (never disabled) otherwise, and the layouts already leave room for it. Ads load in the background after the menu settles and after each one is shown.
 - Sound: the game mutes its own sounds while a video plays.
-- **Ad-free players** (see [[supporter-pack]]): every video button becomes a gold "Free" button that gives the reward at once, with no video. Where the free reward is strictly better than the other option, it replaces that option: in Second Wind the coin button is not shown, in the daily popup CLAIM ×2 replaces CLAIM, and on game over the coins are doubled automatically (same 10-coin minimum).
+- **Ad-free players** (see [[supporter-pack]]): every video button becomes a gold "Free" button that gives the reward at once, with no video. Where the free reward is strictly better than the other option, it replaces that option: in Second Wind the coin button is not shown, in the daily popup CLAIM ×2 replaces CLAIM, and on game over the coins are doubled automatically (same 10-coin minimum). The free skill level becomes a gold "Free" tag on the suggested tile (once per climb), and the stage reward's coins are doubled automatically on the reward card.
+- **Free skill level and Stage reward ×2** follow the same rules as the other placements: decided when the screen opens, hidden while `AdsConfig.enabled` is off (supporters still get the Free versions), no reward if the video fails or is closed early. A free level goes through the same path as a bought one (same pop, same save), costs no coins and doesn't change the next price. The stage reward ×2 is paid in the same save as the reward, so it can never be paid twice.
 
 **Consent and privacy**
 - Google's consent form (UMP) shows at first launch where the law requires it (EEA, UK, Switzerland), before any ad loads. "Privacy choices" in Settings opens it again.

@@ -27,10 +27,10 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 
 ## shell
 
-- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `shipped`
-- [[store-presence]]: icon, listing, screenshots, privacy policy · `shipped`
+- [[rewarded-ads]]: optional videos for Second Wind, double coins, daily ×2 · `in-progress`
+- [[store-presence]]: icon, listing, screenshots, privacy policy · `in-progress`
 - [[menu]]: home screen · `shipped`
-- [[first-run-tutorial]]: learn the 4 moves in the first run · `shipped`
+- [[first-run-tutorial]]: learn the 4 moves in the first run · `in-progress`
 - [[game-over-and-retry]]: one-tap retry, run summary, coins banked into the balance · `needs-review`
 - [[music]]: menu theme, adaptive climb music, stings, pause and ducking · `shipped`
 - [[settings-and-sound]]: sound, haptics, reduce motion, name, stats, pause · `shipped`

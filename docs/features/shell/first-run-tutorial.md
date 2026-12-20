@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: shipped
+status: in-progress
 updated: 2026-12-19
 ---
 
@@ -26,6 +26,9 @@ The first run on a fresh install teaches the four moves inside the real game, wi
 - **Hits don't kill** during the tutorial: the obstacle is smashed, a small shake, "No harm done" shows, and the run continues.
 - The tutorial ends after row 5, "You're ready!" shows with +50 coins, and it's saved as done. Close calls, missions and Second Wind don't apply until then.
 - Quitting during the tutorial doesn't mark it done.
+- **The upgrade loop, taught once (coach mark).** The first game over after the tutorial, in a building climb, shows a one-time coach mark on the skills row: the suggested skill's tile pulses and a speech bubble above it says "Spend coins on skills to climb higher". It goes away on the first skill bought, on PLAY AGAIN or on leaving game over, and is saved as seen. If the player can't afford any skill yet, the bubble still shows and points at the suggested tile.
+- If the player reaches the menu after the tutorial without having bought a skill and the coach mark wasn't seen yet, the menu shows the same bubble once above its skills row instead.
+- Never in the Weekly Climb, never twice, and "Replay tutorial" doesn't bring it back.
 
 ## Design
 
