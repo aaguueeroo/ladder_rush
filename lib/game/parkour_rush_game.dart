@@ -187,6 +187,9 @@ class WeeklyResult {
   int get bestBefore => view.best;
   bool get isNewBest => !view.closed && meters > view.best;
   int get best => isNewBest ? meters : view.best;
+
+  /// A new best over one this week already had.
+  bool get beatsBest => isNewBest && view.best > 0;
 }
 
 /// What the Second Wind dialog shows.
@@ -585,7 +588,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   @override
   void onMount() {
     super.onMount();
-    if (status.value == GameStatus.menu) _startIdle();
+    if (status.value == GameStatus.menu) {
+      _startIdle();
+      feedback.playMusic(Music.menu, fade: kMenuFadeIn);
+    }
   }
 
   @override
@@ -820,6 +826,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       ..add(overlayHud);
     if (inTutorial) overlays.add(overlayTutorial);
     status.value = GameStatus.playing;
+    feedback.stopMusic(fade: kClimbFadeOut);
     _stopIdle();
     resumeEngine();
   }
@@ -849,6 +856,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     countdown.value = 0;
     status.value = GameStatus.paused;
     overlays.add(overlayPause);
+    feedback.muffleMusic(true);
     // The engine stops: no frame will turn the hums off.
     _syncLoops();
     pauseEngine();
@@ -858,6 +866,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void resumeRun() {
     if (status.value != GameStatus.paused) return;
     overlays.remove(overlayPause);
+    feedback.muffleMusic(false);
     _startCountdown();
     resumeEngine();
   }
@@ -912,6 +921,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       ..look = progress.value.climber.look;
     status.value = GameStatus.menu;
     overlays.add(overlayMenu);
+    // After a sting it waits for the sting's end; already on, it carries on.
+    feedback.playMusic(Music.menu, fade: kQuitFadeIn);
     _startIdle();
     _loadMarkers();
   }
@@ -977,6 +988,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void lifecycleStateChange(AppLifecycleState state) {
     super.lifecycleStateChange(state);
     inForeground.value = state == AppLifecycleState.resumed;
+    feedback.inBackground = state != AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
       unawaited(feedback.wake());
       if (status.value == GameStatus.menu) _startIdle();
@@ -1783,7 +1795,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _events.add(RoofReached(reward));
     // The climb is won: the biggest fanfare.
     feedback
-      ..play(Sfx.newBest)
+      ..fanfare()
       ..haptic(HapticLevel.heavy);
     _checkMissions();
   }
@@ -2115,6 +2127,13 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     overlays
       ..remove(overlayHud)
       ..add(overlayGameOver);
+    // A cleared building's fanfare already plays; a Weekly Climb that
+    // beats its best gets the fanfare instead of the sting.
+    if (result.weekly?.beatsBest ?? false) {
+      feedback.fanfare();
+    } else if (!cleared) {
+      feedback.playMusic(Music.gameOver);
+    }
     // Nothing moves behind the game-over screen.
     pauseEngine();
     _savedRun = _saveRun(result);

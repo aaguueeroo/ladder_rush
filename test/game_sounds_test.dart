@@ -75,6 +75,48 @@ void main() {
     expect(feedback.sounds, [Sfx.crash, Sfx.fallWhistle]);
   });
 
+  testWidgets('the music follows the game: the menu theme on the menu, '
+      'out on CLIMB!, muffled in pause, the game-over sting after a fall, '
+      'the menu again on the way home; a roof gets the fanfare instead of '
+      'the sting', (tester) async {
+    final feedback = FakeFeedback();
+    final progress = fakeProgress();
+    final game = await pumpGame(tester, feedback: feedback, progress: progress);
+    await progress.ready;
+    expect(feedback.music, [Music.menu]);
+
+    // The app sent away holds the music; back in front it carries on.
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    expect(feedback.inBackground, isTrue);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    expect(feedback.inBackground, isFalse);
+
+    game.startRun(on: endless);
+    await emptyWorld(tester, game);
+    expect(feedback.music.last, isNull);
+    game.pauseRun();
+    expect(feedback.muffled, isTrue);
+    game.resumeRun();
+    expect(feedback.muffled, isFalse);
+    await advance(tester, game, kCountdownBeats * kCountdownBeatTime + 0.05);
+    await crashAt(tester, game, 5);
+    expect(feedback.music.last, Music.gameOver);
+    game.goToMenu();
+    expect(feedback.music.last, Music.menu);
+
+    // A building climbed to its roof.
+    game.startRun(startMeters: 50);
+    await emptyWorld(tester, game);
+    await advanceUntil(
+      tester,
+      game,
+      () => game.status.value == GameStatus.gameOver,
+    );
+    expect(feedback.fanfares, 1);
+    expect(feedback.sounds, isNot(contains(Sfx.newBest)));
+    expect(feedback.music.last, isNull);
+  });
+
   group('buttons click the moment a finger lands', () {
     Future<FakeFeedback> pump(
       WidgetTester tester,

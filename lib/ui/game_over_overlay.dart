@@ -218,7 +218,8 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   void _celebrate() {
     setState(() => _celebrated = true);
-    game.feedback.play(Sfx.newBest);
+    // A Weekly Climb that beat its best already had the rooftop fanfare.
+    if (!(r.weekly?.beatsBest ?? false)) game.feedback.play(Sfx.newBest);
   }
 
   /// After the score: the coins count up, then each mission bar moves.

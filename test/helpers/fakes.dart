@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:parkour_rush/services/ad_service.dart';
 import 'package:parkour_rush/services/purchase_service.dart';
 
+import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/services/feedback.dart';
 import 'package:parkour_rush/services/progress_repository.dart';
@@ -39,6 +40,11 @@ class FakeFeedback implements GameFeedback {
   /// Each loop as last asked for: on or off.
   final loops = <SfxLoop, bool>{};
 
+  /// Every music cue asked for, in order; null for a stop.
+  final music = <Music?>[];
+  bool muffled = false;
+  int fanfares = 0;
+
   @override
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) =>
       sounds.add(sound);
@@ -57,10 +63,17 @@ class FakeFeedback implements GameFeedback {
   void countTick(double progress) => countTicks++;
 
   @override
-  void playMusic(String file, {Duration fade = Duration.zero}) {}
+  void playMusic(Music music, {Duration fade = Duration.zero}) =>
+      this.music.add(music);
 
   @override
-  void stopMusic({Duration fade = Duration.zero}) {}
+  void stopMusic({Duration fade = Duration.zero}) => music.add(null);
+
+  @override
+  void muffleMusic(bool on) => muffled = on;
+
+  @override
+  void fanfare() => fanfares++;
 
   @override
   Future<void> preload() async {}
@@ -70,6 +83,9 @@ class FakeFeedback implements GameFeedback {
 
   @override
   bool muted = false;
+
+  @override
+  bool inBackground = false;
 }
 
 /// One sound a [FakeSoundPlayer] played.
@@ -92,8 +108,11 @@ class FakeSoundPlayer implements SoundPlayer {
   /// The sound effect loops playing, with their pitch.
   final sfxLoops = <String, double>{};
 
+  /// Calls to [load]: the engine starting.
+  int loads = 0;
+
   @override
-  Future<void> load(List<String> files) async {}
+  Future<void> load(List<String> files) async => loads++;
 
   @override
   void play(
@@ -117,11 +136,34 @@ class FakeSoundPlayer implements SoundPlayer {
   @override
   void stopSfxLoop(String file) => sfxLoops.remove(file);
 
-  @override
-  Future<void> playLoop(String file, {Duration fade = Duration.zero}) async {}
+  /// Each music file started, with whether it loops and its fade; a stop
+  /// adds null.
+  final music = <({String file, bool loop, Duration fade})?>[];
+
+  /// What [playMusic] says a music file lasts.
+  double musicLength = 2.5;
+  bool musicPaused = false;
+  double musicCutoff = kMusicOpenHz;
 
   @override
-  void stopLoop({Duration fade = Duration.zero}) {}
+  Future<double> playMusic(
+    String file, {
+    required bool loop,
+    Duration fade = Duration.zero,
+  }) async {
+    music.add((file: file, loop: loop, fade: fade));
+    return musicLength;
+  }
+
+  @override
+  void stopMusic({Duration fade = Duration.zero}) => music.add(null);
+
+  @override
+  void pauseMusic(bool paused) => musicPaused = paused;
+
+  @override
+  void setMusicCutoff(double hz, {Duration fade = Duration.zero}) =>
+      musicCutoff = hz;
 
   @override
   void setBusVolume(
@@ -244,5 +286,45 @@ class FakePurchases implements Purchases {
     if (!owned) return RestoreResult.nothing;
     _onGrant?.call(PackGrant.restored);
     return RestoreResult.restored;
+  }
+}
+
+/// A clock and a timer queue for a [FeedbackService]: time moves only when
+/// what is due runs.
+class FakeTime {
+  double now = 0;
+  final _due = <({double at, void Function() run})>[];
+
+  void schedule(double seconds, void Function() run) =>
+      _due.add((at: now + seconds, run: run));
+
+  /// Runs what is due until [until] (everything without it), in order,
+  /// moving the clock to each.
+  void runDue({double until = double.infinity}) {
+    while (true) {
+      _due.sort((a, b) => a.at.compareTo(b.at));
+      if (_due.isEmpty || _due.first.at > until) break;
+      final next = _due.removeAt(0);
+      now = next.at;
+      next.run();
+    }
+    if (until.isFinite) now = until;
+  }
+}
+
+/// Another app's audio, as [isPlaying] says; [asked] counts the questions.
+/// While [hold] is set, answers wait for it.
+class FakeOtherAudio implements OtherAudio {
+  FakeOtherAudio({this.isPlaying = false, this.hold});
+
+  bool isPlaying;
+  int asked = 0;
+  Completer<void>? hold;
+
+  @override
+  Future<bool> playing() async {
+    asked++;
+    await hold?.future;
+    return isPlaying;
   }
 }

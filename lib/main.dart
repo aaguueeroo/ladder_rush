@@ -48,6 +48,7 @@ void main() {
       feedback: FeedbackService(
         settings: () => progress.value.settings,
         settingsChanged: progress,
+        otherAudio: PlatformOtherAudio(),
       ),
       online: GamesServicesLeaderboard(),
       ads: AdsConfig.enabled

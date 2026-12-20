@@ -451,6 +451,40 @@ const double kSameSoundGap = 0.08;
 /// one after another, this many seconds apart, the most important first.
 const double kJingleGap = 0.15;
 
+// ---------------------------------------------------------------- music
+
+/// How long the music takes to fade when the Music toggle changes.
+const kMusicToggleFade = Duration(milliseconds: 300);
+
+/// The music bus's low-pass when open: as high as the engine's filter goes.
+const double kMusicOpenHz = 16000;
+
+/// The music bus's level: each cue peaks at -3 dBFS (tool/gen_music.dart),
+/// which puts its loudness level with the new-best jingle; this sits it
+/// about 6 dB under the sound effects' moments.
+const double kMusicLevelDb = -5.0;
+
+/// The menu theme fades in this long at launch and after a sting.
+const kMenuFadeIn = Duration(milliseconds: 1500);
+
+/// Quitting a climb from pause: the menu theme fades in this long.
+const kQuitFadeIn = Duration(milliseconds: 600);
+
+/// CLIMB!: the music fades out this long.
+const kClimbFadeOut = Duration(milliseconds: 400);
+
+/// The pause muffles the music: low-passed to [kPauseMuffleHz] and
+/// [kPauseMuffleDb] quieter, over [kPauseMuffleTime] (and back on resume).
+const double kPauseMuffleHz = 700;
+const double kPauseMuffleDb = -6;
+const kPauseMuffleTime = Duration(milliseconds: 300);
+
+/// A reward jingle ducks the music [kDuckDb] in [kDuckAttack], and lets
+/// it back up over [kDuckRelease] once it ends.
+const double kDuckDb = -4;
+const kDuckAttack = Duration(milliseconds: 30);
+const kDuckRelease = Duration(milliseconds: 400);
+
 /// The rocket's hum plays at this pitch at the slowest climb, rising to
 /// [kRocketLoopTopPitch] at the fastest rocket.
 const double kRocketLoopLowPitch = 0.9;

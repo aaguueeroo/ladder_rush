@@ -32,6 +32,7 @@ Every user-facing capability of Parkour Rush, grouped by area. Agents read this 
 - [[menu]]: home screen · `shipped`
 - [[first-run-tutorial]]: learn the 4 moves in the first run · `shipped`
 - [[game-over-and-retry]]: one-tap retry, run summary, coins banked into the balance · `needs-review`
+- [[music]]: menu theme, game-over sting, rooftop fanfare, pause and ducking · `shipped`
 - [[settings-and-sound]]: sound, haptics, reduce motion, name, stats, pause · `shipped`
 - [[leaderboards]]: on-phone and world rankings · `shipped`
 
