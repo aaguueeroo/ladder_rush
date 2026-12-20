@@ -157,6 +157,25 @@ void main() {
       await wait(tester, 1000);
       expect(progress.value.skills[Skill.stamina], 1);
     });
+
+    testWidgets('a supporter\'s free level is saved at the tap, even when '
+        'the game over closes right after it', (tester) async {
+      final progress = fakeProgress(
+        settledProgress().copyWith(supporter: true),
+      );
+      final game = await pumpApp(
+        tester,
+        progress: progress,
+        ads: NoRewardedAds(),
+      );
+      await climbAndFall(tester, game, 40);
+      await wait(tester, 3000);
+      await tapLabel(tester, 'Level up Stamina for free');
+      game.goToMenu();
+      await wait(tester, 1000);
+      expect(find.text('PLAY AGAIN'), findsNothing);
+      expect(progress.value.skills[Skill.stamina], 1);
+    });
   });
 
   group('stage reward ×2', () {

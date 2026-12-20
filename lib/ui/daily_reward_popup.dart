@@ -138,6 +138,12 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
     }
   }
 
+  /// A supporter's ×2 counts at the tap, like an earned video.
+  Future<VideoResult> _takeFree() async {
+    _times = 2;
+    return VideoResult.earned;
+  }
+
   /// Today's tile pops to the doubled amount, then the normal claim runs.
   void _claimDouble() {
     setState(() {
@@ -222,6 +228,7 @@ class _DailyRewardPopupState extends State<_DailyRewardPopup> {
               big: true,
               sound: PressSound.primary,
               allowed: () => !_claimed,
+              watch: _takeFree,
               onEarned: _claimDouble,
             )
           else ...[

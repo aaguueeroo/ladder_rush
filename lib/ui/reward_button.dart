@@ -16,7 +16,10 @@ import 'widgets.dart';
 /// earned, then [onEarned]. A failed video shows "No video right now"; a
 /// failed or closed video fades the button out and closes its space,
 /// because that video is gone. **Free** ([free], gold, ★), for Supporter
-/// Pack owners: the check and [onEarned] at once, with no video.
+/// Pack owners: no video; [watch], if given, gives the reward at the tap
+/// (so leaving the screen during the check can't lose it), then the
+/// check and [onEarned]. A free reward that can't be given fades out.
+/// [onEarned] is then only the screen's feedback.
 class RewardButton extends StatefulWidget {
   const RewardButton({
     super.key,
@@ -46,7 +49,9 @@ class RewardButton extends StatefulWidget {
   /// The reward, once the check has shown.
   final VoidCallback onEarned;
 
-  /// Plays the video.
+  /// Plays the video and gives the reward when earned; for [free], gives
+  /// it at once (optional: a screen may give a free reward in [onEarned]
+  /// when nothing is lost by leaving during the check).
   final Future<VideoResult> Function()? watch;
   final bool free;
   final bool big;
@@ -104,7 +109,7 @@ class _RewardButtonState extends State<RewardButton> {
 
   Future<void> _press() async {
     if (_phase != _Phase.ready || !(widget.allowed?.call() ?? true)) return;
-    if (widget.free) return _earned();
+    if (widget.free) return _giveFree();
     widget.onBusy?.call(true);
     final VideoResult result;
     try {
@@ -123,6 +128,14 @@ class _RewardButtonState extends State<RewardButton> {
       case VideoResult.closedEarly:
         _close();
     }
+  }
+
+  /// The free reward is given at the tap, before the check.
+  Future<void> _giveFree() async {
+    final give = widget.watch;
+    final result = give == null ? VideoResult.earned : await give();
+    if (!mounted) return;
+    result == VideoResult.earned ? _earned() : _close();
   }
 
   void _earned() {

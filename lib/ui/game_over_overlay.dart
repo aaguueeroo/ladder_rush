@@ -185,16 +185,10 @@ class _GameOverOverlayState extends State<GameOverOverlay>
 
   Future<VideoResult> _watchFree() => game.freeSkillLevel(_suggested);
 
-  /// The free level was earned (or a supporter tapped FREE): the tile's
-  /// buy feedback without the coins, then the tab goes and the arrow is
-  /// back.
-  Future<void> _onFreeEarned() async {
-    if (_supporter &&
-        await game.freeSkillLevel(_suggested) != VideoResult.earned) {
-      if (mounted) setState(() => _tab = _FreeTab.gone);
-      return;
-    }
-    if (!mounted) return;
+  /// The free level was given (after the video, or at a supporter's
+  /// tap): the tile's buy feedback without the coins, then the tab goes
+  /// and the arrow is back.
+  void _onFreeEarned() {
     _skills.currentState?.tileOf(_suggested).currentState?.pop();
     skillLevelGained(context, game, _suggested);
     setState(() => _tab = _FreeTab.leaving);

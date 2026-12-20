@@ -65,7 +65,9 @@ class ScreenshotDirector {
       stage: 2,
       stageRewardsClaimed: 1,
       stageDoubleClaimed: 1,
-      earlierBests: {1: [for (final b in stageOf(1).buildings) b.roofMeters]},
+      earlierBests: {
+        1: [for (final b in stageOf(1).buildings) b.roofMeters],
+      },
       buildingsCleared: buildingIndex,
       mapClearsSeen: buildingIndex,
       mapStageSeen: 2,
