@@ -39,6 +39,8 @@ Tap a locked climber to see it and its price; buy, then it's selected. Tap an ow
 
 ## Design
 
+- **Building skills** ([[building-skills]]): a SKILLS tab first, and the shop opens on it; UPGRADES is renamed GEAR, with a tab line on top; three tabs. Skills never light the SHOP dot.
+
 > Part 2 changes the Climbers tab: the Supporter Pack card and the Gold Climber card are designed in [[supporter-pack]].
 
 The shared tokens and widgets are in [[menu]] (Shared design system). All texts are placeholders.
@@ -51,12 +53,13 @@ The shop is a full-screen overlay. The game world shows behind it, under the `sc
 SafeArea
 [Top bar, 56: RoundIconButton 44 back "Back" (left) · OutlinedText 32 "SHOP" (centre) · CoinChip (right)]
 12
-[SegmentedTabs on a cream container, width = screen − 48: UPGRADES (bolt icon) · CLIMBERS (person icon)]
+[SegmentedTabs on a cream container, width = screen − 48: SKILLS (fitness icon) · GEAR (bolt icon) · CLIMBERS (person icon)]
 16
 [The tab's content, scrolling, 24 side margins]
 ```
 
-- The shop opens on UPGRADES.
+- The shop opens on SKILLS ([[building-skills]]); the store screenshots' showcase opens on CLIMBERS.
+- The GEAR tab is what was the Upgrades tab below, with the line "Yours for good, on every building." on top.
 - Switching tabs cross-fades the content (150 ms).
 - Opening and closing: the shop slides up 24 and fades (280 ms `easeOutCubic`); it closes with a 200 ms fade.
 
@@ -160,7 +163,8 @@ English only. Coins over 999 take a comma ("1,000"). `{n}` marks a number. Secon
 |:--|:--|:--|:--|
 | Title | always | SHOP | 10 |
 | Screen reader: back | | Back | |
-| Tab | always | UPGRADES | 10 |
+| Tab | always | SKILLS ([[building-skills]]) | 10 |
+| Tab | always | GEAR (was UPGRADES) | 10 |
 | Tab | always | CLIMBERS | 10 |
 
 ### Upgrades tab

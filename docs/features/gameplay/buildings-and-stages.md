@@ -229,6 +229,8 @@ Only listed here; the other specs aren't edited by this one.
 
 ## Design
 
+- **Building skills** ([[building-skills]]): the menu's bottom is reworked there (skills row, side rails, one-line wordmark); the building-cleared screen gets the skills line in the teaser well and the gap above NEXT BUILDING becomes 16.
+
 Phone only, portrait (iOS and Android), as every screen: iPhone SE (375 × 667 pt) to Pro Max class (440 × 956 pt). The shared tokens and widgets are in [[menu]] (Shared design system); the world art rules (outlines, shadows, holds, the ink under-stroke) in [[climbing-run]] (World art rules). The texts are the Copy section's; where this section quotes one, the Copy wins.
 
 ### The rule for every building look
@@ -447,10 +449,10 @@ Panel, at most 380 wide, 24 padding
 4
 [Breakdown: 13 w700 ink 60%: "31 picked up, 100 roof bonus, 60 milestones"]
 16
-[Teaser well — or the stage lines on the Sky Palace]
+[Teaser well — or the stage lines on the Sky Palace; under them the skills line ([[building-skills]])]
 12
 [Missions line: GoalPips · 8 · "2 of 3 missions done" 13 w800 ink 70%]
-24
+16
 [NEXT BUILDING: ChunkyButton big, uiAccent, map icon, full width]  ("SEE THE MAP" on the Sky Palace)
 16
 [Row, centred, 32 gap: RoundIconButton 56 uiGold trophy "Scores" · RoundIconButton 56 uiInk home "Home"]

@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../game/config.dart';
 import '../game/parkour_rush_game.dart';
 import '../game/palette.dart';
 import '../game/progress.dart';
@@ -16,6 +14,7 @@ import 'leaderboard_sheet.dart';
 import 'missions_panel.dart';
 import 'settings_sheet.dart';
 import 'shop_screen.dart';
+import 'skills_row.dart';
 import 'supporter_pack_dialog.dart';
 import 'trophies_screen.dart';
 import 'weekly_ui.dart';
@@ -51,6 +50,11 @@ class _MenuOverlayState extends State<MenuOverlay>
   /// 1 when shown; the start and return transitions run it.
   late final _shown = AnimationController(vsync: this, duration: _transition);
   final _coinChip = GlobalKey<CoinChipState>();
+  final _skills = GlobalKey<SkillsRowState>();
+
+  /// The levels the building just cleared had: the row rolls them down
+  /// once the menu is in view.
+  late final _rollFrom = game.takeSkillsReset();
 
   /// Read once each time the menu opens, not on every rebuild.
   late final Future<int> _best = game.scores.bestScore();
@@ -62,6 +66,9 @@ class _MenuOverlayState extends State<MenuOverlay>
     game.status.addListener(_onStatus);
     game.pack?.celebrationDue.addListener(_celebrate);
     game.trophiesOpen.addListener(_onTrophies);
+    _shown.addStatusListener((s) {
+      if (s == AnimationStatus.completed) _skills.currentState?.roll();
+    });
     _shown.forward().whenComplete(_settled);
     // NEXT BUILDING on the building-cleared screen: straight to the map.
     if (game.mapOnMenu) {
@@ -88,7 +95,7 @@ class _MenuOverlayState extends State<MenuOverlay>
     }
   }
 
-  /// The square buttons' gap: four 72 tiles fit an iPhone SE's 327.
+  /// The gap between the rails' tiles, and around the skills row.
   static const _tileGap = 12.0;
 
   /// The tiles' widest label: all four labels are sized as this one.
@@ -212,13 +219,13 @@ class _MenuOverlayState extends State<MenuOverlay>
   Widget build(BuildContext context) {
     final reduce = reduceMotionOf(context);
     final curve = CurvedAnimation(parent: _shown, curve: Curves.easeIn);
-    Widget slide(double dy, Widget child) => AnimatedBuilder(
+    Widget slide(double dy, Widget child, {double dx = 0}) => AnimatedBuilder(
       animation: curve,
       child: child,
       builder: (_, child) => Opacity(
         opacity: curve.value,
         child: Transform.translate(
-          offset: Offset(0, reduce ? 0 : dy * (1 - curve.value)),
+          offset: reduce ? Offset.zero : Offset(dx, dy) * (1 - curve.value),
           child: child,
         ),
       ),
@@ -254,12 +261,18 @@ class _MenuOverlayState extends State<MenuOverlay>
                     children: [
                       slide(0, _topBar(p, ready)),
                       const SizedBox(height: _titleGap),
-                      slide(
-                        -80,
-                        _fitAboveClimber(_title(p, ready ? best.data! : null)),
+                      // The title group's room ends 12 above the rails: at
+                      // large text sizes it scales down instead.
+                      Expanded(
+                        child: slide(
+                          -80,
+                          _fitted(_title(p, ready ? best.data! : null)),
+                        ),
                       ),
-                      const Spacer(),
-                      slide(120, _bottom(p)),
+                      const SizedBox(height: _tileGap),
+                      _rails(p, slide),
+                      const SizedBox(height: _tileGap),
+                      slide(120, _bottom()),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -275,29 +288,14 @@ class _MenuOverlayState extends State<MenuOverlay>
   static const _topBarHeight = 56.0;
   static const _titleGap = 24.0;
 
-  /// Keeps the title, chips and building button above the climber's head:
-  /// at large text sizes they scale down instead of covering it.
-  Widget _fitAboveClimber(Widget title) {
-    final headY = (game.playerScreenY - kPlayerHeight) * game.baseZoom;
-    final room =
-        headY -
-        // The screen's own inset: the State's context is above the
-        // SafeArea, which removes it below.
-        MediaQuery.paddingOf(context).top -
-        _topBarHeight -
-        _titleGap -
-        12;
-    return LayoutBuilder(
-      builder: (_, c) => ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: math.max(room, 0)),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topCenter,
-          child: SizedBox(width: c.maxWidth, child: title),
-        ),
-      ),
-    );
-  }
+  /// [title] at the top of its room, scaled down when it doesn't fit.
+  Widget _fitted(Widget title) => LayoutBuilder(
+    builder: (_, c) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topCenter,
+      child: SizedBox(width: c.maxWidth, child: title),
+    ),
+  );
 
   Widget _topBar(Progress p, bool ready) => SizedBox(
     height: _topBarHeight,
@@ -318,19 +316,27 @@ class _MenuOverlayState extends State<MenuOverlay>
     ),
   );
 
+  /// Under 700 pt tall at more than 1.3× text, the wordmark gives its room
+  /// to the chips and the building button.
+  bool get _showsWordmark =>
+      MediaQuery.sizeOf(context).height >= 700 ||
+      MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+
   Widget _title(Progress p, int? best) {
     return Column(
       children: [
-        Semantics(
-          header: true,
-          label: 'Parkour Rush',
-          excludeSemantics: true,
-          child: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: OutlinedText('PARKOUR\nRUSH', size: 64, stroke: 10),
+        if (_showsWordmark) ...[
+          Semantics(
+            header: true,
+            label: 'Parkour Rush',
+            excludeSemantics: true,
+            child: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: OutlinedText('PARKOUR RUSH', size: 48, stroke: 8),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
         AnimatedOpacity(
           opacity: best == null ? 0 : 1,
           duration: Motion.small,
@@ -388,35 +394,36 @@ class _MenuOverlayState extends State<MenuOverlay>
     );
   }
 
-  Widget _bottom(Progress p) {
+  /// The square tiles on two rails beside the climber: WEEKLY over SHOP
+  /// on the left, MISSIONS over SCORES on the right. They leave sideways.
+  Widget _rails(
+    Progress p,
+    Widget Function(double dy, Widget child, {double dx}) slide,
+  ) {
     final done = p.missions.where((m) => m.isDone).length;
     final rankUp = p.rankUpReady;
     final shopDot = p.shopHasNews;
     final trophyDot = p.newTrophies.isNotEmpty;
-    return Column(
+    Widget rail(Widget top, Widget bottom) => Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: ChunkyButton(
-            label: 'CLIMB!',
-            semanticLabel: 'Climb, start climbing',
-            icon: Icons.play_arrow_rounded,
-            big: true,
-            sound: PressSound.primary,
-            enabled: game.progress.isLoaded,
-            onPressed: () => game.startRun(),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+        top,
+        const SizedBox(height: _tileGap),
+        bottom,
+      ],
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        slide(
+          0,
+          dx: -80,
+          rail(
             WeeklyTile(
               game: game,
               onTap: _openWeekly,
               sizedLike: _missionsLabel,
             ),
-            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.storefront_rounded,
               label: 'SHOP',
@@ -425,7 +432,13 @@ class _MenuOverlayState extends State<MenuOverlay>
               dot: shopDot,
               onTap: _openShop,
             ),
-            const SizedBox(width: _tileGap),
+          ),
+        ),
+        const Spacer(),
+        slide(
+          0,
+          dx: 80,
+          rail(
             SquareIconButton(
               icon: Icons.checklist_rounded,
               label: _missionsLabel,
@@ -442,7 +455,6 @@ class _MenuOverlayState extends State<MenuOverlay>
                 chip: _coinChip,
               ),
             ),
-            const SizedBox(width: _tileGap),
             SquareIconButton(
               icon: Icons.emoji_events_rounded,
               label: 'SCORES',
@@ -451,11 +463,38 @@ class _MenuOverlayState extends State<MenuOverlay>
               dot: trophyDot,
               onTap: () => showLeaderboard(context, game),
             ),
-          ],
+          ),
         ),
       ],
     );
   }
+
+  /// The skills row, then CLIMB!: the loop's two taps, in the thumb's
+  /// reach.
+  Widget _bottom() => Column(
+    children: [
+      SkillsRow(
+        key: _skills,
+        game: game,
+        chip: _coinChip,
+        rollFrom: _rollFrom,
+        enabled: game.progress.isLoaded,
+      ),
+      const SizedBox(height: _tileGap),
+      SizedBox(
+        width: double.infinity,
+        child: ChunkyButton(
+          label: 'CLIMB!',
+          semanticLabel: 'Climb, start climbing',
+          icon: Icons.play_arrow_rounded,
+          big: true,
+          sound: PressSound.primary,
+          enabled: game.progress.isLoaded,
+          onPressed: () => game.startRun(),
+        ),
+      ),
+    ],
+  );
 }
 
 /// The current building and its progress, with the MAP tag: the city

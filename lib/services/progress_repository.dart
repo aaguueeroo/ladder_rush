@@ -11,6 +11,7 @@ import '../game/weekly.dart';
 import '../game/missions.dart';
 import '../game/progress.dart';
 import '../game/shop.dart';
+import '../game/skills.dart';
 import '../game/zone_hazards.dart';
 import 'score_repository.dart';
 
@@ -203,6 +204,10 @@ class ProgressStore extends ChangeNotifier
   /// Purchases need the loaded balance: false until then.
   bool buyUpgrade(UpgradeTrack track) =>
       _update((p) => p.buyUpgrade(track), waitForLoad: false);
+
+  /// One level of [skill] on the current building.
+  bool buySkill(Skill skill) =>
+      _update((p) => p.buySkill(skill), waitForLoad: false);
 
   bool buyClimber(String id) =>
       _update((p) => p.buyClimber(id), waitForLoad: false);

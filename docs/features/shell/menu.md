@@ -15,15 +15,16 @@ The home screen, over the idle building.
 - **Top bar:** coin balance (left), settings gear (right).
 - **Title:** PARKOUR RUSH, the best-height chip, "Rank N Climber", and the building button with its MAP tag (it replaced "Next zone: SKYLINE · Xm above your best", [[buildings-and-stages]]).
 - **The climber stays visible** in the middle (with the selected climber's look); nothing covers it.
-- **Bottom, in thumb reach:** CLIMB! (big), then three square icon buttons: **Shop**, **Missions**, **Scores**. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
+- **Bottom, in thumb reach:** the row of four skill buttons ([[building-skills]]), then CLIMB! (big). The square icon buttons **Weekly**, **Shop**, **Missions** and **Scores** stand on two side rails beside the climber. Missions shows a red dot when all 3 are done and a rank-up is waiting; Shop shows one when something new is affordable.
 - The old "how to play" strip is gone (the tutorial teaches it).
 - The daily reward popup shows over the menu once a day (see [[daily-reward]]), never before the tutorial is done.
-- Starting a run animates the title up and the buttons down (250 ms) while the HUD slides in.
+- Starting a run animates the title up, the rails out to the sides and the bottom group down (250 ms) while the HUD slides in.
 
 ## Design
 
 - **Buildings and stages** ([[buildings-and-stages]]): the next-zone pill becomes the building button with its MAP tag (it opens the city map); the world behind the menu is the current building's.
 - **Weekly climb** ([[weekly-climb]]): the WEEKLY tile first in the square-button row, whose gap goes from 16 to 12.
+- **Building skills** ([[building-skills]]): the skills row above CLIMB!; the WEEKLY · SHOP · MISSIONS · SCORES tiles move to two side rails beside the climber (left WEEKLY over SHOP, right MISSIONS over SCORES); the title becomes a one-line wordmark (OutlinedText 48, stroke 8); the layout there replaces the sketch below.
 - **Achievements** ([[achievements]]): the SCORES dot can mean a new trophy; the trophies backfill popup comes after the consent form and before the daily reward, once.
 
 > Part 2 changes this screen: the supporter star on the rank chip is designed in [[supporter-pack]]; the consent form comes before any popup ([[rewarded-ads]]).
@@ -221,7 +222,7 @@ SafeArea
   - Reduce motion: a 150 ms cross-fade, and the camera jumps.
 - **Returning to the menu:** the reverse, the same durations.
 
-**Accessibility.** The reading order is top bar, title, chips, CLIMB!, then the three buttons. Labels:
+**Accessibility.** The reading order is top bar, wordmark, chips, building button, WEEKLY, SHOP, MISSIONS, SCORES, the four skills, CLIMB! ([[building-skills]]). Labels:
 - "209 coins";
 - "Settings";
 - "Climb, start climbing";
@@ -245,7 +246,7 @@ English only. Heights: "612m" (no space). Coins over 999 take a comma. `{n}` mar
 
 | Element | When it shows | English | Limit |
 |:--|:--|:--|:--|
-| Title | always | PARKOUR RUSH (two lines: PARKOUR / RUSH) | |
+| Title | always, except under 700 pt tall at more than 1.3× text | PARKOUR RUSH (one line) | |
 | BEST chip | best above 0 | BEST {n}m | 12 |
 | Rank chip | always | Rank {n} Climber | 16 |
 | Building button | a best on the current building | {building} · best {n}% (Apartment Block · best 62%) | 44 |
@@ -280,7 +281,7 @@ Menu, rank 2 climber with best height. iPhone 18 Pro, iOS simulator.
 
 - The climber is fully visible on the menu on the smallest and largest supported iPhones.
 - Each button opens its screen; dots appear and clear as described.
-- Design: on iPhone SE and a Pro Max, the climber's whole body is visible between the next-zone pill and CLIMB!, and CLIMB! plus the three square buttons sit in the bottom half.
+- Design: on iPhone SE and a Pro Max, the climber's whole body is visible between the rails, with nothing over it; the skills row and CLIMB! sit in the bottom of the screen ([[building-skills]]).
 - Design: at 1.6× system text nothing is cut or overflows. With reduce motion, starting a run is a plain cross-fade.
 - Design: `CoinFly` tiers: claim a small daily reward (6 coins fly), then the Supporter Pack (20 coins, a wider shower, the bigger bump and sparkles on the chip); "+{n}" shows right of the menu chip and fades. Reduce motion: no flight, the chip counts up.
 - Design: no white label on orange without its ink stroke. Every dot has a spoken reason. The menu never shows "0" coins before the real number.
