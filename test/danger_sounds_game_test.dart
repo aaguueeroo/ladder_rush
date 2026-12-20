@@ -331,6 +331,16 @@ void main() {
       game.startBoost();
       expectSilentFor(game, feedback, 0.3);
       expect(pigeon.isWarning, isTrue, reason: 'it would still flap');
+
+      // No notice or now either: a new pigeon, a bare wall ahead.
+      final before = heard(feedback).length;
+      game.world
+        ..add(Pigeon(game.topHeight + 5, fromLeft: false))
+        ..add(Gap(game.player.lane, game.topHeight + kFloorHeight));
+      await tester.pump();
+      await advance(tester, game, 1);
+      expect(game.isBoosting, isTrue);
+      expect(heard(feedback).skip(before), isEmpty);
     });
 
     testWidgets('a fall and the Second Wind', (tester) async {

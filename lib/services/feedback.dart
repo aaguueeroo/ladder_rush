@@ -254,8 +254,16 @@ enum HapticLevel { light, medium, heavy }
 /// player's settings.
 abstract class GameFeedback {
   /// [pitch] is the playback speed (1 as recorded, 2 an octave up),
-  /// [volume] from 0 to 1, [pan] from -1 (left) to 1 (right).
-  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0});
+  /// [volume] from 0 to 1, [pan] from -1 (left) to 1 (right). Not
+  /// [spaced]: it plays even within its [Sfx.gap] of the last one (a
+  /// danger sound from another hazard).
+  void play(
+    Sfx sound, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+    bool spaced = true,
+  });
 
   void haptic(HapticLevel level);
 
@@ -852,10 +860,16 @@ class FeedbackService implements GameFeedback {
   }
 
   @override
-  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
+  void play(
+    Sfx sound, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+    bool spaced = true,
+  }) {
     if (!_sfxOn) return;
     if (sound.jingle == null) {
-      _playNow(sound, pitch, volume, pan);
+      _playNow(sound, pitch, volume, pan, spaced: spaced);
       return;
     }
     _jingles.add((sound: sound, pitch: pitch, volume: volume, pan: pan));
@@ -882,7 +896,13 @@ class FeedbackService implements GameFeedback {
     _schedule(kJingleGap, _nextJingle);
   }
 
-  void _playNow(Sfx sound, double pitch, double volume, double pan) {
+  void _playNow(
+    Sfx sound,
+    double pitch,
+    double volume,
+    double pan, {
+    bool spaced = true,
+  }) {
     if (!_sfxOn) return;
     final files = _files[sound.index];
     var variant = 0;
@@ -895,7 +915,7 @@ class FeedbackService implements GameFeedback {
     final file = files[variant];
     final now = _clock();
     final slot = sound.index * kSfxVariants + variant;
-    if (now - _startedAt[slot] < sound.gap) return;
+    if (spaced && now - _startedAt[slot] < sound.gap) return;
     final length = _sounds.lengthOf(file) / pitch;
     if (!_voices.admit(sound.priority, now, length)) return;
     _startedAt[slot] = now;

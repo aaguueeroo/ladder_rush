@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/danger_sounds.dart';
+import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/services/feedback.dart';
 
 import 'helpers/fakes.dart';
@@ -106,6 +107,45 @@ void main() {
       ..offer(far, DangerWarning.potFall, 0.66, pan: 0.6, pitch: 0.9)
       ..endFrame(2 * frame, heard: true);
     expect(feedback.potFall.skip(2), [(false, 1.0), (true, 0.9)]);
+  });
+
+  test('hazards sharing a loop are one voice: two junks leave room for '
+      'the pot', () {
+    final feedback = FakeFeedback();
+    DangerSounds(feedback)
+      ..offer(Object(), DangerWarning.junkWhistle, 0.2)
+      ..offer(Object(), DangerWarning.junkWhistle, 0.3)
+      ..offer(Object(), DangerWarning.potFall, 0.6)
+      ..offer(Object(), DangerWarning.cradleHum, 2)
+      ..endFrame(0, heard: true);
+    expect(feedback.loops[SfxLoop.junkWhistle], isTrue);
+    expect(feedback.loops[SfxLoop.potFall], isTrue);
+    expect(feedback.loops[SfxLoop.cradleHum], isFalse);
+  });
+
+  test("two hazards' notices both play, even together; one hazard's "
+      'sound keeps its gap; nothing at all while silenced', () {
+    final sounds = FakeSoundPlayer();
+    var boosting = false;
+    final danger = DangerSounds(
+      FeedbackService(
+        settings: () => const GameSettings(),
+        sounds: sounds,
+        clock: () => 0,
+      ),
+      silenced: () => boosting,
+    );
+    final first = Object();
+    final second = Object();
+    danger
+      ..say(first, Sfx.crackle)
+      ..say(second, Sfx.crackle)
+      ..say(second, Sfx.crackle);
+    expect(sounds.played.map((p) => p.file), ['crackle', 'crackle']);
+
+    boosting = true;
+    danger.say(Object(), Sfx.jumpNow);
+    expect(sounds.played, hasLength(2));
   });
 
   test('a power line crackles every 0.4 s, then down to every 0.12 s in '

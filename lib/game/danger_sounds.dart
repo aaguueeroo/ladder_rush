@@ -85,9 +85,32 @@ double fallingWhistlePitch(double timeLeft, double warnTime) => math
 /// isn't heard (pause, fall, Second Wind, rocket). Fixed slots: nothing is
 /// allocated per frame.
 class DangerSounds {
-  DangerSounds(this._feedback);
+  /// While [silenced] (the rocket, which smashes hazards), no danger sound
+  /// plays at all: no notice, warning or now.
+  DangerSounds(this._feedback, {bool Function()? silenced})
+    : _silenced = silenced ?? _never;
 
   final GameFeedback _feedback;
+  final bool Function() _silenced;
+
+  static bool _never() => false;
+
+  /// Per [Sfx], by index: the hazard it last played for.
+  final _lastSource = List<Object?>.filled(Sfx.values.length, null);
+
+  /// [source]'s notice or now: played at once, whatever the warnings'
+  /// voice limit; never while [_silenced].
+  void say(Object source, Sfx sound, {double pan = 0}) {
+    if (!_silenced()) _play(source, sound, pan);
+  }
+
+  /// Plays [sound] for [source]: kept [kSameSoundGap] from its last play
+  /// only when that was for the same hazard, so two hazards both get it.
+  void _play(Object? source, Sfx sound, double pan) {
+    final i = sound.index;
+    _feedback.play(sound, pan: pan, spaced: identical(_lastSource[i], source));
+    _lastSource[i] = source;
+  }
 
   /// At most this many hazards offer a warning in one frame; past it the
   /// farthest are left out.
@@ -158,9 +181,11 @@ class DangerSounds {
   /// clears them. While not [heard], nothing plays and every loop stops.
   void endFrame(double now, {required bool heard}) {
     if (!heard) _clearOffers();
-    // The closest offers, by a bit each: at most kDangerWarningVoices.
+    // The closest offers, by a bit each, until kDangerWarningVoices voices
+    // are heard: hazards sharing a loop are one voice.
     var chosen = 0;
-    for (var n = 0; n < kDangerWarningVoices; n++) {
+    var loopsHeard = 0;
+    for (var voices = 0; voices < kDangerWarningVoices;) {
       var best = -1;
       for (var i = 0; i < _offers; i++) {
         if (chosen & (1 << i) != 0) continue;
@@ -168,6 +193,12 @@ class DangerSounds {
       }
       if (best < 0) break;
       chosen |= 1 << best;
+      final w = _warning[best];
+      if (w.loop != null) {
+        if (loopsHeard & (1 << w.index) != 0) continue;
+        loopsHeard |= 1 << w.index;
+      }
+      voices++;
     }
     _keepRepeaters(now);
     for (var i = 0; i < _offers; i++) {
@@ -179,7 +210,7 @@ class DangerSounds {
           now - _heardAt[r] < _warning[i].interval(_timeLeft[i])) {
         continue;
       }
-      _feedback.play(sound, pan: _pan[i]);
+      _play(_source[i], sound, _pan[i]);
       _heardAt[r] = now;
     }
     // By index: nothing allocated per frame.

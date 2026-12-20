@@ -253,7 +253,7 @@ Space junk falling toward its landing ring, with its hint pill (STRATOSPHERE). i
 
 ## Context for agents
 
-- Every hazard's sounds (notice, warning, now) are in [[settings-and-sound]] (Danger sounds, and its Context): a new hazard offers its warning to `game.danger` while it warns and plays its notice and now panned with `dangerPan`.
+- Every hazard's sounds (notice, warning, now) are in [[settings-and-sound]] (Danger sounds, and its Context): a new hazard offers its warning to `game.danger` while it warns and plays its notice and now through `game.danger.say`, panned with `dangerPan`.
 - New `SpawnKind`s and entities in `lib/game/components/obstacles.dart` (or one file per hazard if it grows), drawn with the ink-outline + shadow hazard style, static paints.
 - **The 1.0 s telegraph rule** exists because an iPhone SE shows only about 0.69 s of climb above the climber at top speed; top-edge markers cover what isn't on screen yet. Don't drop them on the assumption that the hazard is visible.
 - **Gust causes** are attributed by time (a hit within 1.0 s after a push) because the gust itself never hits.

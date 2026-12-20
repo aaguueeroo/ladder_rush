@@ -100,7 +100,7 @@ class Cradle extends Entity with Hazard, Telegraphed {
       startTelegraph();
       // Its rope creaks as it scrolls in.
       if (game.isPlaying) {
-        game.feedback.play(Sfx.cradleCreak, pan: dangerPan(x0));
+        game.danger.say(this, Sfx.cradleCreak, pan: dangerPan(x0));
       }
     }
     // Its winch hums, panned with it, until it is passed.
@@ -442,7 +442,7 @@ class NeonSign extends Entity with Hazard, Telegraphed {
       _cycle += dt;
       final lit = isLit;
       if (lit && !_wasLit && _onScreen) {
-        game.feedback.play(Sfx.buzz, pan: dangerPan(x0));
+        game.danger.say(this, Sfx.buzz, pan: dangerPan(x0));
       }
       _wasLit = lit;
       // A hum while on screen, louder while lit, until it is passed.
@@ -586,7 +586,7 @@ class PowerLine extends Entity with Hazard, Telegraphed {
     final left = secondsUntil(h);
     if (telegraphAt == null && (screenY > 0 || left <= kTopEdgeWarnTime)) {
       startTelegraph();
-      if (game.isPlaying) game.feedback.play(Sfx.crackle);
+      if (game.isPlaying) game.danger.say(this, Sfx.crackle);
     }
     // Sparks crackling faster as it nears, until the climber is at it.
     if (game.isPlaying && telegraphAt != null && left > 0) {
@@ -751,7 +751,7 @@ class SpaceJunk extends Entity with Hazard, Telegraphed {
         if (!game.reduceMotion) _spin += dt * math.pi;
         if (t < kJunkWarnTime && after >= kJunkWarnTime) {
           // It lands where the ring was.
-          game.feedback.play(Sfx.junkLand, pan: dangerPan(x0));
+          game.danger.say(this, Sfx.junkLand, pan: dangerPan(x0));
         }
       }
       // Its whistle slides down over the ring, from the ring's first frame.

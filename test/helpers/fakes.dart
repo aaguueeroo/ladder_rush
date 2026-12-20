@@ -61,7 +61,13 @@ class FakeFeedback implements GameFeedback {
   int continues = 0;
 
   @override
-  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
+  void play(
+    Sfx sound, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+    bool spaced = true,
+  }) {
     sounds.add(sound);
     pans.add(pan);
   }

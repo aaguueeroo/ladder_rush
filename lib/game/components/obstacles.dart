@@ -547,7 +547,7 @@ class Gap extends Entity with Hazard {
       return;
     }
     _jumpSaid = true;
-    game.feedback.play(Sfx.jumpNow, pan: dangerPan(x0));
+    game.danger.say(this, Sfx.jumpNow, pan: dangerPan(x0));
   }
 
   @override
@@ -732,7 +732,7 @@ class PotThrower extends Entity {
       if (impact <= kPotTimeToImpact + kPotWindupTime) {
         _windup = 0;
         // The shutter creaks as the neighbour leans out.
-        game.feedback.play(Sfx.windowCreak, pan: dangerPan(x0));
+        game.danger.say(this, Sfx.windowCreak, pan: dangerPan(x0));
       }
     } else {
       _windup = windup + dt;
@@ -1052,7 +1052,7 @@ class Pigeon extends Entity with Hazard {
     if (game.isPlaying) {
       if (!_active && screenY > 0) {
         _active = true;
-        game.feedback.play(Sfx.pigeonWarn, pan: dangerPan(x0));
+        game.danger.say(this, Sfx.pigeonWarn, pan: dangerPan(x0));
         game.world.add(_band = PigeonBand(this));
       }
       if (_active) {
@@ -1103,7 +1103,7 @@ class Pigeon extends Entity with Hazard {
     if (age == null) {
       if (wanted) {
         _signAge = 0;
-        game.feedback.play(Sfx.duckNow, pan: dangerPan(x0));
+        game.danger.say(this, Sfx.duckNow, pan: dangerPan(x0));
       }
       return;
     }

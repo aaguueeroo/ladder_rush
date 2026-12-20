@@ -258,7 +258,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
 
   /// The hazards' warnings: offered by each hazard as it updates, heard
   /// at the end of the frame.
-  late final danger = DangerSounds(feedback);
+  late final danger = DangerSounds(feedback, silenced: () => isBoosting);
 
   /// The Supporter Pack, for the shop and Settings; null without a store.
   final SupporterPack? pack;
@@ -1649,7 +1649,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     }
     _activeGust = gust;
     // From the side it blows from.
-    feedback.play(Sfx.gust, pan: -gust.pushDir * kDangerPan);
+    danger.say(gust, Sfx.gust, pan: -gust.pushDir * kDangerPan);
     return true;
   }
 
@@ -1662,22 +1662,20 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     final holdPan = dangerPan(player.centerX);
     if (gust.held) {
       pops.show('STEADY!');
-      feedback
-        ..play(Sfx.gustHold, pan: holdPan)
-        ..haptic(HapticLevel.light);
+      danger.say(gust, Sfx.gustHold, pan: holdPan);
+      feedback.haptic(HapticLevel.light);
     } else if (target < 0 ||
         target >= kLaneCount ||
         !_pushIsSafe(target, distance)) {
       player.leanInto(into);
-      feedback.play(Sfx.gustHold, pan: holdPan);
+      danger.say(gust, Sfx.gustHold, pan: holdPan);
     } else {
       effects.puff(player.centerX, distance);
       player.pushLane(gust.pushDir);
       _lastPushAt = elapsed;
-      feedback
-        // Toward where it pushes.
-        ..play(Sfx.gustPush, pan: gust.pushDir * kDangerPan)
-        ..haptic(HapticLevel.medium);
+      // Toward where it pushes.
+      danger.say(gust, Sfx.gustPush, pan: gust.pushDir * kDangerPan);
+      feedback.haptic(HapticLevel.medium);
     }
     _gustRiddenAt = elapsed + kGustBlameTime;
   }
