@@ -54,7 +54,10 @@ enum _Mix {
   crash(3),
   whistle(-2),
   rocketLoop(-10),
-  magnetLoop(-14);
+  magnetLoop(-14),
+
+  /// A hazard's hum while it is on screen: under everything that matters.
+  hazardHum(-16);
 
   const _Mix(this.db);
   final double db;
@@ -102,8 +105,18 @@ final _sounds = <_Sound>[
   _Sound('pigeon_warn', _Mix.warning, _pigeonWarn),
   _Sound('duck_now', _Mix.warning, (_) => _duckNow()),
   _Sound('tired', _Mix.warning, (_) => _tired()),
-  _Sound('pot_warn', _Mix.warning, (_) => _potWarn()),
+  _Sound('window_creak', _Mix.warning, _windowCreak),
+  _Sound('pot_fall', _Mix.whistle, _potFall, loop: true),
+  ..._varied('wing_flap', _Mix.warning, _wingFlap),
+  _Sound('jump_now', _Mix.warning, (_) => _jumpNow()),
+  _Sound('cradle_creak', _Mix.warning, _cradleCreak),
+  _Sound('cradle_hum', _Mix.hazardHum, _cradleHum, loop: true),
   _Sound('gust', _Mix.warning, _gust),
+  _Sound('gust_push', _Mix.warning, _gustPush),
+  _Sound('gust_hold', _Mix.hazard, _gustHold),
+  _Sound('neon_hum', _Mix.hazardHum, _neonHum, loop: true),
+  _Sound('junk_whistle', _Mix.whistle, _junkWhistle, loop: true),
+  _Sound('junk_land', _Mix.warning, _junkLand),
   _Sound('buzz', _Mix.hazard, _buzz),
   _Sound('crackle', _Mix.hazard, _crackle),
   _Sound('crash', _Mix.crash, _crash),
@@ -844,8 +857,269 @@ Float64List _tired() {
   return out;
 }
 
-Float64List _potWarn() =>
-    _tone(0.35, freq: (t) => 1500 - 800 * t / 0.35, wave: _triangle);
+/// Friction: pulses at [rate] (Hz at t seconds), each a little early or
+/// late and of its own strength, ringing [modes] (Hz): a creak. Its
+/// harmonics come from the pulses, so a phone plays it.
+Float64List _creak(
+  math.Random rng,
+  double seconds, {
+  required double Function(double t) rate,
+  required List<double> modes,
+  double q = 8,
+  double Function(double t)? amp,
+}) {
+  final pulses = _silence(seconds);
+  for (var t = 0.0; t < seconds;) {
+    pulses[(t * _rate).floor()] = 0.6 + 0.4 * rng.nextDouble();
+    t += (0.85 + 0.3 * rng.nextDouble()) / rate(t);
+  }
+  final filters = [for (final f in modes) Biquad()..bandPass(f, q)];
+  final out = _silence(seconds);
+  for (var i = 0; i < out.length; i++) {
+    var v = 0.0;
+    for (var m = 0; m < filters.length; m++) {
+      v += filters[m].run(pulses[i]) / (m + 1);
+    }
+    out[i] = v * (amp?.call(i / _rate) ?? _env(i / _rate, seconds));
+  }
+  return out;
+}
+
+/// A neighbour's shutter swinging open: a creak rising and settling, then
+/// a small wooden knock against the wall.
+Float64List _windowCreak(math.Random rng) {
+  const seconds = 0.34;
+  final out = _silence(0.42);
+  _mix(
+    out,
+    _creak(
+      rng,
+      seconds,
+      rate: (t) => t < 0.2 ? _expTo(55, 110, t / 0.2) : 110 - 200 * (t - 0.2),
+      modes: const [950, 2100, 3300],
+      amp: (t) => _env(t, seconds, attack: 0.03, power: 1.2),
+    ),
+  );
+  _mix(
+    out,
+    _partials(0.07, 1300, const [1, 2.7], const [0.5, 0.25], const [
+      0.07,
+      0.04,
+    ]),
+    0.34,
+  );
+  return out;
+}
+
+/// The falling pot's whistle: a steady 1.5 kHz tone with a slight 6 Hz
+/// vibrato and a breath around it, 1 s. The game slides it down by its
+/// play speed as impact nears. Every rate a whole number per second, its
+/// breath one repeated table: it loops without a seam.
+Float64List _potFall(math.Random rng) {
+  final noise = _noiseTable(rng, _rate);
+  final breath = Biquad()..bandPass(1500, 5);
+  return _seamless(1, (i, t) {
+    final phase = 1500.0 * t + 15 / (12 * math.pi) * _sine(6.0 * t);
+    return _sine(phase) +
+        0.25 * _sine(2 * phase) +
+        0.08 * _sine(3 * phase) +
+        0.35 * breath.run(noise[i]);
+  }, (x) => x);
+}
+
+/// A pigeon's wing beat: an airy "fwup" and a feather rustle; varied.
+Float64List _wingFlap(math.Random rng, int v) {
+  const seconds = 0.09;
+  final from = const [700.0, 760.0, 820.0][v];
+  final to = const [1500.0, 1600.0, 1700.0][v];
+  final out = _whoosh(
+    rng,
+    seconds,
+    centre: (t) => _expTo(from, to, t / seconds),
+    q: 1.1,
+    amp: (t) => _env(t, seconds, attack: 0.012, power: 2.2),
+  );
+  _mix(
+    out,
+    _band(
+      rng,
+      0.04,
+      low: 2500,
+      high: (_) => 7000,
+      amp: (t) => 0.4 * _env(t, 0.04),
+    ),
+    const [0.03, 0.035, 0.04][v],
+  );
+  return out;
+}
+
+/// The jump sign: the twin of [_duckNow], a short bright blip rising a
+/// fifth, "up!".
+Float64List _jumpNow() {
+  final out = _silence(0.2);
+  _mix(out, _bell(784.0, 0.09));
+  _mix(out, _bell(1174.7, 0.13), 0.06);
+  return out;
+}
+
+/// The cradle's rope taking its weight: a slow, low creak and a pulley's
+/// squeak.
+Float64List _cradleCreak(math.Random rng) {
+  const seconds = 0.5;
+  final out = _creak(
+    rng,
+    seconds,
+    rate: (t) => t < 0.25 ? 28 + 68 * t : 45 - 60 * (t - 0.25),
+    modes: const [520, 1250, 2600],
+    q: 6,
+    amp: (t) => _env(t, seconds, attack: 0.05, power: 1.2),
+  );
+  _mix(
+    out,
+    _tone(
+      0.15,
+      freq: (t) => _expTo(1800, 2100, t / 0.15),
+      harmonics: const [1, 0.3],
+      amp: (t) => 0.15 * _env(t, 0.15, attack: 0.03, power: 1.5),
+    ),
+    0.2,
+  );
+  return out;
+}
+
+/// The cradle's winch: a 100 Hz motor heard through its harmonics (300
+/// Hz and up), labouring at 4 Hz, with a faint gear whine; 1 s, seamless.
+Float64List _cradleHum(math.Random rng) {
+  final noise = _noiseTable(rng, _rate);
+  final grit = Biquad()..bandPass(1400, 3);
+  final lp = Biquad()..lowPass(2400);
+  const harmonics = [0.0, 0.3, 1.0, 0.8, 0.5, 0.35, 0.2, 0.12];
+  return _seamless(1, (i, t) {
+    var v = 0.0;
+    for (var h = 0; h < harmonics.length; h++) {
+      if (harmonics[h] != 0) v += harmonics[h] * _sine(100.0 * (h + 1) * t);
+    }
+    v *= 1 - 0.25 * (0.5 + 0.5 * _sine(4.0 * t));
+    return v +
+        0.15 * _sine(1200.0 * t + 0.5 * _sine(3.0 * t)) +
+        0.3 * grit.run(noise[i]);
+  }, lp.run);
+}
+
+/// The wind pushing: a whoosh rising fast, then easing off.
+Float64List _gustPush(math.Random rng) {
+  const seconds = 0.35;
+  final out = _whoosh(
+    rng,
+    seconds,
+    centre: (t) => t < 0.12
+        ? _expTo(600, 2400, t / 0.12)
+        : _expTo(2400, 1200, (t - 0.12) / (seconds - 0.12)),
+    q: 1.2,
+    amp: (t) => _env(t, seconds, attack: 0.04, power: 1.5),
+  );
+  _mix(
+    out,
+    _band(
+      rng,
+      seconds,
+      low: 300,
+      high: (_) => 1800,
+      amp: (t) => 0.5 * _env(t, seconds, attack: 0.04, power: 1.5),
+    ),
+  );
+  return out;
+}
+
+/// The climber leaning into the wind and holding: a soft, muffled thud.
+Float64List _gustHold(math.Random rng) {
+  const seconds = 0.14;
+  final out = _tone(
+    seconds,
+    freq: (t) => _expTo(260, 200, t / seconds),
+    harmonics: const [1, 0.8, 0.5, 0.3],
+    amp: (t) => _env(t, seconds, attack: 0.006, power: 3),
+  );
+  _mix(
+    out,
+    _band(
+      rng,
+      0.05,
+      low: 300,
+      high: (_) => 1500,
+      amp: (t) => 0.4 * _env(t, 0.05),
+    ),
+  );
+  final lp = Biquad()..lowPass(2000);
+  return Float64List.fromList([for (final s in out) lp.run(s)]);
+}
+
+/// The neon sign's transformer: 120 Hz mains heard through its harmonics
+/// up to 2 kHz, the odd ones stronger (buzzy), and a fizz gated at
+/// 120 Hz; 1 s, seamless. The game plays it louder while the sign is lit.
+Float64List _neonHum(math.Random rng) {
+  final noise = _noiseTable(rng, _rate);
+  final fizz = Biquad()..highPass(3000);
+  final lp = Biquad()..lowPass(4000);
+  return _seamless(1, (i, t) {
+    var v = 0.0;
+    for (var h = 2; h <= 16; h++) {
+      v += (h.isOdd ? 1.0 : 0.5) / h * _sine(120.0 * h * t);
+    }
+    final gate = math.pow(0.5 + 0.5 * _sine(120.0 * t), 4).toDouble();
+    return v + 0.25 * gate * fizz.run(noise[i]);
+  }, lp.run);
+}
+
+/// Space junk falling: a lower whistle than the pot's, 880 Hz with
+/// stronger harmonics and an 8 Hz sci-fi wobble; 1 s, seamless. The game
+/// slides it down by its play speed over the ring.
+Float64List _junkWhistle(math.Random rng) {
+  final noise = _noiseTable(rng, _rate);
+  final breath = Biquad()..bandPass(1760, 4);
+  return _seamless(1, (i, t) {
+    final phase = 880.0 * t + 26 / (16 * math.pi) * _sine(8.0 * t);
+    final v =
+        _sine(phase) +
+        0.5 * _sine(2 * phase) +
+        0.3 * _sine(3 * phase) +
+        0.15 * _sine(4 * phase);
+    return v * (1 - 0.2 * (0.5 + 0.5 * _sine(5.0 * t))) +
+        0.2 * breath.run(noise[i]);
+  }, (x) => x);
+}
+
+/// Space junk landing: a hollow metal clank, inharmonic partials over a
+/// body note and a short scrape.
+Float64List _junkLand(math.Random rng) {
+  final out = _partials(
+    0.45,
+    520,
+    const [1, 2.32, 4.25, 6.63],
+    const [1, 0.7, 0.45, 0.3],
+    const [0.4, 0.25, 0.15, 0.1],
+  );
+  _mix(
+    out,
+    _tone(
+      0.2,
+      freq: (_) => 260,
+      harmonics: const [0.6, 1, 0.5],
+      amp: (t) => 0.6 * _env(t, 0.2, power: 3),
+    ),
+  );
+  _mix(
+    out,
+    _band(
+      rng,
+      0.04,
+      low: 1500,
+      high: (_) => 8000,
+      amp: (t) => 0.5 * _env(t, 0.04),
+    ),
+  );
+  return out;
+}
 
 Float64List _gust(math.Random rng) => _band(
   rng,

@@ -50,14 +50,49 @@ enum Sfx {
   closeCall('close_call'),
   pigeonWarn('pigeon_warn', priority: SfxPriority.danger, dip: MusicDip.danger),
 
+  /// The pigeon hovering: repeated faster as it nears its launch.
+  wingFlap(
+    'wing_flap',
+    priority: SfxPriority.danger,
+    varied: true,
+    dip: MusicDip.danger,
+  ),
+
   /// The pigeon's duck sign pops: duck now.
   duckNow('duck_now', priority: SfxPriority.danger, dip: MusicDip.danger),
-  potWarn('pot_warn', priority: SfxPriority.danger, dip: MusicDip.danger),
+
+  /// A bare wall's jump sign: jump now. The twin of [duckNow].
+  jumpNow('jump_now', priority: SfxPriority.danger, dip: MusicDip.danger),
+
+  /// A neighbour leans out with a flower pot.
+  windowCreak(
+    'window_creak',
+    priority: SfxPriority.danger,
+    dip: MusicDip.danger,
+  ),
+
+  /// A window-washer cradle scrolls in.
+  cradleCreak(
+    'cradle_creak',
+    priority: SfxPriority.danger,
+    dip: MusicDip.danger,
+  ),
+
+  /// A gust's warning: the wind rising.
   gust('gust', priority: SfxPriority.danger, dip: MusicDip.danger),
+
+  /// The gust pushes the climber a column; [gustHold]: they lean into it.
+  gustPush('gust_push', priority: SfxPriority.danger, dip: MusicDip.danger),
+  gustHold('gust_hold', priority: SfxPriority.danger, dip: MusicDip.danger),
 
   /// The neon sign lighting: it is deadly now.
   buzz('buzz', priority: SfxPriority.danger, dip: MusicDip.danger),
-  crackle('crackle', priority: SfxPriority.ambience),
+
+  /// A power line: its notice, then its sparks, faster as it nears.
+  crackle('crackle', priority: SfxPriority.danger, dip: MusicDip.danger),
+
+  /// Space junk lands.
+  junkLand('junk_land', priority: SfxPriority.danger, dip: MusicDip.danger),
   crash('crash', priority: SfxPriority.danger),
 
   /// The slide whistle over the fall's slow motion.
@@ -139,14 +174,28 @@ enum MusicDip {
   final double db;
 }
 
-/// Sound effects that loop while something lasts, on the sfx bus.
+/// Sound effects that loop while something lasts, on the sfx bus. One
+/// that [dip]s holds the music down while it plays.
 enum SfxLoop {
   rocket('rocket_loop'),
-  magnet('magnet_loop');
+  magnet('magnet_loop'),
 
-  const SfxLoop(this.file);
+  /// A falling pot's whistle, pitched down as it nears the climber.
+  potFall('pot_fall', dip: MusicDip.danger),
+
+  /// Space junk's whistle over its ring, pitched down as it lands.
+  junkWhistle('junk_whistle', dip: MusicDip.danger),
+
+  /// A window-washer cradle's winch while it's on screen.
+  cradleHum('cradle_hum'),
+
+  /// A neon sign's hum while it's on screen, louder while lit.
+  neonHum('neon_hum');
+
+  const SfxLoop(this.file, {this.dip});
 
   final String file;
+  final MusicDip? dip;
 }
 
 /// Every music cue, by its file in `assets/music/` (made by
@@ -205,14 +254,32 @@ enum HapticLevel { light, medium, heavy }
 /// player's settings.
 abstract class GameFeedback {
   /// [pitch] is the playback speed (1 as recorded, 2 an octave up),
-  /// [volume] from 0 to 1, [pan] from -1 (left) to 1 (right).
-  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0});
+  /// [volume] from 0 to 1, [pan] from -1 (left) to 1 (right). Not
+  /// [spaced]: it plays even within its [Sfx.gap] of the last one (a
+  /// danger sound from another hazard).
+  void play(
+    Sfx sound, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+    bool spaced = true,
+  });
 
   void haptic(HapticLevel level);
 
-  /// Keeps [loop] playing while [on] is true, at [pitch]: call it every
-  /// frame with the state; it only acts on a change.
-  void loop(SfxLoop loop, {required bool on, double pitch = 1});
+  /// How long [sound] plays at its recorded pitch, in seconds (its first
+  /// variant); 0 when it isn't loaded.
+  double lengthOf(Sfx sound);
+
+  /// Keeps [loop] playing while [on] is true, at [pitch], [volume] and
+  /// [pan]: call it every frame with the state; it only acts on a change.
+  void loop(
+    SfxLoop loop, {
+    required bool on,
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  });
 
   /// One step of a coin count-up, [progress] from 0 to 1: a tick at most
   /// every [kCountTickGap] s, higher as it counts.
@@ -294,9 +361,20 @@ abstract class SoundPlayer {
   double lengthOf(String file);
 
   /// Loops [file] on the sfx bus until [stopSfxLoop].
-  void startSfxLoop(String file, {double pitch = 1});
+  void startSfxLoop(
+    String file, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  });
 
-  void setSfxLoopPitch(String file, double pitch);
+  /// A loop's pitch, volume (eased, never a click) and pan.
+  void setSfxLoop(
+    String file, {
+    required double pitch,
+    required double volume,
+    required double pan,
+  });
 
   void stopSfxLoop(String file);
 
@@ -537,9 +615,11 @@ class FeedbackService implements GameFeedback {
   /// Per [Sfx], by index: its picker when it is varied.
   late final List<VariantPicker?> _variants;
 
-  /// Per [SfxLoop], by index: playing, and at what pitch.
+  /// Per [SfxLoop], by index: playing, and at what pitch, volume and pan.
   final _loopOn = List.filled(SfxLoop.values.length, false);
   final _loopPitch = List.filled(SfxLoop.values.length, 1.0);
+  final _loopVolume = List.filled(SfxLoop.values.length, 1.0);
+  final _loopPan = List.filled(SfxLoop.values.length, 0.0);
 
   /// Per [Sfx], by index: its files, built once.
   static final _files = [for (final s in Sfx.values) s.files];
@@ -717,7 +797,7 @@ class FeedbackService implements GameFeedback {
   void _syncMusic({Duration fade = kMusicToggleFade}) {
     var db = kMusicLevelDb + (_muffled ? kPauseMuffleDb : 0);
     for (final d in MusicDip.values) {
-      if (_dipped[d.index]) db += d.db;
+      if (_dipped[d.index] || _loopDips(d)) db += d.db;
     }
     final level = _musicHeard ? _decibels(db) : 0.0;
     if (level == _musicLevel) return;
@@ -780,10 +860,16 @@ class FeedbackService implements GameFeedback {
   }
 
   @override
-  void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) {
+  void play(
+    Sfx sound, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+    bool spaced = true,
+  }) {
     if (!_sfxOn) return;
     if (sound.jingle == null) {
-      _playNow(sound, pitch, volume, pan);
+      _playNow(sound, pitch, volume, pan, spaced: spaced);
       return;
     }
     _jingles.add((sound: sound, pitch: pitch, volume: volume, pan: pan));
@@ -810,7 +896,13 @@ class FeedbackService implements GameFeedback {
     _schedule(kJingleGap, _nextJingle);
   }
 
-  void _playNow(Sfx sound, double pitch, double volume, double pan) {
+  void _playNow(
+    Sfx sound,
+    double pitch,
+    double volume,
+    double pan, {
+    bool spaced = true,
+  }) {
     if (!_sfxOn) return;
     final files = _files[sound.index];
     var variant = 0;
@@ -823,7 +915,7 @@ class FeedbackService implements GameFeedback {
     final file = files[variant];
     final now = _clock();
     final slot = sound.index * kSfxVariants + variant;
-    if (now - _startedAt[slot] < sound.gap) return;
+    if (spaced && now - _startedAt[slot] < sound.gap) return;
     final length = _sounds.lengthOf(file) / pitch;
     if (!_voices.admit(sound.priority, now, length)) return;
     _startedAt[slot] = now;
@@ -852,6 +944,9 @@ class FeedbackService implements GameFeedback {
   static double _decibels(double db) => math.pow(10, db / 20).toDouble();
 
   @override
+  double lengthOf(Sfx sound) => _sounds.lengthOf(_files[sound.index].first);
+
+  @override
   void haptic(HapticLevel level) {
     if (!settings().haptics) return;
     unawaited(switch (level) {
@@ -869,25 +964,52 @@ class FeedbackService implements GameFeedback {
     if (_coinHaptic.tryPass(now)) haptic(HapticLevel.light);
   }
 
-  /// Pitch changes smaller than this aren't sent to the engine.
+  /// Pitch, volume and pan changes smaller than these aren't sent to the
+  /// engine.
   static const _loopPitchStep = 0.005;
+  static const _loopVolumeStep = 0.02;
+  static const _loopPanStep = 0.02;
 
   @override
-  void loop(SfxLoop loop, {required bool on, double pitch = 1}) {
+  void loop(
+    SfxLoop loop, {
+    required bool on,
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  }) {
     final i = loop.index;
     final want = on && _sfxOn;
     if (want != _loopOn[i]) {
       _loopOn[i] = want;
       _loopPitch[i] = pitch;
+      _loopVolume[i] = volume;
+      _loopPan[i] = pan;
       if (want) {
-        _sounds.startSfxLoop(loop.file, pitch: pitch);
+        _sounds.startSfxLoop(loop.file, pitch: pitch, volume: volume, pan: pan);
       } else {
         _sounds.stopSfxLoop(loop.file);
       }
-    } else if (want && (pitch - _loopPitch[i]).abs() >= _loopPitchStep) {
+      if (loop.dip != null) {
+        _syncMusic(fade: want ? kDuckAttack : kDuckRelease);
+      }
+    } else if (want &&
+        ((pitch - _loopPitch[i]).abs() >= _loopPitchStep ||
+            (volume - _loopVolume[i]).abs() >= _loopVolumeStep ||
+            (pan - _loopPan[i]).abs() >= _loopPanStep)) {
       _loopPitch[i] = pitch;
-      _sounds.setSfxLoopPitch(loop.file, pitch);
+      _loopVolume[i] = volume;
+      _loopPan[i] = pan;
+      _sounds.setSfxLoop(loop.file, pitch: pitch, volume: volume, pan: pan);
     }
+  }
+
+  /// A loop that dips the music by [dip] plays.
+  bool _loopDips(MusicDip dip) {
+    for (final l in SfxLoop.values) {
+      if (l.dip == dip && _loopOn[l.index]) return true;
+    }
+    return false;
   }
 
   @override
@@ -1313,6 +1435,9 @@ class SoLoudSounds implements SoundPlayer {
   final _sources = <String, AudioSource>{};
   final _lengths = <String, double>{};
   final _sfxLoops = <String, SoundHandle>{};
+
+  /// Each loop's volume as last set, so only a change fades it.
+  final _sfxLoopVolumes = <String, double>{};
   final _music = <String, AudioSource>{};
   final _buses = <AudioBus, Bus>{};
   bool _limiterOn = false;
@@ -1504,7 +1629,12 @@ class SoLoudSounds implements SoundPlayer {
   double lengthOf(String file) => _lengths[file] ?? 0;
 
   @override
-  void startSfxLoop(String file, {double pitch = 1}) {
+  void startSfxLoop(
+    String file, {
+    double pitch = 1,
+    double volume = 1,
+    double pan = 0,
+  }) {
     stopSfxLoop(file);
     final source = _sources[file];
     final busId = _buses[AudioBus.sfx]?.busId;
@@ -1519,14 +1649,16 @@ class SoLoudSounds implements SoundPlayer {
         busId: busId,
         looping: true,
         volume: 0,
+        pan: pan,
         paused: true,
       );
       _soloud
         ..setProtectVoice(handle, true)
         ..setRelativePlaySpeed(handle, pitch)
         ..setPause(handle, false)
-        ..fadeVolume(handle, 1, _sfxLoopFade);
+        ..fadeVolume(handle, volume, _sfxLoopFade);
       _sfxLoops[file] = handle;
+      _sfxLoopVolumes[file] = volume;
     } catch (e) {
       _log('looping $file', e);
       if (handle != null) unawaited(_soloud.stop(handle).catchError((_) {}));
@@ -1534,13 +1666,25 @@ class SoLoudSounds implements SoundPlayer {
   }
 
   @override
-  void setSfxLoopPitch(String file, double pitch) {
+  void setSfxLoop(
+    String file, {
+    required double pitch,
+    required double volume,
+    required double pan,
+  }) {
     final handle = _sfxLoops[file];
     if (handle == null) return;
     try {
-      _soloud.setRelativePlaySpeed(handle, pitch);
+      _soloud
+        ..setRelativePlaySpeed(handle, pitch)
+        ..setPan(handle, pan);
+      if (_sfxLoopVolumes[file] != volume) {
+        // A fade replaces the one it started with; a set volume wouldn't.
+        _soloud.fadeVolume(handle, volume, _sfxLoopFade);
+        _sfxLoopVolumes[file] = volume;
+      }
     } catch (e) {
-      _log('pitching $file', e);
+      _log('setting $file', e);
     }
   }
 

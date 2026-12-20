@@ -495,6 +495,19 @@ void main() {
       expect(sounds.busVolumes[AudioBus.music], musicLevel());
     });
 
+    test('a falling whistle dips the music while it plays; a hum never '
+        'does', () {
+      feedback.loop(SfxLoop.cradleHum, on: true);
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+      feedback.loop(SfxLoop.potFall, on: true, pitch: 0.9, pan: -0.6);
+      expect(
+        sounds.busVolumes[AudioBus.music],
+        closeTo(musicLevel(kDangerDipDb), 1e-9),
+      );
+      feedback.loop(SfxLoop.potFall, on: false);
+      expect(sounds.busVolumes[AudioBus.music], musicLevel());
+    });
+
     test("another app's audio keeps the music silent and the effects "
         'playing; nothing starts before the first answer; asked again at '
         'each cue and on resume', () async {

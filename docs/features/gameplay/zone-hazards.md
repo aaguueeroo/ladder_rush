@@ -131,7 +131,7 @@ Phone only, portrait. Sizes are in design units (the world is 400 units wide; la
 **Look**
 - **Cable:** across the whole width at hand height (26 above the climber's centre when it reaches them), sagging 18 in the middle (a quadratic curve), 6 wide in `cable`, with a 16-wide `cableGlow` at 30% under it so it reads on the dark facade. Ink is its own outline; it gets the hazard shadow.
 - **Insulators:** at each wall edge a 12 × 18 `acBody` insulator stack with ink outline, where the cable is tied.
-- **Sparks:** three 4-point stars (radius 6, `warning` with a `neonCore` centre) travel along the cable at 160 u/s and wrap around; every 0.5 s one of them bursts (scale 1→1.6→1, 150 ms) with a `crackle` tick. Never more than 2 bursts a second.
+- **Sparks:** three 4-point stars (radius 6, `warning` with a `neonCore` centre) travel along the cable at 160 u/s and wrap around; every 0.5 s one of them bursts (scale 1→1.6→1, 150 ms). Never more than 2 bursts a second. Its sound (a `crackle` as it shows, then sparks crackling faster as it nears) is in [[settings-and-sound]] (Danger sounds).
 - **Jump signs:** the jump sign ([[climbing-run]]: 22 rounded square, `warning`, ink ↑) one floor below the cable, on the wall 56 left of each of the three columns (on the pillars, and on the wall's left edge for the left column), as for bare wall. Same meaning, same place.
 
 **Telegraph:** when the cable is 1.2 s from the climber and still above the screen, a warning triangle with an ink bolt (instead of "!") appears at the top edge, centred, and pulses at 2.5 Hz until the cable scrolls in.
@@ -253,6 +253,7 @@ Space junk falling toward its landing ring, with its hint pill (STRATOSPHERE). i
 
 ## Context for agents
 
+- Every hazard's sounds (notice, warning, now) are in [[settings-and-sound]] (Danger sounds, and its Context): a new hazard offers its warning to `game.danger` while it warns and plays its notice and now through `game.danger.say`, panned with `dangerPan`.
 - New `SpawnKind`s and entities in `lib/game/components/obstacles.dart` (or one file per hazard if it grows), drawn with the ink-outline + shadow hazard style, static paints.
 - **The 1.0 s telegraph rule** exists because an iPhone SE shows only about 0.69 s of climb above the climber at top speed; top-edge markers cover what isn't on screen yet. Don't drop them on the assumption that the hazard is visible.
 - **Gust causes** are attributed by time (a hit within 1.0 s after a push) because the gust itself never hits.
