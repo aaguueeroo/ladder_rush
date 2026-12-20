@@ -2,7 +2,7 @@
 type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
-status: in-progress
+status: shipped
 updated: 2026-12-19
 ---
 
@@ -15,7 +15,7 @@ Original music composed and synthesized by our own code (no licences, no samples
 **Cues**
 - **Menu theme:** F major, 96 BPM, 40 s gapless loop, stereo: whistle lead with the hook, marimba arpeggio, wide pad, soft bass, kick, rim and shaker. Plays on the home screen and every screen over it (city map, shop, trophies, settings, daily reward, weekly).
 - **Game-over sting:** 2.5 s, a gentle fall that resolves to a major chord (warm, never a sad trombone). Plays when the game-over panel opens; then the menu theme fades in from its start.
-- **Rooftop fanfare:** 3 s, brass-like hook with a snare roll and a cymbal. Plays instead of the `new_best` sound effect when the climber reaches a roof ([[buildings-and-stages]]), and when a Weekly Climb ends higher than the week's best so far: then it plays at once as the climb ends, in place of the game-over sting. The menu theme waits for it to end. With music off or silenced, the `new_best` sound effect plays instead.
+- **Rooftop fanfare:** 3 s plus a short echo (3.4 s), brass-like hook with a snare roll and a cymbal. Plays instead of the `new_best` sound effect when the climber reaches a roof ([[buildings-and-stages]]), and when a Weekly Climb ends higher than the week's best so far: then it plays at once as the climb ends, in place of the game-over sting. The menu theme waits for it to end. With music off or silenced, the `new_best` sound effect plays instead.
 
 **Transitions**
 - Menu → climb: the menu theme fades out over 400 ms as CLIMB! is pressed.
