@@ -455,6 +455,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   /// Building milestones ([kBuildingMilestones]) passed in this climb.
   int _milestonesPassed = 0;
 
+  /// The climb is in a building's last stretch ([kLastStretchShare]).
+  bool _lastStretch = false;
+
   /// Seconds since the roof was reached, and the rooftop's moments.
   double _roofTime = 0;
   bool _roofLanded = false;
@@ -807,6 +810,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         : kBuildingMilestones
               .where((m) => climbedMeters >= m * building.building.roofMeters)
               .length;
+    _lastStretch = building != null && _inLastStretch(building, climbedMeters);
     _missionsAtStart = p.missions;
     _tracker = inTutorial ? null : MissionTracker(p.missions);
 
@@ -826,7 +830,10 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       ..add(overlayHud);
     if (inTutorial) overlays.add(overlayTutorial);
     status.value = GameStatus.playing;
-    feedback.stopMusic(fade: kClimbFadeOut);
+    // A new climb's music, whatever played before.
+    feedback
+      ..stopMusic(fade: kClimbFadeOut)
+      ..climbMusic(_climbMix);
     _stopIdle();
     resumeEngine();
   }
@@ -866,7 +873,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
   void resumeRun() {
     if (status.value != GameStatus.paused) return;
     overlays.remove(overlayPause);
-    feedback.muffleMusic(false);
+    // The music stays muffled through the 3-2-1: GO opens it.
     _startCountdown();
     resumeEngine();
   }
@@ -1322,7 +1329,11 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         magnetBefore > kPowerUpWarnTime && magnet <= kPowerUpWarnTime) {
       feedback.play(Sfx.powerUpEnding);
     }
-    if (boostBefore > 0 && boost == 0) feedback.play(Sfx.rocketEnd);
+    if (boostBefore > 0 && boost == 0) {
+      feedback
+        ..play(Sfx.rocketEnd)
+        ..rocketMusic(false);
+    }
     if (magnetBefore > 0 && magnet == 0) feedback.play(Sfx.magnetEnd);
   }
 
@@ -1698,7 +1709,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
       _events.add(ZoneReached(zone, kZones[zone].startMeters, reward));
       feedback
         ..play(Sfx.zone)
-        ..haptic(HapticLevel.medium);
+        ..haptic(HapticLevel.medium)
+        ..climbMusic(_climbMix);
     } else if (m ~/ kMilestoneMeters > _lastMilestone) {
       _lastMilestone = m ~/ kMilestoneMeters;
       pops.show('${_lastMilestone * kMilestoneMeters}m', size: 17);
@@ -1706,8 +1718,28 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
         ..play(Sfx.milestone)
         ..haptic(HapticLevel.light);
     }
+    if (building != null && !_lastStretch && _inLastStretch(building, m)) {
+      _lastStretch = true;
+      feedback.climbMusic(_climbMix);
+    }
     _checkWeeklyGoals(m);
     _checkMissions();
+  }
+
+  static bool _inLastStretch(BuildingCourse c, int m) =>
+      m >= kLastStretchShare * c.building.roofMeters;
+
+  /// What the climb music plays now: a building's by its milestones and
+  /// last stretch, the Weekly Climb's by its zone.
+  ClimbMix get _climbMix {
+    final c = buildingCourse;
+    return c == null
+        ? ClimbMix.zone(stats.zoneIndex)
+        : ClimbMix.building(
+            c.index,
+            milestones: _milestonesPassed,
+            lastStretch: _lastStretch,
+          );
   }
 
   /// The building milestone [m] passes (an index in
@@ -1728,7 +1760,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _events.add(MilestoneReached(i, c.building.metersToRoof(m), reward));
     feedback
       ..play(Sfx.zone)
-      ..haptic(HapticLevel.medium);
+      ..haptic(HapticLevel.medium)
+      ..climbMusic(_climbMix);
   }
 
   // ------------------------------------------------------------- the roof
@@ -1893,7 +1926,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _events.add(const RocketFired());
     feedback
       ..play(Sfx.rocketStart)
-      ..haptic(HapticLevel.medium);
+      ..haptic(HapticLevel.medium)
+      ..rocketMusic(true);
     _checkMissions();
   }
 
@@ -1943,7 +1977,8 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     }
     feedback
       ..play(Sfx.crash)
-      ..haptic(HapticLevel.heavy);
+      ..haptic(HapticLevel.heavy)
+      ..fallMusic();
   }
 
   /// The climb's coins a checkpoint hasn't banked yet.
@@ -1975,6 +2010,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     _usedSecondWind = true;
     status.value = GameStatus.secondWind;
     overlays.add(overlaySecondWind);
+    feedback.secondWindMusic();
     pauseEngine();
   }
 
@@ -2002,6 +2038,7 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     }
     player.revive(kSecondWindInvulnerableTime);
     _invulnerable = kSecondWindInvulnerableTime;
+    feedback.continueMusic();
     _startCountdown();
     resumeEngine();
     return true;
@@ -2046,7 +2083,9 @@ class ParkourRushGame extends FlameGame with KeyboardEvents {
     if (beat <= 0) {
       countdown.value = 0;
       status.value = GameStatus.playing;
-      feedback.play(Sfx.go);
+      feedback
+        ..play(Sfx.go)
+        ..muffleMusic(false);
     } else if (beat != countdown.value) {
       _beat(beat);
     }

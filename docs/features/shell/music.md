@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: in-progress
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Music
@@ -23,16 +23,15 @@ Original music composed and synthesized by our own code (no licences, no samples
 - Climb → roof: the fanfare plays on landing; the building-cleared screen and the city map's clear animation follow with no music until the fanfare ends, then the menu theme fades in over 1.5 s.
 - Quitting a climb from pause: the menu theme fades in over 600 ms.
 - **Pause:** the music bus low-passes from fully open to 700 Hz over 300 ms and drops 6 dB; it stays muffled through the 3-2-1 and opens again over 300 ms on GO. In the menu this does nothing.
-- **Second Wind:** the music stays stopped while the Second Wind dialog is open (its tension loop comes with the climb music).
-- **Climb music** (an adaptive loop): C major, 120 BPM, 32 s, four stems that always play in sync: DRUMS, BASS, HARMONY and LEAD+ARP, plus a ROCKET arp layer. Which stems are heard, and how fast the loop plays, follow the climb:
+- **Climb music** (an adaptive loop): C major, 120 BPM, 32 s, five stems that always play in sync: DRUMS, BASS, HARMONY, LEAD and ARP, plus a ROCKET arp layer and a RISER. Which stems are heard, and how fast the loop plays, follow the climb:
 
   | On a building ([[buildings-and-stages]]) | Heard |
   |---|---|
   | start | drums (muffled to 2 kHz) and bass |
-  | 25% milestone | drums open, + harmony |
+  | 25% milestone | drums open (to 8 kHz), + harmony |
   | 50% milestone | + lead |
   | 75% milestone | + arp (everything) |
-  | last 10% before the roof | everything, the drums' hats brighter, a rising sweep into the roof |
+  | last 10% before the roof | everything, the drums fully open (the hats brighter), and the riser: from the next 4-bar phrase line, one phrase of a noise sweep and rising bells, under the lead |
 
   | Building | Speed (tempo, key) |
   |---|---|
@@ -42,8 +41,8 @@ Original music composed and synthesized by our own code (no licences, no samples
   | Grand Hotel | 1.1892 (143, D#) |
   | Sky Palace | 1.2599 (151, E) |
 
-  The **Weekly Climb** (endless, with altitude zones) follows the zones instead: STREET drums (muffled) + bass at 1.000; DOWNTOWN drums open + harmony at 1.0595; SKYLINE + lead at 1.1225; SUNSET HEIGHTS everything at 1.1892; NIGHT TOWER everything at 1.2599; STRATOSPHERE everything at 1.2599. A stem joins on the next bar line with a 1-bar fade; a speed change glides over 1 bar from the next bar line, under the milestone or zone banner's sound.
-- **Climb start:** the climb music starts with the first move after the 3-2-1, and on a resumed climb it carries on where it was.
+  The **Weekly Climb** (endless, with altitude zones) follows the zones instead: STREET drums (muffled) + bass at 1.000; DOWNTOWN drums open (8 kHz) + harmony at 1.0595; SKYLINE + lead at 1.1225; SUNSET HEIGHTS everything at 1.1892; NIGHT TOWER everything at 1.2599; STRATOSPHERE everything at 1.2599. A stem joins on the next bar line with a 1-bar fade; a speed change glides over 1 bar from the next bar line, under the milestone or zone banner's sound.
+- **Climb start:** the climb music starts as the climb does, once the menu theme has faded out (400 ms); on a resumed climb (pause, then 3-2-1) it carries on where it was.
 - **Rocket:** while the rocket boost runs, the ROCKET arp layer joins (fades in 1 beat, out over 1 bar after).
 - **Fall:** the hit's slow motion is a tape stop: the climb music slows from its speed to 40% and closes to 700 Hz over 400 ms, then stops.
 - **Second Wind:** a 4 s tension loop (A minor, a heartbeat bass, a ticking woodblock on each second) plays at the climb's speed while the dialog is open; CONTINUE resumes the climb music where it stopped, at its speed, its filter opening over 300 ms; giving up goes to the game-over sting.
@@ -56,12 +55,12 @@ Original music composed and synthesized by our own code (no licences, no samples
 - Music never plays during a rewarded video or while the app is in the background; it resumes where it was after it (a sting's wait for the menu theme pauses with it).
 - Mix: the music sits about 6 dB under the sound effects' moments; nothing clips (master limiter −1 dBFS).
 
-**Files**: `tool/gen_music.dart` synthesizes every cue into `assets/music/` as Ogg Vorbis (oggenc, quality 3; dev machine only) at 44.1 kHz; loops are rendered twice with the second pass kept so tails wrap, and loop exactly. Music streams from disk. Total music budget: about 2 MB.
+**Files**: `tool/gen_music.dart` synthesizes every cue into `assets/music/` as Ogg Vorbis (oggenc; dev machine only) at 44.1 kHz: the menu and stings at quality 3, the climb's stems mono at quality 2 (the quiet arp, rocket and riser at 1); loops are rendered with their tails wrapped, and loop exactly. Music streams from disk. Total music budget: about 2 MB (now 1.9 MB).
 
 ## How to test
 
 - Home: the menu theme plays and loops without a gap or click (listen across the 40 s seam).
-- CLIMB!: the theme fades out. Fall: the sting plays, then the theme fades in. Reach a roof (`--dart-define=BUILDING=0` and START_METERS near the roof): the fanfare plays instead, then the theme. Second Wind: no music while it shows.
+- CLIMB!: the theme fades out. Fall: the sting plays, then the theme fades in. Reach a roof (`--dart-define=BUILDING=0` and START_METERS near the roof): the fanfare plays instead, then the theme.
 - Pause: the music goes muffled and quieter, stays so through 3-2-1; GO opens it again.
 - A building climb (`--dart-define=BUILDING=n`): drums and bass at the start; harmony at 25%, lead at 50%, everything at 75%, the lift in the last 10%; each building a little faster and higher than the one before. No gap, no restart, no click when a stem joins.
 - Weekly Climb with START_METERS at each zone's start: the stems and speed of the zone table.
@@ -69,22 +68,31 @@ Original music composed and synthesized by our own code (no licences, no samples
 - A hazard warning dips the music a little.
 - Music off: no music anywhere, sound effects still play; Sound effects off: music still plays.
 - With Spotify playing, the game's music stays silent and Spotify keeps playing; the sound effects still play (unless the silent switch is on).
-- A rewarded video: no game music during it; after it the music carries on.
+- A rewarded video: no game music during it; after it the music fades back (200 ms) and carries on.
 - Total `assets/music/` size under about 2 MB.
 
 ---
 
 ## Context for agents
 
-- Patches are named as on the score's patch sheet (`_patchSheet`); parts pick them by name. Some (hats, `LEAD`, `STAB`, `FM_BELL`, `WOOD`, `PULSE_BASS`, `PAD_TREM`, `FM_BELL_BRIGHT`) wait for the run's cues and are listed there so no lint is suppressed.
-- The score and patch sheet live in code (`tool/gen_music.dart`) as data: notes as `Note+octave:steps` per bar, drum grids, chord tables, patches as layers with their own envelope. Change the music there and regenerate (`dart run tool/gen_music.dart`, needs `oggenc`/`oggdec` from `brew install vorbis-tools`); never edit the Ogg files by hand. Every bar must add up to 16 steps (the generator stops otherwise). The run stems, Second Wind and rocket arp are the next cues: their patches and the run's chords and lead are already there, so they only need their parts written as data.
+- Patches are named as on the score's patch sheet (`_patchSheet`); parts pick them by name. `NOISE_SWEEP` (the riser's wind) isn't on the score: it is ours.
+- The score and patch sheet live in code (`tool/gen_music.dart`) as data: notes as `Note+octave:steps` per bar, drum grids, chord tables, patches as layers with their own envelope. Change the music there and regenerate (`dart run tool/gen_music.dart`, needs `oggenc`/`oggdec` from `brew install vorbis-tools`); never edit the Ogg files by hand. Every bar must add up to 16 steps (the generator stops otherwise).
 - Deterministic: each hit's noise is seeded by cue, part and step (the same in every pass), and oggenc gets a fixed `--serial`. An unchanged score rewrites byte-identical Ogg files; keep it that way.
 - Loops render three passes and keep the second; the table checks pass two against pass three ("periodic", must be -120 dB, i.e. identical), the seam jump against the largest step, and that the Ogg decodes to exactly the loop's length. Mono parts are cut by the next pass's first note, so a loop's last bass note wraps like the real thing. Check the printed table after any change; RMS "vs sfx" is against `new_best.wav`, measured as `gen_sfx` measures (shared `tool/audio_dsp.dart`).
+- The run's stems share one gain (group `run`): drums, bass, harmony, lead and arp summed peak at -3 dBFS (the `run (mix)` row); the rocket and riser layers get the same gain but aren't counted. Each stem is a whole 32 s loop, so any set of them plays alone. The riser is a 4-bar loop that doesn't wrap (`wraps: false`): its first beat is silent and its end fades, so the game can bring it in and out just after phrase lines without hearing a tail. Its bells sit on C for bars 1-3 and G for bar 4, the notes every phrase of the run shares there: it must start on a phrase line (bars 1, 5, 9, 13).
+- The budget is nearly used (1.9 of 2 MB, the generator fails past 2 MB): a new stem or cue needs room made (lower quality for quiet layers first).
 - Ogg Vorbis streamed from disk (`LoadMode.disk`) loops sample-exactly in flutter_soloud 4.1.7: libvorbisfile trims to the exact length and SoLoud seeks back inside the same mix block. Checked by mixing the menu theme offline with SoLoud's own sources (null driver) for 85 s: no sample lost or added across both seams. `getPosition` on a looped stream drifts by ~30 ms after a wrap; it is not a gap.
-- Each cue peaks at -3 dBFS; the music bus sits at `kMusicLevelDb` (about 6 dB under the reward jingles). The bus level is one product of every reason at once (Music setting, video, other app, pause -6 dB, duck -4 dB) in `FeedbackService._syncMusic`: never set the music bus volume from anywhere else.
-- Cue rules live in `FeedbackService`: a loop asked for while a sting plays waits for it; the same loop asked for again carries on (HOME after the game-over sting doesn't restart the theme); every new cue unmuffles; `stopMusic` cancels what was due. The game only says what happens (`playMusic`, `stopMusic`, `muffleMusic`, `fanfare`).
+- **Stems stay on one sample** because they are children of the music bus and the speed is the bus's own play speed: one voice paces them all, so no glide can pull them apart. Never give stems their own play speed: `fadeRelativePlaySpeed` on a voice group reads the group's "from" speed as 1 (a jump), and per-voice calls land in different mix blocks. They start paused, in one voice group, and `setPause(group, false)` starts them in one mix step; the group also holds them (the fall, a video). Every stem is protected and ticks while silent (`setInaudibleBehavior(true, false)`), or a stem at volume 0 would stop and fall out of step. Checked offline (null driver, the real Ogg stems, a reference voice playing minus their sum): through two glides, a tape stop, holds and four loop wraps the residual stayed at -146 dBFS peak against the stems' -28 dBFS RMS, while a reference one sample late leaves -34 dBFS.
+- **Filters and the bus's speed:** a voice's filter runs at the voice's rate times its speed. So the bus's low-pass (pause, tape stop) is heard where it is set at any speed, but slowed down a high cutoff passes that rate's Nyquist and the filter turns to NaN (silence for good): `_busCutoff` caps it at 16 kHz times the speed. The drums' own low-pass runs at speed 1 inside the bus, so the bus speeds it up: `setDrumsCutoff` divides by the bus's speed. Re-applied on every speed change.
+- The stems' place in their loop comes from the music bus's position (its play speed paces it), anchored when they start and re-anchored on each hold; a child voice's own `getPosition` counts wall time, not music. It may run up to a mix block ahead, so things that must come after a line wait a little past it (the riser: half a beat).
+- Climb rules: `ClimbMix` (`lib/services/climb_music.dart`, plain Dart) says what plays at a moment of a climb; tuning in `config.dart` (music section). The game asks for the mix only on events (start, milestone, zone, the last stretch, rocket on/off, fall, Second Wind, CONTINUE), never per frame. The service moves to whatever mix is current when a bar line comes, so asks inside one bar make one move. Stems only join during a climb; a new climb starts fresh. Bar-line timers and the tape stop's end carry the cue: any other cue (menu, sting, stop) drops them and ends the climb's music (stems stop, speed back to 1, filter open).
+- A fall before the stems started (inside the menu's 400 ms fade) cancels their start; CONTINUE starts them.
+- Cue rules live in `FeedbackService`: a loop asked for while a sting plays waits for it; the same loop asked for again carries on (HOME after the game-over sting doesn't restart the theme); every new cue unmuffles; `stopMusic` cancels what was due. The game only says what happens (`playMusic`, `stopMusic`, `muffleMusic`, `fanfare`, `climbMusic`, `rocketMusic`, `fallMusic`, `secondWindMusic`, `continueMusic`).
+- Each cue peaks at -3 dBFS; the music bus sits at `kMusicLevelDb` (about 6 dB under the reward jingles). The bus level is one product of every reason at once (Music setting, video, other app, pause -6 dB, each `MusicDip`: reward -4 dB, danger -3 dB) in `FeedbackService._syncMusic`: never set the music bus volume from anywhere else. Its low-pass likewise is one rule, `_syncCutoff` (pause, tape stop until the Second Wind loop plays); CONTINUE alone sets it closed first, to open from there.
+- The pause muffle stays on through the 3-2-1: the game opens it on GO, not on RESUME.
 - `fanfare()` plays the rooftop sting only when music can be heard; with Music off or another app playing it falls back to the `new_best` jingle, so a roof is never silent.
 - Other apps' audio: iOS asks `secondaryAudioShouldBeSilencedHint` at every cue and on resume. Android's `isMusicActive` counts the game's own engine too (it always runs), so it is asked once, at launch, and the engine waits for that answer (`preload` and the first cue await it): on Android music silenced by another app at launch stays silent until the next launch.
-- During a rewarded video or in the background (`GameFeedback.inBackground`, set by the game's lifecycle) the music voice is paused, not just silenced, so it carries on where it was; a sting's "menu after" timer keeps its time left. Back in front, other apps are asked before the music goes on.
-- Timers that end something (the duck, a sting's end) are matched by a counter, never by comparing clocks, so a timer that fires early can't leave the music stuck. A loop that failed to start (the engine couldn't) is not "already playing": asking for it again or `wake` tries again.
-- Music runs on the music bus of the feedback service ([[settings-and-sound]]); never play music through another path. The pause filter is a biquad low-pass on the music bus, always on, open at 16 kHz (its maximum).
+- During a rewarded video or in the background (`GameFeedback.inBackground`, set by the game's lifecycle) the music voice and the stems are paused, not just silenced, so they carry on where they were; a sting's "menu after" timer keeps its time left. Back in front, other apps are asked before the music goes on. After a video the bus fades back over 200 ms.
+- Timers that end something (the dips, a sting's end) are matched by a counter, never by comparing clocks, so a timer that fires early can't leave the music stuck. A loop or stems that failed to start (the engine couldn't) are not "already playing": asking again or `wake` tries again.
+- Music runs on the music bus of the feedback service ([[settings-and-sound]]); never play music through another path. The bus low-pass is a biquad, always on, open at 16 kHz (its maximum).
+- With Music off the stems still play, silent (like the menu theme), so turning it on mid-climb carries on in place.

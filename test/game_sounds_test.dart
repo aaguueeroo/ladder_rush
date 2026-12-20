@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
+import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/services/feedback.dart';
 import 'package:parkour_rush/ui/design.dart';
 import 'package:parkour_rush/ui/widgets.dart';
@@ -76,9 +77,12 @@ void main() {
   });
 
   testWidgets('the music follows the game: the menu theme on the menu, '
-      'out on CLIMB!, muffled in pause, the game-over sting after a fall, '
-      'the menu again on the way home; a roof gets the fanfare instead of '
-      'the sting', (tester) async {
+      'the climb music on CLIMB!, muffled in pause until GO, a tape stop '
+      'and the game-over sting after a fall, the menu again on the way '
+      'home; a building\'s milestones and last stretch move the climb '
+      'music, and its roof gets the fanfare instead of the sting', (
+    tester,
+  ) async {
     final feedback = FakeFeedback();
     final progress = fakeProgress();
     final game = await pumpGame(tester, feedback: feedback, progress: progress);
@@ -93,28 +97,85 @@ void main() {
 
     game.startRun(on: endless);
     await emptyWorld(tester, game);
-    expect(feedback.music.last, isNull);
+    expect(feedback.climbMixes, [ClimbMix.zone(0)]);
     game.pauseRun();
     expect(feedback.muffled, isTrue);
     game.resumeRun();
+    // Muffled through the 3-2-1; GO opens it.
+    await advance(tester, game, (kCountdownBeats - 1) * kCountdownBeatTime);
+    expect(feedback.muffled, isTrue);
+    await advance(tester, game, kCountdownBeatTime + 0.05);
+    expect(feedback.sounds, contains(Sfx.go));
     expect(feedback.muffled, isFalse);
-    await advance(tester, game, kCountdownBeats * kCountdownBeatTime + 0.05);
     await crashAt(tester, game, 5);
+    expect(feedback.falls, 1);
     expect(feedback.music.last, Music.gameOver);
     game.goToMenu();
     expect(feedback.music.last, Music.menu);
 
-    // A building climbed to its roof.
+    // Corner House (60 m) from 50 m: past its 75% milestone, then its last
+    // stretch, then the roof.
+    feedback.climbMixes.clear();
+    final cues = feedback.music.length;
     game.startRun(startMeters: 50);
     await emptyWorld(tester, game);
+    expect(feedback.climbMixes, [ClimbMix.building(0, milestones: 3)]);
     await advanceUntil(
       tester,
       game,
       () => game.status.value == GameStatus.gameOver,
     );
+    expect(
+      feedback.climbMixes.last,
+      ClimbMix.building(0, milestones: 3, lastStretch: true),
+    );
+    expect(feedback.climbMixes, hasLength(2));
     expect(feedback.fanfares, 1);
     expect(feedback.sounds, isNot(contains(Sfx.newBest)));
-    expect(feedback.music.last, isNull);
+    expect(feedback.music.skip(cues), isNot(contains(Music.gameOver)));
+  });
+
+  testWidgets('a building climb tells the climb music each milestone, and '
+      'the rocket its layer; a Second Wind gets its loop, and CONTINUE the '
+      'climb music back', (tester) async {
+    final feedback = FakeFeedback();
+    // On Apartment Block (150 m), with a Second Wind to pay for.
+    final progress = fakeProgress(
+      const Progress(tutorialDone: true, coins: 300, buildingsCleared: 1),
+    );
+    await progress.ready;
+    final game = await pumpGame(tester, feedback: feedback, progress: progress);
+    game.startRun(startMeters: 30);
+    await emptyWorld(tester, game);
+    game.invulnerableFor = 600;
+    expect(feedback.climbMixes, [ClimbMix.building(1, milestones: 0)]);
+    for (final m in [40, 80]) {
+      game.distance = m * kUnitsPerMeter;
+      await advance(tester, game, 1 / 60);
+    }
+    expect(feedback.climbMixes, [
+      for (var m = 0; m <= 2; m++) ClimbMix.building(1, milestones: m),
+    ]);
+
+    game.startBoost();
+    expect(feedback.rocket, isTrue);
+    // Its last moment, well before the roof.
+    game.player.boostTime = 1 / 120;
+    await advance(tester, game, 1 / 60);
+    expect(feedback.rocket, isFalse);
+
+    game.invulnerableFor = 0;
+    await blockClimber(tester, game);
+    await advanceUntil(
+      tester,
+      game,
+      () => game.status.value == GameStatus.secondWind,
+    );
+    expect(feedback.falls, 1);
+    expect(feedback.secondWinds, 1);
+    expect(feedback.continues, 0);
+    expect(game.acceptSecondWind(), isTrue);
+    expect(feedback.continues, 1);
   });
 
   group('buttons click the moment a finger lands', () {

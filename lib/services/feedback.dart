@@ -9,6 +9,9 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 
 import '../game/config.dart';
 import '../game/progress.dart';
+import 'climb_music.dart';
+
+export 'climb_music.dart';
 
 /// The mixer's groups, each with its own volume, into one master limiter.
 enum AudioBus { music, sfx, ui }
@@ -45,15 +48,15 @@ enum Sfx {
     gap: kPowerUpWarnGap,
   ),
   closeCall('close_call'),
-  pigeonWarn('pigeon_warn', priority: SfxPriority.danger),
+  pigeonWarn('pigeon_warn', priority: SfxPriority.danger, dip: MusicDip.danger),
 
   /// The pigeon's duck sign pops: duck now.
-  duckNow('duck_now', priority: SfxPriority.danger),
-  potWarn('pot_warn', priority: SfxPriority.danger),
-  gust('gust', priority: SfxPriority.danger),
+  duckNow('duck_now', priority: SfxPriority.danger, dip: MusicDip.danger),
+  potWarn('pot_warn', priority: SfxPriority.danger, dip: MusicDip.danger),
+  gust('gust', priority: SfxPriority.danger, dip: MusicDip.danger),
 
   /// The neon sign lighting: it is deadly now.
-  buzz('buzz', priority: SfxPriority.danger),
+  buzz('buzz', priority: SfxPriority.danger, dip: MusicDip.danger),
   crackle('crackle', priority: SfxPriority.ambience),
   crash('crash', priority: SfxPriority.danger),
 
@@ -62,20 +65,20 @@ enum Sfx {
   countdown('countdown'),
   go('go'),
   secondWindTick('second_wind_tick'),
-  newBest('new_best', jingle: 0, ducks: true),
+  newBest('new_best', jingle: 0, dip: MusicDip.reward),
   zone('zone', jingle: 3),
   milestone('milestone', jingle: 6),
-  mission('mission', jingle: 5, ducks: true),
+  mission('mission', jingle: 5, dip: MusicDip.reward),
 
   /// A perfect fourth above [mission].
-  trophy('trophy', jingle: 4, ducks: true),
-  rankUp('rank_up', bus: AudioBus.ui, jingle: 1, ducks: true),
+  trophy('trophy', jingle: 4, dip: MusicDip.reward),
+  rankUp('rank_up', bus: AudioBus.ui, jingle: 1, dip: MusicDip.reward),
 
   /// The grip drops below 20%.
-  tired('tired', priority: SfxPriority.danger),
+  tired('tired', priority: SfxPriority.danger, dip: MusicDip.danger),
 
   /// Daily reward claimed, rank-up coins, the Supporter Pack.
-  reward('reward', bus: AudioBus.ui, jingle: 2, ducks: true),
+  reward('reward', bus: AudioBus.ui, jingle: 2, dip: MusicDip.reward),
   buy('buy', bus: AudioBus.ui),
   cantAfford('cant_afford', bus: AudioBus.ui),
 
@@ -102,7 +105,7 @@ enum Sfx {
     this.varied = false,
     this.gap = kSameSoundGap,
     this.jingle,
-    this.ducks = false,
+    this.dip,
   });
 
   final String file;
@@ -117,12 +120,23 @@ enum Sfx {
   /// [kJingleGap] apart in this order. Null: plays at once.
   final int? jingle;
 
-  /// A fanfare-like reward: the music dips under it ([kDuckDb]).
-  final bool ducks;
+  /// The music dips under it: a fanfare-like reward, a hazard warning.
+  final MusicDip? dip;
 
   /// Its files: one, or [kSfxVariants] for a [varied] sound.
   List<String> get files =>
       varied ? [for (var i = 0; i < kSfxVariants; i++) '${file}_$i'] : [file];
+}
+
+/// Why the music dips under a sound effect, and by how much: in over
+/// [kDuckAttack] as it starts, back up over [kDuckRelease] once it ends.
+enum MusicDip {
+  reward(kDuckDb),
+  danger(kDangerDipDb);
+
+  const MusicDip(this.db);
+
+  final double db;
 }
 
 /// Sound effects that loop while something lasts, on the sfx bus.
@@ -183,9 +197,6 @@ class PlatformOtherAudio implements OtherAudio {
 /// The one coin file, pitched up the chain at play time.
 const coinSoundFile = 'coin';
 
-/// The playback speed that raises a sound by [semitones].
-double semitonePitch(int semitones) => math.pow(2, semitones / 12).toDouble();
-
 /// Light: coin (throttled), swipe, milestone. Medium: power-up, zone,
 /// mission. Heavy: crash, shield break.
 enum HapticLevel { light, medium, heavy }
@@ -229,6 +240,26 @@ abstract class GameFeedback {
   /// where music can't be heard.
   void fanfare();
 
+  /// The climb music at [mix]. Not playing yet: it starts in place of what
+  /// plays, once that has faded out over [kClimbFadeOut]. Playing: stems
+  /// join, the drums open and the speed glides from the next bar line, over
+  /// a bar; the last stretch's riser waits for the next phrase. Any other
+  /// cue ends it.
+  void climbMusic(ClimbMix mix);
+
+  /// The rocket boost: its layer fades in over a beat, out over a bar.
+  void rocketMusic(bool on);
+
+  /// The fall: the climb music's tape stop, then it holds where it is.
+  void fallMusic();
+
+  /// The Second Wind dialog: its tension loop, at the climb's speed.
+  void secondWindMusic();
+
+  /// CONTINUE after a fall: the climb music goes on where it stopped, its
+  /// low-pass opening over [kContinueOpenTime].
+  void continueMusic();
+
   /// Loads every sound. Called after the first frame; nothing waits on it.
   Future<void> preload();
 
@@ -270,21 +301,46 @@ abstract class SoundPlayer {
   void stopSfxLoop(String file);
 
   /// Plays [file] (in `assets/music/`) on the music bus, once or looping,
-  /// replacing what plays there. Completes with its length in seconds once
-  /// it starts; 0 when it can't play or a newer call replaced it.
+  /// replacing the cue that plays there (not the stems). Completes with its
+  /// length in seconds once it starts; 0 when it can't play or a newer call
+  /// replaced it.
   Future<double> playMusic(
     String file, {
     required bool loop,
     Duration fade = Duration.zero,
   });
 
+  /// Stops the cue [playMusic] started.
   void stopMusic({Duration fade = Duration.zero});
+
+  /// Starts every [Stem] on the music bus at once, looping and locked to
+  /// the same sample, at [volumes] (by [Stem.index]), the drums low-passed
+  /// at [drumsHz], replacing the stems that play. True once they play.
+  Future<bool> playStems(List<double> volumes, {required double drumsHz});
+
+  void stopStems({Duration fade = Duration.zero});
+
+  /// Where the stems are in their loop, in seconds of music (speed 1);
+  /// null when they don't play.
+  double? stemsPosition();
+
+  void fadeStem(Stem stem, double volume, Duration fade);
+
+  /// The drums' low-pass cutoff, as heard (whatever the speed).
+  void setDrumsCutoff(double hz, {Duration fade = Duration.zero});
+
+  /// Holds the stems where they are (the fall), or lets them go on.
+  void holdStems(bool held);
+
+  /// The music bus's playback speed (tempo and key), gliding there over
+  /// [fade].
+  void setMusicSpeed(double speed, {Duration fade = Duration.zero});
 
   /// Holds the music where it is (a video), or lets it go on.
   void pauseMusic(bool paused);
 
-  /// The music bus's low-pass cutoff, gliding there over [fade]; at
-  /// [kMusicOpenHz] it is open.
+  /// The music bus's low-pass cutoff as heard (whatever the speed),
+  /// gliding there over [fade]; at [kMusicOpenHz] it is open.
   void setMusicCutoff(double hz, {Duration fade = Duration.zero});
 
   void setBusVolume(
@@ -530,10 +586,39 @@ class FeedbackService implements GameFeedback {
   int _cue = 0;
   bool _muffled = false;
 
-  /// A reward jingle holds the music down until then.
-  bool _ducked = false;
-  double _duckUntil = double.negativeInfinity;
-  int _duckTimer = 0;
+  /// Per [MusicDip], by index: whether it holds the music down, until
+  /// when, and its timer (only the latest one lets the music up).
+  final _dipped = List.filled(MusicDip.values.length, false);
+  final _dipUntil = List.filled(
+    MusicDip.values.length,
+    double.negativeInfinity,
+  );
+  final _dipTimer = List.filled(MusicDip.values.length, 0);
+
+  /// The music bus's low-pass as last set.
+  double _cutoff = kMusicOpenHz;
+
+  /// The climb music's mix while a climb's music plays or is due; null
+  /// otherwise.
+  ClimbMix? _climb;
+
+  /// The stems play (they started), and they failed to start (waking
+  /// tries again).
+  bool _stemsOn = false;
+  bool _stemsFailed = false;
+
+  /// Per [Stem], by index: its volume as last set.
+  final _stemVolume = List.filled(Stem.values.length, 0.0);
+  double _drumsHz = kDrumsMuffledHz;
+
+  /// The music bus's speed as last set (the climb's, outside a tape stop).
+  double _speed = 1;
+  bool _rocket = false;
+  _Riser _riser = _Riser.waiting;
+  _Fall _fall = _Fall.none;
+
+  /// The Second Wind loop plays.
+  bool _secondWind = false;
 
   /// The Sound effects setting as last seen.
   late bool _sfxSetting;
@@ -548,7 +633,8 @@ class FeedbackService implements GameFeedback {
     if (value == _muted) return;
     _muted = value;
     _syncHold();
-    _syncMusic(fade: Duration.zero);
+    // Off at once for the video, back gently after it.
+    _syncMusic(fade: value ? Duration.zero : kVideoFadeBack);
     if (value) _stopLoops();
   }
 
@@ -611,10 +697,10 @@ class FeedbackService implements GameFeedback {
 
   /// Sets the music bus to what every reason asks of it together.
   void _syncMusic({Duration fade = kMusicToggleFade}) {
-    final db =
-        kMusicLevelDb +
-        (_muffled ? kPauseMuffleDb : 0) +
-        (_ducked ? kDuckDb : 0);
+    var db = kMusicLevelDb + (_muffled ? kPauseMuffleDb : 0);
+    for (final d in MusicDip.values) {
+      if (_dipped[d.index]) db += d.db;
+    }
     final level = _musicHeard ? _decibels(db) : 0.0;
     if (level == _musicLevel) return;
     _musicLevel = level;
@@ -672,6 +758,7 @@ class FeedbackService implements GameFeedback {
     if (_loopFailed && !_stingOn) {
       if (_loop case final loop?) await _playLoop(loop, kMenuFadeIn);
     }
+    if (_stemsFailed) await _startStems(_cue);
   }
 
   @override
@@ -723,22 +810,23 @@ class FeedbackService implements GameFeedback {
     if (!_voices.admit(sound.priority, now, length)) return;
     _startedAt[slot] = now;
     _sounds.play(file, bus: sound.bus, pitch: pitch, volume: volume, pan: pan);
-    if (sound.ducks) _duck(now + length);
+    if (sound.dip case final dip?) _dip(dip, now + length);
   }
 
-  /// The music dips until [until], then comes back up. Only the timer of
-  /// the jingle that ends last lets it up, whenever it fires.
-  void _duck(double until) {
-    if (until <= _duckUntil) return;
-    _duckUntil = until;
-    if (!_ducked) {
-      _ducked = true;
+  /// The music dips for [dip] until [until], then comes back up. Only the
+  /// timer of the sound that ends last lets it up, whenever it fires.
+  void _dip(MusicDip dip, double until) {
+    final i = dip.index;
+    if (until <= _dipUntil[i]) return;
+    _dipUntil[i] = until;
+    if (!_dipped[i]) {
+      _dipped[i] = true;
       _syncMusic(fade: kDuckAttack);
     }
-    final timer = ++_duckTimer;
+    final timer = ++_dipTimer[i];
     _schedule(until - _clock(), () {
-      if (timer != _duckTimer) return;
-      _ducked = false;
+      if (timer != _dipTimer[i]) return;
+      _dipped[i] = false;
       _syncMusic(fade: kDuckRelease);
     });
   }
@@ -837,10 +925,12 @@ class FeedbackService implements GameFeedback {
     });
   }
 
-  /// A cue change: every cue starts open, and other apps are asked again.
+  /// A cue change: every cue starts open, the climb's music ends, and
+  /// other apps are asked again.
   int _newCue() {
     if (_muffled) muffleMusic(false);
     _endStingTimer();
+    _endClimb();
     unawaited(_checkOtherAudio());
     return ++_cue;
   }
@@ -855,6 +945,7 @@ class FeedbackService implements GameFeedback {
   void stopMusic({Duration fade = Duration.zero}) {
     _cue++;
     _endStingTimer();
+    _endClimb(fade: fade);
     _loop = null;
     _loopFailed = false;
     _stingOn = false;
@@ -865,11 +956,22 @@ class FeedbackService implements GameFeedback {
   void muffleMusic(bool on) {
     if (on == _muffled) return;
     _muffled = on;
-    _sounds.setMusicCutoff(
-      on ? kPauseMuffleHz : kMusicOpenHz,
-      fade: kPauseMuffleTime,
-    );
+    _syncCutoff(kPauseMuffleTime);
     _syncMusic(fade: kPauseMuffleTime);
+  }
+
+  /// Sets the music bus's low-pass to what every reason asks of it: the
+  /// pause, or the fall's tape stop (until the Second Wind loop plays).
+  void _syncCutoff(Duration fade) {
+    final closed = _muffled || _fall != _Fall.none && !_secondWind;
+    final hz = _muffled
+        ? kPauseMuffleHz
+        : closed
+        ? kTapeStopHz
+        : kMusicOpenHz;
+    if (hz == _cutoff) return;
+    _cutoff = hz;
+    _sounds.setMusicCutoff(hz, fade: fade);
   }
 
   @override
@@ -880,7 +982,219 @@ class FeedbackService implements GameFeedback {
       play(Sfx.newBest);
     }
   }
+
+  // ------------------------------------------------------ climb music
+
+  /// A bar and a beat of the climb music at its speed, in seconds.
+  double get _bar => kClimbBarSeconds / _speed;
+  double get _beat => _bar / 4;
+
+  static Duration _seconds(double s) =>
+      Duration(microseconds: (s * Duration.microsecondsPerSecond).round());
+
+  static double _inSeconds(Duration d) =>
+      d.inMicroseconds / Duration.microsecondsPerSecond;
+
+  @override
+  void climbMusic(ClimbMix mix) {
+    if (_climb != null) {
+      if (mix == _climb) return;
+      _climb = mix;
+      if (!_stemsOn) return; // Starting: the start takes this mix.
+      _atNext(kClimbBarSeconds, _applyMix);
+      if (mix.lastStretch) _queueRiser();
+      return;
+    }
+    final cue = _newCue();
+    _climb = mix;
+    _loop = null;
+    _loopFailed = false;
+    _stingOn = false;
+    _sounds.stopMusic(fade: kClimbFadeOut);
+    _schedule(_inSeconds(kClimbFadeOut), () {
+      if (cue == _cue) unawaited(_startStems(cue));
+    });
+  }
+
+  /// Starts the stems at the mix asked for, unless a fall came first (then
+  /// CONTINUE starts them).
+  Future<void> _startStems(int cue) async {
+    final mix = _climb;
+    if (mix == null || _fall != _Fall.none) return;
+    _stemsFailed = false;
+    await _otherAudioKnown;
+    if (cue != _cue) return;
+    for (final s in Stem.values) {
+      _stemVolume[s.index] = _heard(s, mix) ? 1 : 0;
+    }
+    _drumsHz = mix.drumsHz;
+    _setSpeed(mix.speed);
+    final ok = await _sounds.playStems(List.of(_stemVolume), drumsHz: _drumsHz);
+    if (cue != _cue) return;
+    _stemsOn = ok;
+    _stemsFailed = !ok;
+    if (!ok) return;
+    // A fall while they started: they wait for CONTINUE.
+    if (_fall != _Fall.none) _sounds.holdStems(true);
+    // Moved on while they started.
+    if (_climb != mix) _applyMix();
+    if (_climb!.lastStretch) _queueRiser();
+  }
+
+  /// Whether [stem] plays at full volume now: the mix's, and the rocket.
+  bool _heard(Stem stem, ClimbMix mix) =>
+      stem == Stem.rocket ? _rocket : mix.hears(stem);
+
+  void _setSpeed(double speed, {Duration fade = Duration.zero}) {
+    if (speed == _speed) return;
+    _speed = speed;
+    _sounds.setMusicSpeed(speed, fade: fade);
+  }
+
+  void _fadeStem(Stem stem, double volume, double seconds) {
+    if (_stemVolume[stem.index] == volume) return;
+    _stemVolume[stem.index] = volume;
+    _sounds.fadeStem(stem, volume, _seconds(seconds));
+  }
+
+  /// Runs [then] on the stems' next line every [every] seconds of music
+  /// (a bar, a phrase), after [late] seconds more; at once when there is
+  /// no position. Dropped if the cue changes meanwhile.
+  void _atNext(double every, void Function() then, {double late = 0}) {
+    final position = _sounds.stemsPosition();
+    if (position == null) return then();
+    final cue = _cue;
+    final wait = toNextLine(position, every) / _speed + late;
+    _schedule(wait, () {
+      if (cue == _cue) then();
+    });
+  }
+
+  /// Moves the stems to the mix asked for now, over a bar: whatever mix
+  /// was asked for while waiting for the bar line.
+  void _applyMix() {
+    final mix = _climb;
+    if (mix == null || !_stemsOn) return;
+    final bar = _bar;
+    for (final s in Stem.values) {
+      if (s == Stem.rocket || s == Stem.riser) continue;
+      _fadeStem(s, mix.hears(s) ? 1 : 0, bar);
+    }
+    if (mix.drumsHz != _drumsHz) {
+      _drumsHz = mix.drumsHz;
+      _sounds.setDrumsCutoff(_drumsHz, fade: _seconds(bar));
+    }
+    _setSpeed(mix.speed, fade: _seconds(bar));
+  }
+
+  /// The riser plays its phrase once: from the next phrase line to the one
+  /// after. Its first beat is silent, so it comes in and goes out half a
+  /// beat after the lines, wherever the timers land.
+  void _queueRiser() {
+    if (_riser != _Riser.waiting || !_stemsOn) return;
+    _riser = _Riser.due;
+    const phrase = kClimbBarSeconds * kClimbPhraseBars;
+    final settle = _beat / 2;
+    _atNext(phrase, late: settle, () {
+      _riser = _Riser.played;
+      _fadeStem(Stem.riser, 1, settle / 2);
+      _atNext(phrase, late: settle, () => _fadeStem(Stem.riser, 0, settle / 2));
+    });
+  }
+
+  @override
+  void rocketMusic(bool on) {
+    if (on == _rocket) return;
+    _rocket = on;
+    if (!_stemsOn) return;
+    _fadeStem(
+      Stem.rocket,
+      on ? 1 : 0,
+      on ? _beat * kRocketMusicInBeats : _bar * kRocketMusicOutBars,
+    );
+  }
+
+  @override
+  void fallMusic() {
+    if (_climb == null || _fall != _Fall.none) return;
+    _fall = _Fall.slowing;
+    if (!_stemsOn) return;
+    final climbSpeed = _speed;
+    _sounds.setMusicSpeed(climbSpeed * kTapeStopSpeed, fade: kTapeStopTime);
+    _syncCutoff(kTapeStopTime);
+    final cue = _cue;
+    _schedule(_inSeconds(kTapeStopTime), () {
+      if (cue == _cue) _endTapeStop();
+    });
+  }
+
+  /// The tape has stopped: the stems hold where they are, and the bus is
+  /// back at the climb's speed for what plays next.
+  void _endTapeStop() {
+    if (_fall != _Fall.slowing) return;
+    _fall = _Fall.stopped;
+    if (!_stemsOn) return;
+    _sounds
+      ..holdStems(true)
+      ..setMusicSpeed(_speed);
+  }
+
+  @override
+  void secondWindMusic() {
+    if (_climb == null || _fall == _Fall.none || _secondWind) return;
+    _endTapeStop();
+    _secondWind = true;
+    _syncCutoff(Duration.zero);
+    final cue = _cue;
+    unawaited(() async {
+      await _otherAudioKnown;
+      if (cue != _cue || !_secondWind) return;
+      await _sounds.playMusic(secondWindMusicFile, loop: true);
+    }());
+  }
+
+  @override
+  void continueMusic() {
+    if (_climb == null || _fall == _Fall.none) return;
+    _endTapeStop();
+    if (_secondWind) {
+      _secondWind = false;
+      _sounds.stopMusic();
+    }
+    _fall = _Fall.none;
+    if (!_stemsOn) {
+      _syncCutoff(Duration.zero);
+      unawaited(_startStems(_cue));
+      return;
+    }
+    // From closed, where the tape stopped, opening as the stems go on.
+    _sounds.setMusicCutoff(kTapeStopHz);
+    _cutoff = kTapeStopHz;
+    _sounds.holdStems(false);
+    _syncCutoff(kContinueOpenTime);
+  }
+
+  /// The climb's music ends: its stems stop and the bus goes back to its
+  /// speed and filter for the next cue.
+  void _endClimb({Duration fade = Duration.zero}) {
+    if (_climb == null) return;
+    _climb = null;
+    if (_stemsOn) _sounds.stopStems(fade: fade);
+    if (_secondWind) _sounds.stopMusic(fade: fade);
+    _stemsOn = _stemsFailed = _secondWind = _rocket = false;
+    _riser = _Riser.waiting;
+    _fall = _Fall.none;
+    _stemVolume.fillRange(0, _stemVolume.length, 0);
+    _setSpeed(1);
+    _syncCutoff(Duration.zero);
+  }
 }
+
+/// The last stretch's riser: not yet, waiting for its phrase, played.
+enum _Riser { waiting, due, played }
+
+/// The fall's tape stop: none, slowing down, stopped (held).
+enum _Fall { none, slowing, stopped }
 
 /// flutter_soloud, with one bus per [AudioBus] into a master limiter, in an
 /// ambient audio session: the iOS silent switch mutes the game and other
@@ -904,9 +1218,9 @@ class SoLoudSounds implements SoundPlayer {
   /// How often a play may retry a start that failed.
   static const _playRetryGap = 1.0;
 
-  /// Voices the engine mixes at once: the buses, the music, the loops and
-  /// [kSfxVoices] effects, with room to spare.
-  static const _maxVoices = 24;
+  /// Voices the engine mixes at once: the buses, the music, the climb's
+  /// stems, the loops and [kSfxVoices] effects, with room to spare.
+  static const _maxVoices = 32;
 
   /// Sound effect loops fade in and out over this, so they never click.
   static const _sfxLoopFade = Duration(milliseconds: 60);
@@ -943,6 +1257,28 @@ class SoLoudSounds implements SoundPlayer {
   int _musicRequest = 0;
   bool _musicPaused = false;
   double _musicCutoff = kMusicOpenHz;
+
+  /// The music bus's speed (see [_busCutoff] and [_drumsCutoffAtSpeed]).
+  double _musicSpeed = 1;
+
+  /// The stems: their sources (kept, as the music's), their voices by
+  /// [Stem.index] in one voice group, as set.
+  final _stemSources = <Stem, AudioSource>{};
+  List<SoundHandle>? _stems;
+  SoundHandle? _stemGroup;
+  final _stemVolumes = List.filled(Stem.values.length, 0.0);
+  double _drumsCutoff = kMusicOpenHz;
+  bool _drumsFilterOn = false;
+  int _stemsRequest = 0;
+  bool _stemsHeld = false;
+  bool _stemsPaused = false;
+
+  /// The stems' loop length, and the music bus's position (in seconds of
+  /// music, which its speed paces) when their loop was at 0; while they are
+  /// paused, where they stopped.
+  double _stemsLength = 1;
+  double _stemsAnchor = 0;
+  double _stemsStoppedAt = 0;
   final _clock = Stopwatch()..start();
   final _playRetry = Throttle(_playRetryGap);
 
@@ -982,7 +1318,7 @@ class SoLoudSounds implements SoundPlayer {
         final filter = _buses[AudioBus.music]!.filters.biquadFilter..activate();
         filter.type().value = 0; // low-pass
         filter.resonance().value = _musicFilterQ;
-        filter.frequency().value = _musicCutoff;
+        filter.frequency().value = _busCutoff(_musicCutoff);
         _musicFilterOn = true;
       }
     } catch (e) {
@@ -1010,6 +1346,9 @@ class SoLoudSounds implements SoundPlayer {
     _soloud
       ..setProtectVoice(handle, true)
       ..setInaudibleBehavior(handle, true, false);
+    if (which == AudioBus.music) {
+      _soloud.setRelativePlaySpeed(handle, _musicSpeed);
+    }
     _busesRunning = false;
   }
 
@@ -1232,6 +1571,7 @@ class SoLoudSounds implements SoundPlayer {
   @override
   void pauseMusic(bool paused) {
     _musicPaused = paused;
+    _syncStemsPause();
     final handle = _playing?.handle;
     if (handle == null || !_soloud.getIsValidVoiceHandle(handle)) return;
     try {
@@ -1244,17 +1584,240 @@ class SoLoudSounds implements SoundPlayer {
   @override
   void setMusicCutoff(double hz, {Duration fade = Duration.zero}) {
     _musicCutoff = hz;
+    _applyMusicCutoff(fade);
+  }
+
+  void _applyMusicCutoff(Duration fade) {
     if (!_musicFilterOn) return;
     try {
       final frequency = _buses[AudioBus.music]!.filters.biquadFilter
           .frequency();
+      final value = _busCutoff(_musicCutoff);
       if (fade == Duration.zero) {
-        frequency.value = hz;
+        frequency.value = value;
       } else {
-        frequency.fadeFilterParameter(to: hz, time: fade);
+        frequency.fadeFilterParameter(to: value, time: fade);
       }
     } catch (e) {
       _log('filtering the music', e);
+    }
+  }
+
+  /// The cutoff to set for [hz] to be heard at the music's speed.
+  /// A voice's filter runs at the voice's rate times its speed, so the
+  /// bus's own low-pass is heard where it is set, whatever the speed; but
+  /// slowed down, a cutoff near the top would pass that rate's Nyquist
+  /// (the filter blows up): it opens to [kMusicOpenHz] times the speed.
+  double _busCutoff(double hz) =>
+      hz.clamp(_minCutoff, kMusicOpenHz * math.min(1, _musicSpeed));
+
+  /// The drums play at speed 1 inside the bus, which then speeds them up
+  /// with their filter's cutoff: it is set divided by the bus's speed.
+  double _drumsCutoffAtSpeed(double hz) =>
+      (hz / _musicSpeed).clamp(_minCutoff, kMusicOpenHz);
+
+  /// The biquad's lowest cutoff.
+  static const _minCutoff = 10.0;
+
+  @override
+  void setMusicSpeed(double speed, {Duration fade = Duration.zero}) {
+    _musicSpeed = speed;
+    final handle = _buses[AudioBus.music]?.soundHandle;
+    if (handle == null) return;
+    try {
+      if (fade == Duration.zero) {
+        _soloud.setRelativePlaySpeed(handle, speed);
+      } else {
+        _soloud.fadeRelativePlaySpeed(handle, speed, fade);
+      }
+    } catch (e) {
+      _log('pacing the music', e);
+    }
+    _applyMusicCutoff(fade);
+    _applyDrumsCutoff(fade);
+  }
+
+  // ------------------------------------------------------------ stems
+
+  /// The stems are children of the music bus, so its speed paces them all
+  /// as one voice: they stay on the same sample through every glide. They
+  /// start paused, in one voice group, and the group unpauses them in one
+  /// step of the mixer. A silent stem keeps playing (ticking) in step.
+  @override
+  Future<bool> playStems(
+    List<double> volumes, {
+    required double drumsHz,
+  }) async {
+    final request = ++_stemsRequest;
+    _endStems(Duration.zero);
+    if (!await _startup.run()) return false;
+    try {
+      for (final stem in Stem.values) {
+        _stemSources[stem] ??= await _soloud.loadAsset(
+          '$_musicDir/${stem.file}.ogg',
+          mode: LoadMode.disk,
+        );
+      }
+      final drums = _stemSources[Stem.drums]!;
+      if (!_drumsFilterOn) {
+        // A source's filter must be on before its voices start.
+        drums.filters.biquadFilter.activate();
+        _drumsFilterOn = true;
+      }
+      final busId = _buses[AudioBus.music]?.busId;
+      if (request != _stemsRequest || busId == null) return false;
+      final handles = <SoundHandle>[];
+      for (final stem in Stem.values) {
+        final handle = _soloud.play(
+          _stemSources[stem]!,
+          busId: busId,
+          looping: true,
+          volume: volumes[stem.index],
+          paused: true,
+        );
+        handles.add(handle);
+        _soloud
+          ..setProtectVoice(handle, true)
+          ..setInaudibleBehavior(handle, true, false);
+      }
+      final filter = drums.filters.biquadFilter;
+      final drumsHandle = handles[Stem.drums.index];
+      filter.type(soundHandle: drumsHandle).value = 0; // low-pass
+      filter.resonance(soundHandle: drumsHandle).value = _musicFilterQ;
+      final group = _soloud.createVoiceGroup();
+      _soloud.addVoicesToGroup(group, handles);
+      _stems = handles;
+      _stemGroup = group;
+      _stemVolumes.setAll(0, volumes);
+      _drumsCutoff = drumsHz;
+      _applyDrumsCutoff(Duration.zero);
+      _stemsLength =
+          _soloud.getLength(drums).inMicroseconds /
+          Duration.microsecondsPerSecond;
+      _stemsHeld = false;
+      _stemsPaused = true;
+      _stemsStoppedAt = 0;
+      _syncStemsPause();
+      return true;
+    } catch (e) {
+      _log('playing the stems', e);
+      _endStems(Duration.zero);
+      return false;
+    }
+  }
+
+  @override
+  void stopStems({Duration fade = Duration.zero}) {
+    _stemsRequest++;
+    _endStems(fade);
+  }
+
+  void _endStems(Duration fade) {
+    final stems = _stems;
+    final group = _stemGroup;
+    _stems = null;
+    _stemGroup = null;
+    if (stems == null || group == null) return;
+    final time = fade < _musicCutFade ? _musicCutFade : fade;
+    try {
+      if (_stemsPaused) {
+        // A paused voice would hold its fade: they end now instead.
+        unawaited(_soloud.stop(group).catchError((_) {}));
+      } else {
+        _soloud
+          ..fadeVolume(group, 0, time)
+          ..scheduleStop(group, time);
+      }
+      _soloud.destroyVoiceGroup(group);
+    } catch (e) {
+      _log('stopping the stems', e);
+    }
+  }
+
+  /// The music bus's place, in seconds of music.
+  double get _busPosition {
+    final handle = _buses[AudioBus.music]?.soundHandle;
+    if (handle == null) return 0;
+    return _soloud.getPosition(handle).inMicroseconds /
+        Duration.microsecondsPerSecond;
+  }
+
+  @override
+  double? stemsPosition() {
+    if (_stems == null) return null;
+    if (_stemsPaused) return _stemsStoppedAt;
+    try {
+      return (_busPosition - _stemsAnchor) % _stemsLength;
+    } catch (e) {
+      _log('placing the stems', e);
+      return null;
+    }
+  }
+
+  @override
+  void fadeStem(Stem stem, double volume, Duration fade) {
+    _stemVolumes[stem.index] = volume;
+    final handle = _stems?[stem.index];
+    if (handle == null) return;
+    try {
+      if (fade == Duration.zero) {
+        _soloud.setVolume(handle, volume);
+      } else {
+        _soloud.fadeVolume(handle, volume, fade);
+      }
+    } catch (e) {
+      _log('fading ${stem.file}', e);
+    }
+  }
+
+  @override
+  void setDrumsCutoff(double hz, {Duration fade = Duration.zero}) {
+    _drumsCutoff = hz;
+    _applyDrumsCutoff(fade);
+  }
+
+  void _applyDrumsCutoff(Duration fade) {
+    final handle = _stems?[Stem.drums.index];
+    final drums = _stemSources[Stem.drums];
+    if (handle == null || drums == null) return;
+    try {
+      final frequency = drums.filters.biquadFilter.frequency(
+        soundHandle: handle,
+      );
+      final value = _drumsCutoffAtSpeed(_drumsCutoff);
+      if (fade == Duration.zero) {
+        frequency.value = value;
+      } else {
+        frequency.fadeFilterParameter(to: value, time: fade);
+      }
+    } catch (e) {
+      _log('filtering the drums', e);
+    }
+  }
+
+  @override
+  void holdStems(bool held) {
+    _stemsHeld = held;
+    _syncStemsPause();
+  }
+
+  /// The stems pause while held (the fall) or while the music is (a
+  /// video), all in one step; their place is kept across.
+  void _syncStemsPause() {
+    final group = _stemGroup;
+    final paused = _stemsHeld || _musicPaused;
+    if (group == null || paused == _stemsPaused) return;
+    try {
+      if (paused) {
+        _stemsStoppedAt = stemsPosition() ?? 0;
+        _soloud.setPause(group, true);
+      } else {
+        _soloud.setPause(group, false);
+        _stemsAnchor = _busPosition - _stemsStoppedAt;
+      }
+      _stemsPaused = paused;
+    } catch (e) {
+      _log('pausing the stems', e);
     }
   }
 
@@ -1300,7 +1863,13 @@ class SoLoudSounds implements SoundPlayer {
   /// music that was playing.
   Future<void> _restart() async {
     final music = _playing;
+    final stems = _stems != null;
+    final held = _stemsHeld;
     _playing = null;
+    _stems = null;
+    _stemGroup = null;
+    _stemSources.clear();
+    _drumsFilterOn = false;
     _sources.clear();
     _lengths.clear();
     _sfxLoops.clear();
@@ -1313,6 +1882,11 @@ class SoLoudSounds implements SoundPlayer {
     // A sting that was cut short isn't played again.
     if (music != null && music.loop) {
       await playMusic(music.file, loop: true);
+    }
+    // The climb goes on from its loop's start.
+    if (stems &&
+        await playStems(List.of(_stemVolumes), drumsHz: _drumsCutoff)) {
+      holdStems(held);
     }
   }
 }

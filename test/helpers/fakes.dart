@@ -45,6 +45,15 @@ class FakeFeedback implements GameFeedback {
   bool muffled = false;
   int fanfares = 0;
 
+  /// Every climb mix asked for, in order.
+  final climbMixes = <ClimbMix>[];
+
+  /// The rocket layer as last asked for.
+  bool rocket = false;
+  int falls = 0;
+  int secondWinds = 0;
+  int continues = 0;
+
   @override
   void play(Sfx sound, {double pitch = 1, double volume = 1, double pan = 0}) =>
       sounds.add(sound);
@@ -74,6 +83,21 @@ class FakeFeedback implements GameFeedback {
 
   @override
   void fanfare() => fanfares++;
+
+  @override
+  void climbMusic(ClimbMix mix) => climbMixes.add(mix);
+
+  @override
+  void rocketMusic(bool on) => rocket = on;
+
+  @override
+  void fallMusic() => falls++;
+
+  @override
+  void secondWindMusic() => secondWinds++;
+
+  @override
+  void continueMusic() => continues++;
 
   @override
   Future<void> preload() async {}
@@ -162,15 +186,82 @@ class FakeSoundPlayer implements SoundPlayer {
   void pauseMusic(bool paused) => musicPaused = paused;
 
   @override
-  void setMusicCutoff(double hz, {Duration fade = Duration.zero}) =>
-      musicCutoff = hz;
+  void setMusicCutoff(double hz, {Duration fade = Duration.zero}) {
+    musicCutoff = hz;
+    musicCutoffs.add((hz: hz, fade: fade));
+  }
+
+  /// Every cutoff the music bus was sent.
+  final musicCutoffs = <({double hz, Duration fade})>[];
+
+  /// The stems' volumes while they play (by [Stem.index]); null otherwise.
+  List<double>? stems;
+  int stemStarts = 0;
+
+  /// [playStems] fails while set: the engine couldn't.
+  bool stemsFail = false;
+
+  /// Where [stemsPosition] says the stems are while they play.
+  double stemsAt = 0;
+  bool stemsHeld = false;
+  double drumsCutoff = kMusicOpenHz;
+  final stemFades = <({Stem stem, double volume, Duration fade})>[];
+  final drumsCutoffs = <({double hz, Duration fade})>[];
+
+  /// Every speed the music bus was sent, and the last.
+  final speeds = <({double speed, Duration fade})>[];
+  double get speed => speeds.isEmpty ? 1 : speeds.last.speed;
+
+  @override
+  Future<bool> playStems(
+    List<double> volumes, {
+    required double drumsHz,
+  }) async {
+    stemStarts++;
+    if (stemsFail) return false;
+    stems = List.of(volumes);
+    drumsCutoff = drumsHz;
+    stemsHeld = false;
+    return true;
+  }
+
+  @override
+  void stopStems({Duration fade = Duration.zero}) => stems = null;
+
+  @override
+  double? stemsPosition() => stems == null ? null : stemsAt;
+
+  @override
+  void fadeStem(Stem stem, double volume, Duration fade) {
+    stems?[stem.index] = volume;
+    stemFades.add((stem: stem, volume: volume, fade: fade));
+  }
+
+  @override
+  void setDrumsCutoff(double hz, {Duration fade = Duration.zero}) {
+    drumsCutoff = hz;
+    drumsCutoffs.add((hz: hz, fade: fade));
+  }
+
+  @override
+  void holdStems(bool held) => stemsHeld = held;
+
+  @override
+  void setMusicSpeed(double speed, {Duration fade = Duration.zero}) =>
+      speeds.add((speed: speed, fade: fade));
 
   @override
   void setBusVolume(
     AudioBus bus,
     double volume, {
     Duration fade = Duration.zero,
-  }) => busVolumes[bus] = volume;
+  }) {
+    busVolumes[bus] = volume;
+    busFades[bus] = fade;
+  }
+
+  /// The fade each bus's volume was last set with.
+  final busFades = <AudioBus, Duration>{};
 
   @override
   Future<void> wake() async {}
