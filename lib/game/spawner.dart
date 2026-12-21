@@ -136,8 +136,8 @@ SpawnKind spawnKindOf(ZoneHazard h) => switch (h) {
 ///  * rows are spaced so that switching two columns is always possible;
 ///  * pot throwers and pigeons get a row of their own;
 ///  * coins never overlap a blocker;
-///  * zone hazards come only from their zone's start (or, on a building,
-///    from its rule), on a row of their own; after a gust the next row is
+///  * zone hazards come only from their zone's start (on a building, the
+///    height on it), on a row of their own; after a gust the next row is
 ///    three floors up, so its push never meets a hazard;
 ///  * on a building nothing is placed above the roof, and the last
 ///    [kRoofCalmFloors] floors below it stay calm;
@@ -399,7 +399,7 @@ class Spawner {
     final gapRowChance = d < 0.05 ? 0.0 : 0.10 + 0.08 * d;
     // Never on the endless building: its layouts stay what they were.
     final longest = course.longestGapAt(rowH / kUnitsPerMeter);
-    final longGapChance = longest > 1 ? 0.10 + 0.06 * d : 0.0;
+    final longGapChance = longest > 1 ? 0.05 + 0.03 * d : 0.0;
 
     if (roll < potChance) {
       final lane = _rng.nextInt(kLaneCount);

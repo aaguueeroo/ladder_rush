@@ -7,6 +7,7 @@ import 'package:parkour_rush/game/config.dart';
 import 'package:parkour_rush/game/course.dart';
 import 'package:parkour_rush/game/fall_cause.dart';
 import 'package:parkour_rush/game/missions.dart';
+import 'package:parkour_rush/game/nice_round.dart';
 import 'package:parkour_rush/game/progress.dart';
 import 'package:parkour_rush/game/skills.dart';
 import 'package:parkour_rush/game/spawner.dart';
@@ -21,14 +22,16 @@ RunRecord _climb(int building, {bool cleared = false}) => RunRecord(
   cleared: cleared,
 );
 
-/// Every gap of [seeds] climbs of [building], with the rows around them.
-List<List<SpawnEvent>> _layouts(int building, {int seeds = 40}) => [
-  for (var seed = 0; seed < seeds; seed++)
-    (Spawner(random: math.Random(seed))..reset(
-          course: BuildingCourse(kStage1.buildings[building], index: building),
-        ))
-        .generateUpTo(kStage1.buildings[building].roofHeight),
-];
+/// [seeds] climbs of [building] of [stage], every row up to its roof.
+List<List<SpawnEvent>> _layouts(int building, {int stage = 1, int seeds = 40}) {
+  final def = stageOf(stage).buildings[building];
+  return [
+    for (var seed = 0; seed < seeds; seed++)
+      (Spawner(random: math.Random(seed))
+            ..reset(course: BuildingCourse(def, index: building)))
+          .generateUpTo(def.roofHeight),
+  ];
+}
 
 void main() {
   group('prices', () {
@@ -36,7 +39,12 @@ void main() {
       for (var b = 0; b < kStage1.length; b++) {
         for (var k = 0; k < kMaxSkillLevel; k++) {
           final price = skillPrice(k, b)!;
-          expect(price % 5, 0, reason: 'level $k, building $b: $price');
+          // Nice: whole under 10, to 5 under 100, then to 10 and 50.
+          expect(
+            price,
+            niceRound(price.toDouble()),
+            reason: 'level $k, building $b: $price',
+          );
           if (k > 0) expect(price, greaterThan(skillPrice(k - 1, b)!));
           if (b > 0) expect(price, greaterThan(skillPrice(k, b - 1)!));
         }
@@ -60,10 +68,10 @@ void main() {
   });
 
   group('effects', () {
-    test('Stamina: 55% of the roof at level 0 to 150% at 10, linear', () {
+    test('Stamina: 55% of the roof at level 0 to 300% at 10, linear', () {
       expect(gripShareFor(0), closeTo(0.55, 1e-9));
-      expect(gripShareFor(4), closeTo(0.93, 1e-9));
-      expect(gripShareFor(10), closeTo(1.50, 1e-9));
+      expect(gripShareFor(4), closeTo(1.53, 1e-9));
+      expect(gripShareFor(10), closeTo(3.0, 1e-9));
     });
 
     test('Strength: 2 floors at level 3, 3 at 6, 4 at 10; +3% speed', () {
@@ -136,15 +144,35 @@ void main() {
   });
 
   group('long gaps', () {
-    test('as long as each building allows, from the Apartment Block on', () {
-      for (var b = 0; b < kStage1.length; b++) {
-        final lengths = {
-          for (final layout in _layouts(b))
+    test('by height on the building: 2 floors from 150m, 3 from 400m, 4 '
+        'from 900m', () {
+      const from = {2: 150, 3: 400, 4: 900};
+      // Stage 1's buildings, and Stage 2's Sky Palace (1,000m).
+      for (final (stage, b, longest) in [
+        // No bare wall below 100m (the old pace's rule).
+        (1, 0, 0),
+        (1, 1, 1),
+        (1, 2, 2),
+        (1, 3, 3),
+        (1, 4, 3),
+        (2, 4, 4),
+      ]) {
+        final gaps = [
+          for (final layout in _layouts(b, stage: stage))
             for (final e in layout)
-              if (e.kind == SpawnKind.gap) e.floors,
-        };
-        final longest = kStage1LongestGap[b];
-        expect(lengths, {for (var n = 1; n <= longest; n++) n}, reason: '$b');
+              if (e.kind == SpawnKind.gap) e,
+        ];
+        expect(
+          {for (final e in gaps) e.floors},
+          {for (var n = 1; n <= longest; n++) n},
+          reason: 'stage $stage, building $b',
+        );
+        for (final e in gaps.where((e) => e.floors > 1)) {
+          expect(
+            e.height / kUnitsPerMeter,
+            greaterThanOrEqualTo(from[e.floors]!),
+          );
+        }
       }
     });
 

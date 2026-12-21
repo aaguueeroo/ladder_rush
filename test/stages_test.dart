@@ -52,34 +52,6 @@ void main() {
       expect(heights(30), heights(7), reason: 'capped at 2.5 times');
     });
 
-    test('faster: + 0.08 per stage, capped at 1; then 3% top speed per '
-        'stage', () {
-      final s1 = stageOf(1).buildings.first;
-      final s2 = stageOf(2).buildings.first;
-      expect(s2.paceStart, closeTo(s1.paceStart + kStagePaceStep, 1e-9));
-      expect(s2.paceRoof, closeTo(math.min(1, s1.paceRoof + 0.08), 1e-9));
-      final late = stageOf(40).buildings.first;
-      expect(late.paceStart, 1);
-      expect(late.paceRoof, 1);
-      expect(late.speedFactor, greaterThan(1));
-      expect(stageOf(2).buildings.first.speedFactor, 1);
-    });
-
-    test('hazards start one building earlier per stage; space junk from '
-        'Stage 2 on the Grand Hotel and the Sky Palace', () {
-      final s1 = stageOf(1).buildings;
-      final s2 = stageOf(2).buildings;
-      expect(s2[0].hazards, s1[1].hazards);
-      expect(stageOf(3).buildings[0].hazards, s1[2].hazards);
-      expect(s2[0].longestGap, s1[1].longestGap);
-      for (final b in s1) {
-        expect(b.hazards, isNot(contains(BuildingHazard.spaceJunk)));
-      }
-      expect(s2[2].hazards, isNot(contains(BuildingHazard.spaceJunk)));
-      expect(s2[3].hazards, contains(BuildingHazard.spaceJunk));
-      expect(s2[4].hazards, contains(BuildingHazard.spaceJunk));
-    });
-
     test('seasons: Summer once, then Autumn, Winter, Rainy night', () {
       expect(
         [for (var s = 1; s <= 8; s++) Season.of(s)],

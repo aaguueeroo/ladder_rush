@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: needs-review
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 # Climbing run
@@ -14,13 +14,13 @@ The core run: a free runner climbs the face of an infinite building, hand over h
 
 **Controls.** Swipe left/right: leap to the next window column. Swipe up: jump (clears a bare-wall gap). Swipe down: duck (pigeons pass over). Keyboard on simulator: arrows / WASD, Space, P.
 
-**Obstacles** (generation rules in `lib/game/spawner.dart`, tested): shutters, AC units and balconies block one column (never all three in a row); bare wall (a stretch of a column with no windows, nothing to hold: jump over it or switch column, replaces the old missing rungs, same timings and rules); a neighbour leans out, flashes a warning and drops a flower pot down that column; a pigeon glides in at the screen edge and hovers there with a warning, then crosses all three columns at head height. In building climbs from the Apartment Block on, bare wall can also be a long gap of 2–4 floors in one or two columns, which only enough Strength clears ([[building-skills]]); the Weekly Climb keeps 1-floor gaps.
+**Obstacles** (generation rules in `lib/game/spawner.dart`, tested): shutters, AC units and balconies block one column (never all three in a row); bare wall (a stretch of a column with no windows, nothing to hold: jump over it or switch column, replaces the old missing rungs, same timings and rules); a neighbour leans out, flashes a warning and drops a flower pot down that column; a pigeon glides in at the screen edge and hovers there with a warning, then crosses all three columns at head height. In building climbs, bare wall can also be a long gap of 2–4 floors in one or two columns (2 floors from 150 m on the building, 3 from 400 m, 4 from 900 m), which only enough Strength clears ([[building-skills]]); the Weekly Climb keeps 1-floor gaps.
 
 **No ladders.** The building has no ladders: the climber holds the windows themselves. Only the look changes; lanes, timings, hit boxes, the spawner rules and every number in `config.dart` stay as they were (a "lane" in the code is a window column).
 
 **Pickups.** Coins. The rocket charges from coins collected during the run (`coinsForBoost`, 25 at upgrade level 0). Helmet absorbs one hit. Magnet pulls nearby coins. Rocket: fast, invulnerable climbing that smashes obstacles. Durations and charge come from the upgrade levels (see [[shop]]).
 
-**Difficulty.** Speed ramps over the first **2,000 m** (`kDifficultyMeters`, was 1,500), then creeps up slowly.
+**Difficulty.** Speed ramps over the first **2,000 m** (`kDifficultyMeters`, was 1,500), then creeps up slowly. The same in building climbs, by the height on the building: each starts at the bottom of the ramp, and its hazards come at the Weekly Climb's heights ([[buildings-and-stages]]).
 
 **Close calls and combo** (the risk/reward layer). A hazard that passes below the climber without hitting counts as a close call when the dodge was late:
 - blocker or pot: the climber left that hazard's column at most **0.35 s** before it reached them;

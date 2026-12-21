@@ -33,14 +33,23 @@ RunRecord _climb(int building, int meters, {bool cleared = false}) => RunRecord(
   cleared: cleared,
 );
 
-/// The spawn kinds each building hazard places.
-const _kinds = {
-  BuildingHazard.pigeon: SpawnKind.pigeon,
-  BuildingHazard.cradle: SpawnKind.cradle,
-  BuildingHazard.gust: SpawnKind.gust,
-  BuildingHazard.neonSign: SpawnKind.neonSign,
-  BuildingHazard.powerLine: SpawnKind.powerLine,
+/// The height (meters on the building) each hazard comes from: the
+/// endless climb's, as before buildings.
+const _hazardFrom = {
+  SpawnKind.cradle: 150,
+  SpawnKind.pigeon: 160,
+  SpawnKind.gust: 400,
+  SpawnKind.neonSign: 900,
+  SpawnKind.powerLine: 1600,
+  SpawnKind.spaceJunk: 2600,
 };
+
+/// Every building of Stages 1, 2 and 7 (the tallest: 2,000m).
+final _buildings = [
+  for (final n in [1, 2, 7])
+    for (final (i, b) in stageOf(n).buildings.indexed)
+      BuildingCourse(b, index: i),
+];
 
 /// A world leaderboard whose top scores come only when the test says.
 class _SlowLeaderboard extends FakeOnlineLeaderboard {
@@ -58,46 +67,47 @@ void main() {
   group('Stage 1', () {
     final b = kStage1.buildings;
 
-    test('five buildings, each taller and faster, each adding one hazard', () {
+    test('five buildings, each taller', () {
       expect([for (final x in b) x.roofMeters], [60, 150, 300, 500, 800]);
-      expect(
-        [for (final x in b) (x.paceStart, x.paceRoof)],
-        [(0.0, 0.25), (0.1, 0.4), (0.2, 0.6), (0.3, 0.8), (0.4, 1.0)],
-      );
-      expect(b[0].hazards, isEmpty);
-      for (var i = 1; i < b.length; i++) {
-        expect(b[i].hazards.take(b[i - 1].hazards.length), b[i - 1].hazards);
-      }
-      expect(b[1].hazards, [BuildingHazard.pigeon, BuildingHazard.cradle]);
-      expect(b.last.hazards.last, BuildingHazard.powerLine);
-      // Space junk is not in Stage 1.
-      for (final x in b) {
-        expect(
-          BuildingCourse(x, index: 0).zoneHazardsAt(x.roofMeters.toDouble()),
-          isNot(contains(ZoneHazard.spaceJunk)),
-        );
-      }
     });
 
-    test('the pace goes linearly from the foot to the roof', () {
-      final palace = b.last;
-      expect(palace.difficultyAt(0), 0.4);
-      expect(palace.difficultyAt(400), closeTo(0.7, 1e-9));
-      expect(palace.difficultyAt(800), 1.0);
-      expect(palace.difficultyAt(900), 1.0);
-      final course = BuildingCourse(palace, index: 4);
-      expect(course.speedAt(400), climbSpeedAt(0.7));
+    test('the pace and the speed are the Weekly Climb\'s at the same '
+        'height, in every stage', () {
+      const endless = EndlessCourse();
+      for (final course in _buildings) {
+        for (var m = 0.0; m <= course.building.roofMeters; m += 25) {
+          expect(course.difficultyAt(m), endless.difficultyAt(m));
+          expect(course.speedAt(m), endless.speedAt(m));
+        }
+      }
+      // The creep past 2,000m, on Stage 7's Sky Palace.
+      final top = _buildings.last;
+      expect(top.speedAt(2000), climbSpeedFor(2000));
+      expect(climbSpeedFor(2500), greaterThan(climbSpeedFor(2000)));
     });
 
-    test('the newest hazard comes from 20% of the height, older ones from '
-        'the start', () {
-      final tower = BuildingCourse(b[2], index: 2);
-      expect(tower.zoneHazardsAt(59), [ZoneHazard.cradle]);
-      expect(tower.zoneHazardsAt(60), [ZoneHazard.cradle, ZoneHazard.gust]);
-      expect(tower.pigeonsAt(0, 0), isTrue);
-      final block = BuildingCourse(b[1], index: 1);
-      expect(block.pigeonsAt(29, 1), isFalse);
-      expect(block.pigeonsAt(30, 0), isTrue);
+    test('hazards come at their old heights on every building', () {
+      for (final course in _buildings) {
+        for (final (m, zone) in [
+          (149.0, <ZoneHazard>[]),
+          (150.0, [ZoneHazard.cradle]),
+          (400.0, [ZoneHazard.cradle, ZoneHazard.gust]),
+          (900.0, [ZoneHazard.cradle, ZoneHazard.gust, ZoneHazard.neonSign]),
+          (
+            1600.0,
+            [
+              ZoneHazard.cradle,
+              ZoneHazard.gust,
+              ZoneHazard.neonSign,
+              ZoneHazard.powerLine,
+            ],
+          ),
+        ]) {
+          expect(course.zoneHazardsAt(m), zone, reason: '$m');
+        }
+        expect(course.pigeonsAt(159, course.difficultyAt(159)), isFalse);
+        expect(course.pigeonsAt(160, course.difficultyAt(160)), isTrue);
+      }
     });
 
     test('percentages round down, show 1% above 0m and 100% only on the '
@@ -116,19 +126,22 @@ void main() {
   group('the spawner on a building', () {
     for (final (i, building) in kStage1.buildings.indexed) {
       test('${building.name}: nothing in the last 2 floors or above the '
-          'roof, the newest hazard not before 20%', () {
+          'roof, no hazard below its height', () {
         final course = BuildingCourse(building, index: i);
         final calm = building.roofHeight - kRoofCalmFloors * kFloorHeight;
-        final from = building.roofMeters * kNewHazardFrom * kUnitsPerMeter;
-        final newest = {for (final h in building.newHazards) _kinds[h]!};
         for (var seed = 0; seed < 6; seed++) {
           final s = Spawner(random: math.Random(seed))..reset(course: course);
           final events = s.generateUpTo(building.roofHeight * 2);
           expect(events, isNotEmpty);
           for (final e in events) {
             expect(e.height, lessThan(calm), reason: '${e.kind}');
-            if (newest.contains(e.kind)) {
-              expect(e.height, greaterThanOrEqualTo(from - kFloorHeight));
+            final from = _hazardFrom[e.kind];
+            if (from != null) {
+              expect(
+                e.height,
+                greaterThanOrEqualTo((from - 1) * kUnitsPerMeter),
+                reason: '$e',
+              );
             }
           }
           expect(s.nextRowHeight, double.infinity);
