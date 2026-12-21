@@ -270,18 +270,19 @@ class ScreenshotDirector {
     game.pauseEngine();
   }
 
-  /// #3: the Office Tower at 140m, the climber taking off into a 3-floor
-  /// gap: the whole gap above, its sign just below, BIG JUMP! risen clear
-  /// of the climber.
+  /// #3: the Office Tower at 160m (a 2-floor gap can come from 150m;
+  /// below its 173m best, so BEST stays), the climber taking off into a
+  /// 2-floor gap: the whole gap above, its sign just below, BIG JUMP!
+  /// risen clear of the climber.
   Future<void> _longGap(ParkourRushGame game) async {
-    const meters = 140;
+    const meters = 160;
     const at = meters * kUnitsPerMeter;
     _climbAt(game, meters - 4, 'washer');
     game.coins.value = 96;
     // The climber, at the gap's bottom edge, sits between its lowest
     // floor and its sign a floor below it (the climber is drawn a little
     // under [ParkourRushGame.distance]).
-    final gap = Gap(1, at + 0.6 * kFloorHeight, floors: 3);
+    final gap = Gap(1, at + 0.6 * kFloorHeight, floors: 2);
     game.world.add(gap);
     // The pop shows first, so it has risen above the climber by the pause.
     const popRise = 0.4;
