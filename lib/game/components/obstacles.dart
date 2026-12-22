@@ -43,8 +43,6 @@ final _fanPaint = _stroke(Palette.acBody, 5);
 final _grillPaint = _stroke(Palette.acGrill, 2);
 final _balconyRailPaint = _stroke(Palette.balconyRail, 3);
 final _balconyRailInk = _stroke(Palette.uiInk, 3 + _outline);
-final _tapeBarPaint = _stroke(Palette.uiInk, 2)..strokeCap = StrokeCap.butt;
-final _crackPaint = _stroke(Palette.uiInk.withAlpha(140), 2);
 final _inkPaint2 = _stroke(Palette.uiInk, 2);
 final _inkPaint3 = _stroke(Palette.uiInk, 3);
 final _signArrowPaint = _stroke(Palette.uiInk, 3);
@@ -144,62 +142,6 @@ final _balconySilhouette = Path()
 
 /// Bare wall: the gap is this tall, centred on the window it replaces.
 const _gapLength = 72.0;
-
-/// The warning tape crossed in an X over the gap, corner to corner.
-const _tapeReach = 34.0;
-const _tapeWidth = 12.0;
-
-/// One strip of tape from [a] to [b], as a filled shape.
-Path _tapeStrip(Offset a, Offset b) {
-  final d = b - a;
-  final n = Offset(-d.dy, d.dx) / d.distance * (_tapeWidth / 2);
-  return Path()
-    ..moveTo(a.dx + n.dx, a.dy + n.dy)
-    ..lineTo(b.dx + n.dx, b.dy + n.dy)
-    ..lineTo(b.dx - n.dx, b.dy - n.dy)
-    ..lineTo(a.dx - n.dx, a.dy - n.dy)
-    ..close();
-}
-
-const _tapeEnds = [
-  (Offset(-_tapeReach, -_tapeReach), Offset(_tapeReach, _tapeReach)),
-  (Offset(_tapeReach, -_tapeReach), Offset(-_tapeReach, _tapeReach)),
-];
-final _tape = () {
-  final path = Path();
-  for (final (a, b) in _tapeEnds) {
-    path.addPath(_tapeStrip(a, b), Offset.zero);
-  }
-  return path;
-}();
-
-/// Ink bars across each strip, two on each side of the crossing.
-final _tapeBars = _lines([
-  for (final (a, b) in _tapeEnds)
-    for (final t in const [-24.0, -16.0, 16.0, 24.0])
-      () {
-        final d = (b - a) / (b - a).distance;
-        final n = Offset(-d.dy, d.dx) * (_tapeWidth / 2);
-        final c = d * t;
-        return (c - n, c + n);
-      }(),
-]);
-
-/// Cracks running out from the tape into the plain wall (decoration).
-final _cracks = () {
-  final path = Path();
-  for (final crack in const [
-    [Offset(-30, -50), Offset(-18, -40), Offset(-24, -30)],
-    [Offset(30, 50), Offset(20, 41), Offset(26, 32)],
-    [Offset(31, -48), Offset(22, -40)],
-  ]) {
-    path.moveTo(crack.first.dx, crack.first.dy);
-    for (final p in crack.skip(1)) {
-      path.lineTo(p.dx, p.dy);
-    }
-  }
-  return path;
-}();
 
 /// The "jump" and "duck" signs: a square with an ink arrow, centred on
 /// the origin; the arrow points up, flipped for "duck".
@@ -473,7 +415,7 @@ class Blocker extends Entity with Hazard {
 
 /// Bare wall: the column's window is left out, nothing to hold. Jump over
 /// it (swipe up) or take another column. The building leaves the window
-/// out; this draws the tape and the cracks.
+/// out, so the wall shows plain; this draws only its sign.
 ///
 /// A long gap is [floors] floors of it in one column: Strength decides
 /// whether a jump clears it; its sign says how long it is.
@@ -551,21 +493,8 @@ class Gap extends Entity with Hazard {
 
   @override
   void render(Canvas canvas) {
-    // On each floor: cracks in the plain wall and the tape crossed over the
-    // stretch to jump (exactly its height). One floor below, a sign so it
-    // reads at speed: the jump sign, or a long gap's length.
-    final lowest = _lowest;
-    for (var f = 0; f < floors; f++) {
-      canvas
-        ..save()
-        ..translate(0, lowest - f * kFloorHeight)
-        ..drawPath(_cracks, _crackPaint);
-      _hazardBase(canvas, _tape);
-      canvas
-        ..drawPath(_tape, _fill(Palette.warning))
-        ..drawPath(_tapeBars, _tapeBarPaint)
-        ..restore();
-    }
+    // The wall shows plain where the window is left out. One floor below,
+    // a sign so it reads at speed: the jump sign, or a long gap's length.
     final signY = _signY;
     if (!isLong) {
       _drawArrowSign(canvas, _jumpSignX, signY);
