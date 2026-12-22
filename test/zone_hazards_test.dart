@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/components/entity.dart';
 import 'package:parkour_rush/game/components/obstacles.dart';
 import 'package:parkour_rush/game/components/pickups.dart';
+import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/course.dart';
 import 'package:parkour_rush/game/fall_cause.dart';
 import 'package:parkour_rush/game/game_events.dart';
 import 'package:parkour_rush/game/parkour_rush_game.dart';
@@ -381,7 +383,12 @@ void main() {
     Set<MissionType> offered(int bestZone) => {
       for (var i = 0; i < 300; i++)
         ...generator
-            .newSet(rank: 3, bestZone: bestZone, roofMeters: 800, rocket: true)
+            .newSet(
+              rank: 3,
+              bestZone: bestZone,
+              course: BuildingCourse(kStage1.last, index: 4),
+              rocket: true,
+            )
             .map((m) => m.type),
     };
     expect(offered(1), isNot(contains(MissionType.gusts)));

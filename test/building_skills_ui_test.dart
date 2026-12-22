@@ -23,7 +23,7 @@ void main() {
     await pumpApp(tester, progress: progress, size: const Size(375, 667));
     await wait(tester);
 
-    await tapLabel(tester, RegExp('^Stamina, level 0 of 10, next 64 percent'));
+    await tapLabel(tester, RegExp('^Stamina, level 0 of 10, next 79 percent'));
     await wait(tester, 400);
     expect(progress.value.skills[Skill.stamina], 1);
     expect(progress.value.coins, 0);
@@ -72,7 +72,7 @@ void main() {
       if (maxed) {
         expect(
           find.bySemanticsLabel(
-            'Stamina, level 10 of 10, 150 percent of the roof, maxed out',
+            'Stamina, level 10 of 10, 300 percent of the roof, maxed out',
           ),
           findsOne,
         );
@@ -88,8 +88,8 @@ void main() {
   });
 
   test('next-level lines', () {
-    expect(skillStepLine(Skill.stamina, 0), '55% → 64% of the roof');
-    expect(skillStepLine(Skill.stamina, 9), '140% → 150% of the roof');
+    expect(skillStepLine(Skill.stamina, 0), '55% → 79% of the roof');
+    expect(skillStepLine(Skill.stamina, 9), '275% → 300% of the roof');
     expect(skillStepLine(Skill.strength, 2), 'Jump 1 → 2 floors');
     expect(skillStepLine(Skill.strength, 0), '2 floors at level 3');
     expect(skillStepLine(Skill.strength, 3), '3 floors at level 6');
@@ -99,7 +99,7 @@ void main() {
     expect(skillStepLine(Skill.income, 10), '×2 coins');
     expect(
       skillSemantics(Skill.stamina, 3, 120, 200),
-      'Stamina, level 3 of 10, next 93 percent of the roof, buy for 120 coins',
+      'Stamina, level 3 of 10, next 153 percent of the roof, buy for 120 coins',
     );
   });
 }

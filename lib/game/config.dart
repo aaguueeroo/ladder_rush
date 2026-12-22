@@ -73,16 +73,16 @@ const double kDifficultyMeters = 2000;
 double difficultyFor(double meters) =>
     (meters / kDifficultyMeters).clamp(0.0, 1.0);
 
+/// Bare wall and pigeons come from these difficulties (100m and 160m).
+const double kGapsFromDifficulty = 0.05;
+const double kPigeonsFromDifficulty = 0.08;
+
 /// The climb never goes faster (units per second).
 const double kMaxClimbSpeed = 760;
 
-/// Base climbing speed of an endless climb, units per second.
-double climbSpeedFor(double meters) =>
-    climbSpeedAt(difficultyFor(meters), meters: meters);
-
-/// Base climbing speed at difficulty [d] (0 to 1), units per second. Past
-/// [kDifficultyMeters] an endless climb creeps faster still.
-double climbSpeedAt(double d, {double meters = 0}) {
+/// Base climbing speed, units per second.
+double climbSpeedFor(double meters) {
+  final d = difficultyFor(meters);
   // Ease-out so it ramps quickly at first, then levels off.
   final eased = 1 - (1 - d) * (1 - d);
   final base = 260 + 380 * eased;
@@ -124,14 +124,14 @@ const int kMaxSkillLevel = 10;
 /// Price of a skill's next level k → k+1 on building b (an index in its
 /// stage): [kSkillBaseCost] × [kSkillCostGrowth]^k × (1 + [kSkillBuildingStep]
 /// × b), rounded to a nice number. Tuned with `tool/pacing_sim.dart`.
-const double kSkillBaseCost = 10;
+const double kSkillBaseCost = 5;
 const double kSkillCostGrowth = 1.4;
-const double kSkillBuildingStep = 3;
+const double kSkillBuildingStep = 15;
 
 /// Stamina: the grip lasts this share of the building's height at level 0
 /// and at [kMaxSkillLevel], linearly between.
 const double kGripShareAt0 = 0.55;
-const double kGripShareAtMax = 1.50;
+const double kGripShareAtMax = 3.0;
 
 /// Each coin picked up gives back the grip of this many meters of climb.
 /// (A share of the bar would grow with the building: on the tall ones the
@@ -166,8 +166,18 @@ const double kDodgeChanceAtMax = 0.5;
 /// Income at [kMaxSkillLevel]: the coin multiplier (×1 at level 0).
 const double kIncomeAtMax = 2.0;
 
-/// The longest gap (floors) on each building of Stage 1.
-const List<int> kStage1LongestGap = [1, 2, 3, 4, 4];
+/// Long gaps on a building: the height on it (meters) from which gaps of
+/// each length (floors) can come, with the hazards of the same heights.
+const Map<int, int> kLongGapFromMeters = {2: 150, 3: 400, 4: 900};
+
+/// The longest gap (floors) that can come at [meters] on a building.
+int longestGapFor(double meters) {
+  var floors = 1;
+  for (final e in kLongGapFromMeters.entries) {
+    if (meters >= e.value) floors = math.max(floors, e.key);
+  }
+  return floors;
+}
 
 /// Coins for clearing a long gap: this times its floors.
 const int kBigJumpCoinsPerFloor = 3;
@@ -215,21 +225,9 @@ const int kMilestoneMeters = 100;
 
 // ----------------------------------------------------------- buildings
 
-/// The five buildings of Stage 1 (buildings-and-stages spec), in order:
-/// their roof heights (meters) and their pace, the difficulty at the
-/// start and at the roof.
+/// The roof heights (meters) of the five buildings of Stage 1
+/// (buildings-and-stages spec), in order.
 const List<int> kStage1RoofMeters = [60, 150, 300, 500, 800];
-const List<(double, double)> kStage1Pace = [
-  (0.00, 0.25),
-  (0.10, 0.40),
-  (0.20, 0.60),
-  (0.30, 0.80),
-  (0.40, 1.00),
-];
-
-/// A building's newest hazards appear from this share of its height, so
-/// each climb starts calm.
-const double kNewHazardFrom = 0.2;
 
 /// The last this many floors below a roof have no hazards and no bare
 /// wall.
@@ -275,21 +273,8 @@ const double kStageHeightStep = 0.25;
 const double kStageHeightCap = 2.5;
 const int kStageHeightRound = 5;
 
-/// Each stage after the first adds this to the difficulty at the foot and
-/// at the roof (each capped at 1).
-const double kStagePaceStep = 0.08;
-
-/// Once a building's pace is 1 at its foot, each further stage climbs
-/// this much faster (up to [kMaxClimbSpeed]).
-const double kStageTopSpeedStep = 0.03;
-
 /// Skill prices grow by this share of Stage 1's per stage after the first.
 const double kStageSkillPriceStep = 0.5;
-
-/// Space junk joins the buildings from this index (the Grand Hotel) from
-/// this stage on.
-const int kSpaceJunkFromStage = 2;
-const int kSpaceJunkFromBuilding = 3;
 
 /// The stage reward's coins for Stages 1, 2 and 3; then this times the
 /// stage (with a stage badge).

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/achievements.dart';
 import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/course.dart';
 import 'package:parkour_rush/game/fall_cause.dart';
 import 'package:parkour_rush/game/missions.dart';
 import 'package:parkour_rush/game/progress.dart';
@@ -50,34 +51,6 @@ void main() {
       expect(heights(2), [75, 190, 375, 625, 1000]);
       expect(heights(7), [150, 375, 750, 1250, 2000]);
       expect(heights(30), heights(7), reason: 'capped at 2.5 times');
-    });
-
-    test('faster: + 0.08 per stage, capped at 1; then 3% top speed per '
-        'stage', () {
-      final s1 = stageOf(1).buildings.first;
-      final s2 = stageOf(2).buildings.first;
-      expect(s2.paceStart, closeTo(s1.paceStart + kStagePaceStep, 1e-9));
-      expect(s2.paceRoof, closeTo(math.min(1, s1.paceRoof + 0.08), 1e-9));
-      final late = stageOf(40).buildings.first;
-      expect(late.paceStart, 1);
-      expect(late.paceRoof, 1);
-      expect(late.speedFactor, greaterThan(1));
-      expect(stageOf(2).buildings.first.speedFactor, 1);
-    });
-
-    test('hazards start one building earlier per stage; space junk from '
-        'Stage 2 on the Grand Hotel and the Sky Palace', () {
-      final s1 = stageOf(1).buildings;
-      final s2 = stageOf(2).buildings;
-      expect(s2[0].hazards, s1[1].hazards);
-      expect(stageOf(3).buildings[0].hazards, s1[2].hazards);
-      expect(s2[0].longestGap, s1[1].longestGap);
-      for (final b in s1) {
-        expect(b.hazards, isNot(contains(BuildingHazard.spaceJunk)));
-      }
-      expect(s2[2].hazards, isNot(contains(BuildingHazard.spaceJunk)));
-      expect(s2[3].hazards, contains(BuildingHazard.spaceJunk));
-      expect(s2[4].hazards, contains(BuildingHazard.spaceJunk));
     });
 
     test('seasons: Summer once, then Autumn, Winter, Rainy night', () {
@@ -255,7 +228,12 @@ void main() {
       return {
         for (var i = 0; i < 300; i++)
           ...g
-              .newSet(rank: 4, bestZone: 1, roofMeters: 300, rocket: rocket)
+              .newSet(
+                rank: 4,
+                bestZone: 1,
+                course: BuildingCourse(kStage1.buildings[2], index: 2),
+                rocket: rocket,
+              )
               .map((m) => m.type),
       };
     }

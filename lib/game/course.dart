@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'buildings.dart';
 import 'config.dart';
 import 'zone_hazards.dart';
@@ -23,11 +21,23 @@ sealed class ClimbCourse {
   /// Pigeons can be placed at [meters] (at difficulty [d]).
   bool pigeonsAt(double meters, double d);
 
+  /// Bare wall can be placed at [meters] (at difficulty [d]).
+  bool gapsAt(double meters, double d);
+
   /// The longest bare-wall gap (floors) that can be placed at [meters].
   int longestGapAt(double meters);
 
   /// World height of the roof line, or null when the climb never ends.
   double? get roofHeight;
+
+  /// No row reaches above this world height (the calm floors under the
+  /// roof); infinite when the climb never ends.
+  double get rowsEnd {
+    final roof = roofHeight;
+    return roof == null
+        ? double.infinity
+        : roof - kRoofCalmFloors * kFloorHeight;
+  }
 }
 
 /// The endless building of the Weekly Climb: altitude zones, each bringing
@@ -52,7 +62,10 @@ class EndlessCourse extends ClimbCourse {
   ];
 
   @override
-  bool pigeonsAt(double meters, double d) => d >= 0.08;
+  bool pigeonsAt(double meters, double d) => d >= kPigeonsFromDifficulty;
+
+  @override
+  bool gapsAt(double meters, double d) => d >= kGapsFromDifficulty;
 
   /// The same for everyone: 1-floor gaps only.
   @override
@@ -62,9 +75,14 @@ class EndlessCourse extends ClimbCourse {
   double? get roofHeight => null;
 }
 
-/// One building with a roof: its own pace and hazards.
+/// One building with a roof: the endless climb's pace and hazards by the
+/// height on it, plus its roof and long gaps.
 class BuildingCourse extends ClimbCourse {
   const BuildingCourse(this.building, {required this.index});
+
+  /// Its pace and hazards: a building is no harder than the Weekly Climb
+  /// at the same height.
+  static const _endless = EndlessCourse();
 
   final BuildingDef building;
 
@@ -81,30 +99,25 @@ class BuildingCourse extends ClimbCourse {
       kMilestoneCoinsPerBuilding * number * building.stage;
 
   @override
-  double difficultyAt(double meters) => building.difficultyAt(meters);
+  double difficultyAt(double meters) => _endless.difficultyAt(meters);
 
   @override
-  double speedAt(double meters) => math.min(
-    climbSpeedAt(difficultyAt(meters)) * building.speedFactor,
-    kMaxClimbSpeed,
-  );
+  double speedAt(double meters) => _endless.speedAt(meters);
 
   @override
   List<ZoneHazard> zoneHazardsAt(
     double meters, {
     bool gustsFromStart = false,
-  }) => [
-    for (final h in building.hazards)
-      if (h.zoneHazard != null && building.hasHazardAt(h, meters))
-        h.zoneHazard!,
-  ];
+  }) => _endless.zoneHazardsAt(meters, gustsFromStart: gustsFromStart);
 
   @override
-  bool pigeonsAt(double meters, double d) =>
-      building.hasHazardAt(BuildingHazard.pigeon, meters);
+  bool pigeonsAt(double meters, double d) => _endless.pigeonsAt(meters, d);
 
   @override
-  int longestGapAt(double meters) => building.longestGapAt(meters);
+  bool gapsAt(double meters, double d) => _endless.gapsAt(meters, d);
+
+  @override
+  int longestGapAt(double meters) => longestGapFor(meters);
 
   @override
   double get roofHeight => building.roofHeight;

@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: shipped
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 # Missions and rank
@@ -19,8 +19,8 @@ There are always **3 active missions**, shown with progress bars on the menu, th
 - Pool, with scale `s = 1 + 0.25 × (rank − 1)`, rounded to a nice number and capped at 4× the base:
   - Climb 200 × s m in one run
   - Collect 60 × s coins in one run
-  - Jump 10 × s gaps (stretches of bare wall) in total
-  - Duck 5 × s pigeons in total
+  - Jump 10 × s gaps (stretches of bare wall) in total (only offered on a building that has bare wall: from 100 m, so not the Corner House)
+  - Duck 5 × s pigeons in total (only offered on a building that has pigeons: from 160 m, so not the Corner House or the Apartment Block)
   - Dodge 4 × s flower pots in total
   - Get 5 × s close calls in one run
   - Reach a ×3 combo (ranks 1–5) or ×5 (rank 6 and up) in one run
@@ -32,6 +32,7 @@ There are always **3 active missions**, shown with progress bars on the menu, th
   - Play 3 runs in total
   - Climb 1,500 × s m in total
 - Never two missions of the same type at once. Missions don't progress during the tutorial.
+- **Only what the current building has.** A mission about a hazard is offered only when that hazard can come on the current building, below its calm floors (the spawner's own rule). Missions already held stay as they are. Weekly Climb missions (a new zone, gusts, dark neon signs) keep their own rule: offered by the best zone reached in a Weekly Climb.
 
 ## Design
 
@@ -231,6 +232,7 @@ Rank-up popup. iPhone 18 Pro, iOS simulator.
 
 ## Context for agents
 
+- **Hazard missions follow the building through `MissionGenerator.canMeet`**, which asks the building's `BuildingCourse` (`pigeonsAt`, `gapsAt` at its highest row, under `rowsEnd`), the same rules the spawner places by. Don't copy the heights into the missions: they would drift from the spawner. The new-zone mission isn't filtered by the building: it only counts in a Weekly Climb (building climbs keep the zone at 0).
 - Pure Dart in `lib/game/missions.dart`: `MissionGenerator(Random)` and `MissionTracker` with `check(RunStats)` (the game calls it whenever a stat changes; returns the newly completed) and `onRunEnd(RunStats)`. Reading stats instead of separate events keeps one source of truth.
 - Completions reach the UI as `MissionCompleted` on `game.events`; the text is `missionDescription()` in `lib/ui/mission_copy.dart`. The pause screen reads `game.missions` (this climb's progress).
 - The rank-up is claimed and banked by the game at run end (`RunResult.rankUp`), so it can't be lost if the app closes on the game-over screen; `ProgressStore.claimRankUp()` exists for the menu path.

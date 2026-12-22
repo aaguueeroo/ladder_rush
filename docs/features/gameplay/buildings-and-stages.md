@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: shipped
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 # Buildings and stages
@@ -14,16 +14,16 @@ The main climb is no longer endless: every climb is on **one building with a roo
 
 **The buildings of Stage 1** (data in `lib/game/buildings.dart`, every number in `config.dart`):
 
-| # | Building | Height (roof) | Hazards (each building adds one) | Pace: difficulty at the start → at the roof | Time of day |
-|---|---|---|---|---|---|
-| 1 | Corner House | 60 m | shutters, AC units, balconies, bare wall, flower pots | 0.00 → 0.25 | morning |
-| 2 | Apartment Block | 150 m | + pigeons, + window-washer cradle | 0.10 → 0.40 | midday |
-| 3 | Office Tower | 300 m | + gusts | 0.20 → 0.60 | afternoon |
-| 4 | Grand Hotel | 500 m | + neon signs | 0.30 → 0.80 | sunset |
-| 5 | Sky Palace | 800 m | + power lines | 0.40 → 1.00 | dusk, city lights |
+| # | Building | Height (roof) | Hazards it reaches (by the height on it) | Time of day |
+|---|---|---|---|---|
+| 1 | Corner House | 60 m | shutters, AC units, balconies, flower pots | morning |
+| 2 | Apartment Block | 150 m | + bare wall (from 100 m) | midday |
+| 3 | Office Tower | 300 m | + window-washer cradles (from 150 m), pigeons (from 160 m), 2-floor long gaps (from 150 m) | afternoon |
+| 4 | Grand Hotel | 500 m | + gusts (from 400 m), 3-floor long gaps (from 400 m) | sunset |
+| 5 | Sky Palace | 800 m | the same, faster | dusk, city lights |
 
-- **Pace.** Difficulty (and so climbing speed, through `climbSpeedFor`) goes linearly from the building's start value to its roof value over its height. Space junk is not in Stage 1.
-- **Hazards by building, not by altitude.** A building's newest hazard appears from 20% of its height (so each climb starts calm), the older ones from the start; the newest is twice as likely as each older one, as zone hazards are today. All spawner fairness rules hold (never three columns blocked, warnings, gust clear floors). The first-meeting hint pills work as before.
+- **Pace: the endless climb's, by the height on the building.** Difficulty and climbing speed are the Weekly Climb's at the same height (`difficultyFor`, `climbSpeedFor`: from 0 at the foot, ramping over 2,000 m, then creeping faster). Every building starts at the bottom of that curve; a taller one reaches further up it.
+- **Hazards by the height on the building, at the Weekly Climb's heights:** window-washer cradles from 150 m, pigeons from 160 m, gusts from 400 m, neon signs from 900 m, power lines from 1,600 m, space junk from 2,600 m (above every roof, so never on a building); bare wall from 100 m. The newest is twice as likely as each older one, as in the Weekly Climb. All spawner fairness rules hold (never three columns blocked, warnings, gust clear floors). The first-meeting hint pills work as before.
 - **The roof.** The last 2 floors below the roof have no hazards and no bare wall. When the climber reaches the roof height the climb ends **as a success**: the climber pulls up onto the rooftop (0.8 s), a **ROOFTOP!** banner, confetti, the `zone` sound and a heavy haptic, and a **roof bonus** of 50 × building number coins (flies into the coin chip). Then the **building-cleared** screen (see Game over below). Hazards above the roof are never generated; the rooftop is drawn above the last floor (each building has its own).
 - **Quarter marks** replace altitude zones in the main climb: at 25%, 50% and 75% of the height a small banner ("HALFWAY · 75 m to go", "25% · …") with 10 × building number coins. The "100 m" pops stay.
 - **The current building.** The player always climbs the first building of the current stage they haven't cleared. Cleared buildings of the current stage can't be climbed again. Clearing the Sky Palace clears the stage (see Stages after the first).
@@ -71,9 +71,7 @@ Each building has its own code-drawn look, so climbing the next one feels new. C
 
 Each stage is harder:
 - **Taller:** roof height × (1 + 0.25 × (stage − 1)), capped at × 2.5, rounded to 5 m (Stage 2: 75, 190, 375, 625, 1,000 m). Milestones and the calm floors follow the new height.
-- **Faster:** the start and roof difficulty + 0.08 × (stage − 1), each capped at 1.0; once both reach 1.0, top speed grows by 3% per further stage, capped at `kMaxClimbSpeed`.
-- **More hazards:** each building's hazard list starts one building earlier per stage (Stage 2's Corner House has pigeons and the cradle; Stage 3's has gusts too…), capped at the full list; **space junk** joins the Grand Hotel and the Sky Palace from Stage 2 (it was weekly-only).
-- **Longer gaps:** long gaps (see [[building-skills]]) start one building earlier per stage too.
+- **Faster and with more hazards, only through the height:** the pace, the hazards and the long gaps come by the height on the building, the same in every stage, so a taller building reaches further up them: faster near its roof, and new hazards on the tallest (neon signs and 4-floor long gaps from Stage 2's Sky Palace, 1,000 m; power lines from Stage 6's, 1,800 m).
 - **Prices and coins:** skill prices × (1 + 0.5 × (stage − 1)); the roof bonus and milestone coins × stage. The pacing simulation covers Stages 2 and 3 with the same per-building targets.
 
 **Map and menu.** The map's title shows the stage and its season ("Stage 2 · Autumn"); the menu's building line too ("Stage 2 · Apartment Block · best 62%"). The idle building behind the menu wears the season.
@@ -100,16 +98,16 @@ English only. Heights: "612m" (no space), as everywhere else. Coins over 999 tak
 | Name, building 1 | map, menu, cleared screen | Corner House | 16 |
 | Flavour line | map (current or cleared), "Up next" on the cleared screen | A quiet street and a sleepy cat. | 40 |
 | Name, building 2 | | Apartment Block | 16 |
-| Flavour line | | Laundry lines, nosy neighbours, pigeons. | 40 |
+| Flavour line | | Laundry lines and nosy neighbours. | 40 |
 | Name, building 3 | | Office Tower | 16 |
-| Flavour line | | Glass, steel and a stiff breeze up top. | 40 |
+| Flavour line | | Glass, steel and window cleaners. | 40 |
 | Name, building 4 | | Grand Hotel | 16 |
-| Flavour line | | Gold trim, red carpet, buzzing neon. | 40 |
+| Flavour line | | Gold trim, red carpet, a long way up. | 40 |
 | Name, building 5 | | Sky Palace | 16 |
-| Flavour line | | Top of the city. Mind the power lines. | 40 |
+| Flavour line | | Top of the city. Hold on tight. | 40 |
 | Stage name | map, menu, cleared screen | Stage {stage} (Stage 1 … Stage 12) | 10 |
 
-Each flavour line hints at what the building brings (pigeons, gusts, neon signs, power lines) without a rule to learn. The names and flavour lines are the same in every stage: from Stage 2 the hazards come earlier, so a line may describe a building more gently than it climbs, never more harshly.
+Each flavour line hints at what the building is like without a rule to learn, and only names a hazard Stage 1's building really has (the Office Tower's window cleaners are its cradles). The names and flavour lines are the same in every stage: a later stage's taller building reaches more hazards, so a line may describe a building more gently than it climbs, never more harshly.
 
 ### Seasons
 
@@ -207,7 +205,7 @@ The game-over panel's layout ([[game-over-and-retry]]) with these texts. The cau
 | Screen reader: NEXT BUILDING | | Next building, open the city map | |
 | Screen reader: NEXT STAGE | | Next stage, open the city map | |
 
-Both buttons open the city map: NEXT BUILDING with the flag and the walk, NEXT STAGE on the next stage's map. The Sky Palace teaser replaces the old stage lines ("You've climbed every building in Stage 1." / "Climb the Sky Palace again for coins."): the Sky Palace is no longer climbed again. Longest teaser name: "Stage 10 · Rainy night" (22), over the 16 of a building's name: see the report. The teaser line says what is harder, as each building's flavour line does; "faster" is true from the first step (+0.08 difficulty per stage).
+Both buttons open the city map: NEXT BUILDING with the flag and the walk, NEXT STAGE on the next stage's map. The Sky Palace teaser replaces the old stage lines ("You've climbed every building in Stage 1." / "Climb the Sky Palace again for coins."): the Sky Palace is no longer climbed again. Longest teaser name: "Stage 10 · Rainy night" (22), over the 16 of a building's name: see the report. The teaser line says what is harder, as each building's flavour line does; "faster" is true from the first step: a taller building climbs further up the pace curve, so it ends faster.
 
 ### Stage cleared and the stage reward
 
@@ -988,7 +986,7 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 
 ## How to test
 
-- Unit: building table (heights, pace, hazard sets); difficulty interpolation; no hazard above the roof or in the last 2 floors; the newest hazard not before 20%; the roof ends the climb as a success once; save migration from `progress_v1` without the new fields (coins and upgrades kept, building 0); clearing a building moves to the next; after the Sky Palace it stays.
+- Unit: building heights; pace and speed equal to the Weekly Climb's at the same height; hazards at their heights; no hazard above the roof, in the last 2 floors or below its height; the roof ends the climb as a success once; save migration from `progress_v1` without the new fields (coins and upgrades kept, building 0); clearing a building moves to the next; after the Sky Palace it stays.
 - Climb the Corner House to the roof (debug `START_METERS=50`): pull-up, ROOFTOP!, bonus coins fly in, building-cleared screen, map animates, menu now shows the Apartment Block with its look.
 - Fall at 30 m on the Corner House: game over shows 50%, the menu "best 50%".
 - Each building (debug `BUILDING=n`) shows its facade, rooftop, street and sky, and only its hazards.
@@ -1007,14 +1005,14 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 - Design, stage clear: the full flow on the Sky Palace (`STAGE=1`, `BUILDING=4`, `START_METERS`): ROOFTOP!, STAGE 1 CLEARED! with rays and confetti, the season chip, the Rocket card with its burst, COLLECT flies the coins into the balance, the cleared screen with the Autumn teaser and NEXT STAGE, the autumn map's welcome (ribbon, the Corner House opens, the marker drops). Repeat for the Spare helmet (`STAGE=2`), the Glider (`STAGE=3`) and a badge (`STAGE=4`). Skip taps at each step; reduce motion (fades only); 1.6× text on an SE (the title wraps, COLLECT reachable); backgrounding the app before COLLECT keeps the coins and lights the SHOP dot.
 - Design, map and menu: the season chip in each season, at 1.6×; the rainy-night map's locked silhouettes readable; the menu's two-line building button on an SE at the default text size with "Stage 10 · Apartment Block · roof at 375m" (nothing overlaps the rails).
 - Design, HUD: with the Rocket locked no meter and the badges right under the coin row; Weekly Climb shows the meter; the Spare helmet badge pops in at the start (and the one-time toast); the Glider badge, its "2", GLIDE! (hit-stop, wing, glide, blink 1.5 s) on a pigeon, a pot and a cradle; no glide on Out of grip or Too far to jump.
-- Phase 3, stages: unit — stage height, pace and hazard-list formulas, seasons cycle, rewards paid once, stage clear moves to Stage 2's Corner House with skills at 0 and gear kept, save migration (existing saves on Stage 1), `STAGE` debug define. Play: clear the Sky Palace (`START_METERS`), see STAGE 1 CLEARED!, the Rocket reward card, the autumn map; climb Stage 2's Corner House (75 m, pigeons) in autumn; check winter and rainy night looks with `STAGE=3` / `STAGE=4`.
+- Phase 3, stages: unit — stage height formula, pace and hazards by height in every stage, seasons cycle, rewards paid once, stage clear moves to Stage 2's Corner House with skills at 0 and gear kept, save migration (existing saves on Stage 1), `STAGE` debug define. Play: clear the Sky Palace (`START_METERS`), see STAGE 1 CLEARED!, the Rocket reward card, the autumn map; climb Stage 2's Corner House (75 m) in autumn; check winter and rainy night looks with `STAGE=3` / `STAGE=4`.
 
 ---
 
 ## Context for agents
 
-- **Two modes of the same climb:** `building` (finite, the default) and `endless` (the Weekly Climb). Keep the endless code paths (zones, `kZones`, zone coins, zone hazards by altitude) for the weekly; the building mode takes hazards, pace and look from the building.
-- Phase 2 ([[building-skills]]) adds Stamina, which ends a climb when empty, and long gaps that need Strength; Phase 3 adds stages, stage rewards and moves missions, trophies and leaderboards to buildings. Leave clear seams for them: a `BuildingDef` with its height, pace and hazards; a `StageDef` holding buildings and a season.
+- **Two modes of the same climb:** `building` (finite, the default) and `endless` (the Weekly Climb). Keep the endless code paths (zones, `kZones`, zone coins, zone hazards by altitude) for the weekly; the building mode takes its pace and hazards from the endless course by the height on the building (`BuildingCourse` delegates to `EndlessCourse`), and its roof, long gaps and look from the building.
+- Phase 2 ([[building-skills]]) adds Stamina, which ends a climb when empty, and long gaps that need Strength; Phase 3 adds stages, stage rewards and moves missions, trophies and leaderboards to buildings. Leave clear seams for them: a `BuildingDef` with its height and look; a `StageDef` holding buildings and a season.
 - **Holds are the same on every building, on purpose:** only the wall, glass, cornice and decoration change. A cream frame must always mean "you can hold here"; never colour the frames, lintels or sills per building, and never add decoration that is cream inside a column, outlined, or shaped like a hazard.
 - **The map scrolls sideways on purpose:** five slots wide enough for the names at the 13 pt minimum don't fit any phone width.
 - **MAP lives on the menu's building button, not in the square-button row:** a fifth 72-wide tile doesn't fit an iPhone SE without shrinking labels under 13 pt.
@@ -1027,15 +1025,18 @@ Game over after a fall. iPhone 17 Pro Max, iOS simulator.
 - **Weather draws under the hazards** so it can never hide one; keep it under them and keep every piece small, drifting and unoutlined so it never reads as a falling pot.
 - **The stage reward comes before the cleared screen:** the stage is the news; the cleared screen then banks the climb's coins as on every building. The reward is saved at the roof, so closing the app on the card loses nothing.
 - **The menu's building button has two lines** because "Stage {n} · {building} · …" doesn't fit one line on an SE at 15 pt.
-- **Pacing of the later stages** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026, coins and stage rewards carried over; owned Spare helmet and Glider each forgive one fall per climb; the Rocket isn't simulated, so it errs slow). Targets per building as in [[building-skills]]:
+- **Decisions:** 2026-12-21, founder: building climbs use the old pace and hazard heights; grip and long gaps softened.
+- **Pace and hazards by the height on the building, not per building.** The per-building pace (0.4 → 1.0 squeezed under the Sky Palace's roof), hazards from 20% of each building and one building earlier per stage, space junk from Stage 2 and the stage speed steps made the climb far harder than the endless one; they were removed. A building is never harder than the Weekly Climb at the same height; stages are harder only by being taller. Don't add per-building or per-stage pace back without the founder.
+- **The first two buildings of Stage 1 have no pigeons and no cradles**, and the Corner House no bare wall: they start below those hazards' heights, as the endless climb's first 150 m always did. The tutorial teaches the jump and the duck with its own rows.
+- **Pacing of the stages** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026, coins and stage rewards carried over; owned Spare helmet and Glider each forgive one fall per climb; the Rocket isn't simulated, so it errs slow). Targets per building as in [[building-skills]]:
 
-  | Stage | Corner House | Apartment Block | Office Tower | Grand Hotel | Sky Palace | Climbs (≈ 45) | Minutes (≈ 35) |
+  | Stage | Corner House | Apartment Block | Office Tower | Grand Hotel | Sky Palace | Climbs (≈ 23) | Minutes |
   |---|---|---|---|---|---|---|---|
-  | 1 | 4.8 | 7.5 | 9.0 | 9.1 | 14.4 | 45 | 33 |
-  | 2 | 2.1 | 6.6 | 7.7 | 10.2 | 19.9 | 46 | 36 |
-  | 3 | 2.0 | 4.4 | 5.1 | 5.8 | 9.8 | 27 | 26 |
+  | 1 | 2.1 | 3.6 | 4.2 | 5.7 | 8.1 | 24 | 24 |
+  | 2 | 2.1 | 2.2 | 4.0 | 6.3 | 9.9 | 24 | 28 |
+  | 3 | 2.0 | 2.0 | 3.3 | 4.6 | 5.8 | 18 | 25 |
 
-  Not tuned: Stage 2 sits on the targets; Stage 2's Sky Palace (1,000 m, the first with every hazard) is the hard wall. Stage 3 is quicker on purpose (founder's decision): the Spare helmet from clearing Stage 2 forgives a hit every climb, and the gear doing its job is the reward. Without it, Stage 3 takes 56 climbs. Retune `kStage*` in `config.dart` only if real players say otherwise.
+  Stage 3 is quicker on purpose: the Spare helmet from clearing Stage 2 forgives a hit every climb, and the gear doing its job is the reward. Retune `kStage*`, the skill prices and the grip in `config.dart` only if real players say otherwise.
 - **The Weekly Climb keeps its layouts:** the rocket always works there at the levels bought, the Spare helmet and Glider apply as everywhere, and none of it draws a random number (the fingerprint test). A locked Rocket turns a rocket power-up into a helmet with the same draw, so building layouts don't shift either.
 - Related: [[climbing-run]], [[zone-hazards]], [[menu]], [[game-over-and-retry]], [[weekly-climb]], [[missions-and-rank]], [[achievements]], [[leaderboards]].
 

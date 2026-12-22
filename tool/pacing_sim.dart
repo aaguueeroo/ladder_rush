@@ -36,6 +36,10 @@ const _closeCallCoinsPerRow = 0.4;
 /// Seconds between climbs: the game over, buying, the 3-2-1 of CLIMB!.
 const _secondsBetweenClimbs = 25.0;
 
+/// The climbs each building's roof should take (building-skills spec):
+/// the Corner House's on the 1st–2nd climb.
+const _targets = [2, 3, 4, 6, 8];
+
 /// Players simulated, each with their own luck.
 const _players = 400;
 
@@ -133,11 +137,13 @@ _Climb _climb(
 // -------------------------------------------------------------- buying
 
 /// The skills worth buying on building [index]: Strength only where long
-/// gaps are, Agility only where pigeons are.
-bool _useful(Skill s, BuildingDef b) {
+/// gaps are, Agility only where pigeons are (both come by height, so the
+/// roof has them if anywhere does).
+bool _useful(Skill s, BuildingCourse c) {
+  final roof = c.building.roofMeters.toDouble();
   return switch (s) {
-    Skill.strength => b.longestGap > 1,
-    Skill.agility => b.hazards.contains(BuildingHazard.pigeon),
+    Skill.strength => c.longestGapAt(roof) > 1,
+    Skill.agility => c.pigeonsAt(roof, c.difficultyAt(roof)),
     _ => true,
   };
 }
@@ -178,6 +184,7 @@ double _playBuilding(
   int seed,
 ) {
   var levels = SkillLevels.zero;
+  final course = BuildingCourse(def.buildings[b], index: b);
   while (true) {
     final c = _climb(def, b, levels, luck, seed++);
     stage.climbs[b]++;
@@ -194,7 +201,7 @@ double _playBuilding(
       int? price;
       for (final s in Skill.values) {
         final p = skillPrice(levels[s], b, stage: def.number);
-        if (p == null || !_useful(s, def.buildings[b])) continue;
+        if (p == null || !_useful(s, course)) continue;
         if (price == null || p < price) (pick, price) = (s, p);
       }
       if (pick == null || price! > coins) break;
@@ -236,13 +243,14 @@ void main() {
         '| ${def.buildings[b].roofMeters}m '
         '| ${skillPrice(0, b, stage: n)} → '
         '${skillPrice(kMaxSkillLevel - 1, b, stage: n)} '
-        '| ${c.toStringAsFixed(1)} | ${b == 0 ? '3–5' : '≈ ${3 + 2 * (b + 1)}'} '
+        '| ${c.toStringAsFixed(1)} | ≈ ${_targets[b]} '
         '| ${m.toStringAsFixed(0)} |',
       );
     }
     out.writeln(
-      '| $n | Stage $n | | | ${climbs.toStringAsFixed(0)} | ≈ 45 '
-      '| ${minutes.toStringAsFixed(0)} (target ≈ 35) |',
+      '| $n | Stage $n | | | ${climbs.toStringAsFixed(0)} '
+      '| ≈ ${_targets.fold(0, (a, b) => a + b)} '
+      '| ${minutes.toStringAsFixed(0)} |',
     );
   }
   // ignore: avoid_print

@@ -3,7 +3,7 @@ type: feature
 project: Parkour Rush
 tags: [feature, project/parkour-rush]
 status: shipped
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 # Building skills
@@ -16,7 +16,7 @@ On each building the climber trains from zero: four **skills**, bought with coin
 
 | Skill | What it does | Level 0 → 10 |
 |---|---|---|
-| **Stamina** | the climber's grip: a bar that drains as they climb (per metre). Empty: the hands slip and the climb ends | capacity 55% of the building's height → 150%, linear |
+| **Stamina** | the climber's grip: a bar that drains as they climb (per metre). Empty: the hands slip and the climb ends | capacity 55% of the building's height → 300%, linear |
 | **Strength** | jump power: a jump carries the climber further up the wall, so it clears longer gaps | clears gaps of 1 floor (today) → 4 floors; long gaps need: 2 floors at level 3, 3 at level 6, 4 at level 10; every level also adds 3% to the jump's speed bonus (×1.30 → ×1.60), so no level is empty |
 | **Agility** | quicker and safer moves | leap time 0.11 → 0.08 s; close-call windows +0 → +40%; a chance to dodge a pigeon by itself 0% → 50% |
 | **Income** | more coins | every coin and climb bonus × 1.0 → × 2.0 |
@@ -29,7 +29,7 @@ On each building the climber trains from zero: four **skills**, bought with coin
 - The roof check comes first: reaching the roof with an empty bar is a clear.
 
 **Strength and long gaps.**
-- From the Apartment Block on, bare-wall gaps can be **long**: 2 floors (from building 2), 3 (from building 3), 4 (from building 4), mixed with the usual 1-floor gaps. A long gap only ever covers one or two of the three columns at the same height, so there is always a column to leap to: with low Strength the player goes round it. A long gap's sign shows its length ("↑ ×2") and is dimmed (with a padlock-free "too far" cross) when the current Strength can't clear it.
+- Bare-wall gaps can be **long**, by the height on the building: 2 floors from 150 m, 3 from 400 m, 4 from 900 m (in Stage 1: 2-floor gaps on the Office Tower, up to 3 on the Grand Hotel and the Sky Palace; 4-floor ones from Stage 2's Sky Palace), mixed with the usual 1-floor gaps and half as often as at first (a long-gap row on 5% of rows at difficulty 0, 8% at 1). A long gap only ever covers one or two of the three columns at the same height, so there is always a column to leap to: with low Strength the player goes round it. A long gap's sign shows its length ("↑ ×2") and is dimmed (with a padlock-free "too far" cross) when the current Strength can't clear it.
 - A jump at a gap the climber can't clear is still a jump, but the climber lands on bare wall and falls (fall cause **Too far to jump**). A helmet doesn't save it (picked up or the Spare helmet, [[buildings-and-stages]]), nor does a glide: the gap is Strength's gate. The helmet stays on.
 - Clearing a long gap: a **BIG JUMP!** pop and 3 × floors coins (counts as a close call for the combo when it was late).
 - A jump at a long gap Strength clears holds at the top of its arc until the climber is past the gap's last floor, then comes down, so it clears any length at any speed; the spawner keeps the floor after a long gap free of hazards for the landing (1 floor).
@@ -39,9 +39,9 @@ On each building the climber trains from zero: four **skills**, bought with coin
 **Income.** Multiplies coins picked up, close calls, quarter-mark and roof bonuses. Not mission, trophy, daily or weekly coins. Income is coins only: the rocket still charges by a close call's coins before Income, as before.
 
 **Prices.** Each level costs more, and each building costs more than the one before: price(level k → k+1, building b) = round to a nice number of `kSkillBaseCost × kSkillCostGrowth^k × (1 + kSkillBuildingStep × b)`. The numbers are tuned with a pacing simulation (`tool/pacing_sim.dart`, a dart script that plays average climbs: average coins per metre and fall chance per metre from the current game, the skills' effects, buying the cheapest useful skill after each climb) to these targets:
-- The first roof (Corner House) on the 3rd to 5th climb.
-- Building b's roof (b = 1 to 5) in about 3 + 2b climbs after arriving on it: 5, 7, 9, 11, 13.
-- Stage 1 in about 45 climbs (about 35 minutes of play): stages repeat endlessly from Phase 3, so the stage itself stays short.
+- The first roof (Corner House) on the 1st to 2nd climb.
+- Each roof in about 2, 3, 4, 6 and 8 climbs after arriving on the building (Corner House to Sky Palace).
+- Stage 1 in about 23 climbs: stages repeat endlessly, so the stage itself stays short.
 The simulation's result table goes into this spec's Context.
 
 **Where to buy.**
@@ -484,17 +484,17 @@ All four skills at MAX. iOS simulator.
 
 ## How to test
 
-- Unit: price formula and table; capacity per level and building; drain and coin refill; slip and fall at 0 with cause Out of grip; roof before empty-check; Strength thresholds and the "can clear" check; long-gap generation (lengths by building, never three columns, landing floor clear); auto-dodge rate over many trials near the level's chance; Income multiplier applies only to the listed coins; reset on clearing a building; save migration.
+- Unit: price formula and table; capacity per level and building; drain and coin refill; slip and fall at 0 with cause Out of grip; roof before empty-check; Strength thresholds and the "can clear" check; long-gap generation (lengths by the height on the building, never three columns, landing floor clear); auto-dodge rate over many trials near the level's chance; Income multiplier applies only to the listed coins; reset on clearing a building; save migration.
 - `dart run tool/pacing_sim.dart` prints the climbs-per-roof table within the targets.
 - Climb the Corner House with Stamina 0: the bar empties around 33 m, the climber slips and falls; buy Stamina from game over in one tap, play again.
-- Apartment Block: a 2-floor gap with Strength 0 shows the dimmed sign; jumping it falls; with Strength 3 it clears with BIG JUMP!.
+- Office Tower above 150 m: a 2-floor gap with Strength 0 shows the dimmed sign; jumping it falls; with Strength 3 it clears with BIG JUMP!.
 - Agility 10: some pigeons are dodged by themselves (DODGE!).
 - Menu skill row, game-over row and the SKILLS tab show the same levels and prices and buy correctly; disabled when short; MAX at 10.
 - Weekly Climb has no grip bar and no long gaps.
 - Design: the menu on an iPhone SE and a Pro Max at the default text size: the climber stands between the rails with nothing over it and the street visible under its feet; wordmark on one line; the skills row right above CLIMB!; every tile name at 13 or more ("Strength" the longest). At 1.6× on the SE: no wordmark, chips and building button readable, CLIMB!, row and rails in place.
 - Design: skill tile states told apart in greyscale: can buy (raised, gold foot), can't afford (flat, padlock in the foot), MAX (flat, MAX); a buy (coins fly from the chip, pop, level rolls, haptic, `buy`); rapid taps buy one level each; a tap when short shakes the tile and shows "Need {n} more" above the row, buying nothing; reduce motion (cross-fades only).
 - Design: game over after a grip fall, a long-gap fall and a pigeon fall: the arrow and hint on Stamina, Strength and Agility, appearing after the bank; no arrow when that skill is maxed; PLAY AGAIN in the same place; the panel fits an SE without scrolling at the default text size. Weekly Climb game over unchanged (missions well, no row).
-- Design: the SKILLS tab first and opened by default, GEAR and CLIMBERS beside it, the two tab lines; the four cards at the longest next-level line ("140% → 150% of the roof") on an SE.
+- Design: the SKILLS tab first and opened by default, GEAR and CLIMBERS beside it, the two tab lines; the four cards at the longest next-level line ("275% → 300% of the roof") on an SE.
 - Design: the grip bar 10 under the feet, following the climber's leaps; GRIP LOW with the red fill and the pulse under 20% (with reduce motion: no pulse, the word and colour still change); the slip's Hang pose; Second Wind refills to 30%; shown but frozen in the tutorial (half on the coin row, its gold ring); absent in the Weekly Climb.
 - Design: a 2-, 3- and 4-floor gap: one stretch of plain wall with the cornice broken between its floors; the "↑ ×n" sign one floor below on the pillar, never over a frame; with too little Strength the sign is grey with the red ✕ badge (check in greyscale: the badge shows it). BIG JUMP! with its coins; DODGE! without coins or haptic.
 - Design: the building-cleared screen with the skills line fits an SE at the default text size (Apartment Block, 2-line title; Sky Palace with its stage lines); the next menu rolls the levels to 0 once.
@@ -509,19 +509,20 @@ All four skills at MAX. iOS simulator.
 - **The grip bar is under the climber's feet, not in the HUD corners:** the only place that is both in the player's eye line and over wall already climbed. Never move it above or beside the climber.
 - **The too-far sign must never rely on colour:** the ✕ badge is what tells it apart.
 - **A long gap's cornice is broken** because the cornice is a hold; a whole cornice across a long gap would read as somewhere to grab.
-- **Pacing** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026), with `kSkillBaseCost` 10, `kSkillCostGrowth` 1.4, `kSkillBuildingStep` 3, Stamina 55% → 150%:
+- **Pacing** (`dart run tool/pacing_sim.dart`, 400 simulated players, seed 2026), with `kSkillBaseCost` 5, `kSkillCostGrowth` 1.4, `kSkillBuildingStep` 15, Stamina 55% → 300%, 1 m of grip a coin:
 
   | Building | Level 0 → 9 price | Climbs | Target | Minutes |
   |---|---|---|---|---|
-  | 1. Corner House | 10 → 210 | 4.9 | 3–5 | 3 |
-  | 2. Apartment Block | 40 → 830 | 7.4 | ≈ 7 | 5 |
-  | 3. Office Tower | 70 → 1450 | 9.1 | ≈ 9 | 7 |
-  | 4. Grand Hotel | 100 → 2050 | 9.5 | ≈ 11 | 8 |
-  | 5. Sky Palace | 130 → 2700 | 14.3 | ≈ 13 | 12 |
-  | Stage 1 | | 45 | ≈ 45 | 33 |
+  | 1. Corner House | 5 → 100 | 2.1 | ≈ 2 | 1 |
+  | 2. Apartment Block | 80 → 1650 | 3.6 | ≈ 3 | 3 |
+  | 3. Office Tower | 160 → 3200 | 4.2 | ≈ 4 | 4 |
+  | 4. Grand Hotel | 230 → 4750 | 5.7 | ≈ 6 | 6 |
+  | 5. Sky Palace | 310 → 6300 | 8.1 | ≈ 8 | 10 |
+  | Stage 1 | | 24 | ≈ 23 | 24 |
 
-  The simulation's player: picks up half the coins the spawner lays, falls on a hazard row with a chance of 1.2% on the Corner House rising to 3.5% on the Sky Palace (pigeons less with Agility's dodge, leaps less with its quicker leap), gets 0.4 close calls a row (wider with Agility), buys the cheapest useful skill after each climb (Strength only where long gaps are, Agility only where pigeons are), and spends 25 s between climbs. It plays after the tutorial. These are guesses until real play data exists: retune from analytics, not from the table.
-- **Stage 1 is short on purpose:** about 45 climbs and 35 minutes, the sum of the per-building targets; stages repeat endlessly from Phase 3, so the long game comes from repeating, not from one long stage.
+  The simulation's player: picks up half the coins the spawner lays, falls on a hazard row with a chance of 1.2% at difficulty 0 rising to 3.5% at 1 (pigeons less with Agility's dodge, leaps less with its quicker leap), gets 0.4 close calls a row (wider with Agility), buys the cheapest useful skill after each climb (Strength only where long gaps are, Agility only where pigeons are), and spends 25 s between climbs. It plays after the tutorial. These are guesses until real play data exists: retune from analytics, not from the table.
+- **Why the prices changed with the grip:** with the endless pace the taller buildings fall less, and the grip alone (any share at 0 and at 10, any refill) couldn't give both a Corner House cleared on the 2nd climb and a Sky Palace on the 8th: the Corner House has the fewest coins a metre (nothing in its first 19 m). A cheaper first level (5) and a steeper building step (15) do it; each Stamina level gives a quarter of the height more (55% → 300%).
+- **Stage 1 is short on purpose:** about 23 climbs, the sum of the per-building targets; stages repeat endlessly from Phase 3, so the long game comes from repeating, not from one long stage.
 - **A coin gives the grip of 1 m, not 1% of the bar:** 1% grew with the building (the bar is a share of its height), and on the Grand Hotel and the Sky Palace the coins alone kept the grip full at Stamina 0. Keep the refill in metres.
 - **The long jump is held, not physical:** the climb's speed and the jump's arc don't change with Strength beyond the speed bonus; the jump waits at the top of its arc until the gap is past (`_BigJump` in the game). A jump too far isn't held: it comes down on the gap's bare wall after its first floor.
 - **The Weekly Climb's seeded layouts must not change:** long gaps draw nothing from the spawner's random numbers when the course allows 1 floor only, and skill rolls (Agility's dodge) use no random numbers at level 0. Don't add draws on the Weekly path.
