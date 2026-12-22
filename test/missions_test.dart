@@ -1,12 +1,26 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/course.dart';
 import 'package:parkour_rush/game/missions.dart';
 import 'package:parkour_rush/game/progress.dart';
 
-/// The tallest building: it caps no goal of the ranks tested here.
-const _roof = 10000;
+/// A building [roof] meters tall.
+BuildingCourse _course(int roof) => BuildingCourse(
+  BuildingDef(
+    name: 'Test Tower',
+    flavour: '',
+    roofMeters: roof,
+    style: BuildingStyle.skyPalace,
+  ),
+  index: 4,
+);
+
+/// The tallest building: it caps no goal of the ranks tested here, and
+/// has every hazard.
+final _roof = _course(10000);
 
 void main() {
   group('the generator', () {
@@ -15,7 +29,7 @@ void main() {
         final set = MissionGenerator(math.Random(seed)).newSet(
           rank: 1 + seed % 20,
           bestZone: seed % kZones.length,
-          roofMeters: _roof,
+          course: _roof,
           rocket: true,
         );
         expect(set, hasLength(kMissionCount));
@@ -40,7 +54,7 @@ void main() {
         while (true) {
           final m = MissionGenerator(
             rng,
-          ).next(rank: rank, bestZone: 0, roofMeters: roof, rocket: true);
+          ).next(rank: rank, bestZone: 0, course: _course(roof), rocket: true);
           if (m.type == MissionType.height) return m.goal;
         }
       }
@@ -60,7 +74,7 @@ void main() {
         while (true) {
           final m = MissionGenerator(
             rng,
-          ).next(rank: rank, bestZone: 0, roofMeters: _roof, rocket: true);
+          ).next(rank: rank, bestZone: 0, course: _roof, rocket: true);
           if (m.type == MissionType.combo) return m;
         }
       }
@@ -69,20 +83,45 @@ void main() {
       expect(combo(6).goal, 5);
     });
 
+    test('asks only for the hazards the current building has: no gaps or '
+        'pigeons on the Corner House, pigeons on the Office Tower', () {
+      Set<MissionType> offered(int building) {
+        final g = MissionGenerator(math.Random(7));
+        final course = BuildingCourse(
+          kStage1.buildings[building],
+          index: building,
+        );
+        return {
+          for (var i = 0; i < 300; i++)
+            ...g
+                .newSet(rank: 1, bestZone: 0, course: course, rocket: true)
+                .map((m) => m.type),
+        };
+      }
+
+      final house = offered(0);
+      expect(house, isNot(contains(MissionType.pigeons)));
+      expect(house, isNot(contains(MissionType.gaps)));
+      expect(house, contains(MissionType.pots));
+      expect(offered(1), isNot(contains(MissionType.pigeons)));
+      expect(offered(1), contains(MissionType.gaps));
+      expect(offered(2), containsAll([MissionType.pigeons, MissionType.gaps]));
+    });
+
     test('offers a new zone only while one is left, and the next one', () {
       for (var seed = 0; seed < 100; seed++) {
         final g = MissionGenerator(math.Random(seed));
         final top = g.newSet(
           rank: 1,
           bestZone: kTopZone,
-          roofMeters: _roof,
+          course: _roof,
           rocket: true,
         );
         expect(top.any((m) => m.type == MissionType.newZone), isFalse);
         for (final m in g.newSet(
           rank: 1,
           bestZone: 1,
-          roofMeters: _roof,
+          course: _roof,
           rocket: true,
         )) {
           if (m.type == MissionType.newZone) expect(m.zone, 2);
@@ -91,7 +130,7 @@ void main() {
         for (final m in g.newSet(
           rank: 1,
           bestZone: -1,
-          roofMeters: _roof,
+          course: _roof,
           rocket: true,
         )) {
           if (m.type == MissionType.newZone) expect(m.zone, 1);

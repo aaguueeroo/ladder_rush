@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'config.dart';
+import 'course.dart';
 import 'json_read.dart';
 import 'nice_round.dart';
 
@@ -179,13 +180,14 @@ class MissionGenerator {
   final math.Random _rng;
 
   /// [kMissionCount] fresh missions for [rank], given the best zone ever
-  /// reached ([bestZone], an index in [kZones]) and the current building's
-  /// height ([roofMeters]), which caps the height goal. Rocket missions
-  /// only once the [rocket] is unlocked.
+  /// reached ([bestZone], an index in [kZones]) and the current building
+  /// ([course]), whose height caps the height goal and whose hazards are
+  /// the only ones asked for. Rocket missions only once the [rocket] is
+  /// unlocked.
   List<Mission> newSet({
     required int rank,
     required int bestZone,
-    required int roofMeters,
+    required BuildingCourse course,
     required bool rocket,
   }) {
     final out = <Mission>[];
@@ -194,7 +196,7 @@ class MissionGenerator {
         next(
           rank: rank,
           bestZone: bestZone,
-          roofMeters: roofMeters,
+          course: course,
           rocket: rocket,
           exclude: {for (final m in out) m.type},
         ),
@@ -206,13 +208,14 @@ class MissionGenerator {
   Mission next({
     required int rank,
     required int bestZone,
-    required int roofMeters,
+    required BuildingCourse course,
     required bool rocket,
     Set<MissionType> exclude = const {},
   }) {
     final pool = [
       for (final t in MissionType.values)
         if (!exclude.contains(t) &&
+            canMeet(t, course) &&
             (t != MissionType.rockets || rocket) &&
             (t.fromZone == 0 || bestZone >= t.fromZone) &&
             (t != MissionType.newZone || bestZone < kZones.length - 1))
@@ -230,9 +233,25 @@ class MissionGenerator {
       // Doable on any building: at most a nice share of its height.
       MissionType.height => Mission(
         type: type,
-        goal: math.min(goalFor(type, rank), heightGoalCap(roofMeters)),
+        goal: math.min(
+          goalFor(type, rank),
+          heightGoalCap(course.building.roofMeters),
+        ),
       ),
       _ => Mission(type: type, goal: goalFor(type, rank)),
+    };
+  }
+
+  /// Whether [type]'s hazard can come on [course]: somewhere below its
+  /// calm floors, by the spawner's own rules. Hazards come by height and
+  /// stay, so its highest row decides.
+  static bool canMeet(MissionType type, BuildingCourse course) {
+    final top = (course.rowsEnd - kFloorHeight / 2) / kUnitsPerMeter;
+    final d = course.difficultyAt(top);
+    return switch (type) {
+      MissionType.pigeons => course.pigeonsAt(top, d),
+      MissionType.gaps => course.gapsAt(top, d),
+      _ => true,
     };
   }
 

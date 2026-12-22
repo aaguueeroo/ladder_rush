@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parkour_rush/game/achievements.dart';
 import 'package:parkour_rush/game/buildings.dart';
 import 'package:parkour_rush/game/config.dart';
+import 'package:parkour_rush/game/course.dart';
 import 'package:parkour_rush/game/fall_cause.dart';
 import 'package:parkour_rush/game/missions.dart';
 import 'package:parkour_rush/game/progress.dart';
@@ -227,7 +228,12 @@ void main() {
       return {
         for (var i = 0; i < 300; i++)
           ...g
-              .newSet(rank: 4, bestZone: 1, roofMeters: 300, rocket: rocket)
+              .newSet(
+                rank: 4,
+                bestZone: 1,
+                course: BuildingCourse(kStage1.buildings[2], index: 2),
+                rocket: rocket,
+              )
               .map((m) => m.type),
       };
     }

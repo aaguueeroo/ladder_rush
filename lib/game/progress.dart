@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'achievements.dart';
 import 'buildings.dart';
 import 'config.dart';
+import 'course.dart';
 import 'json_read.dart';
 import 'weekly.dart';
 import 'daily_reward.dart';
@@ -330,6 +331,10 @@ class Progress {
   /// The building climbed now: the first of the stage not cleared.
   int get buildingIndex => math.min(buildingsCleared, stageDef.length - 1);
   BuildingDef get building => stageDef.buildings[buildingIndex];
+
+  /// [building] as climbed: its pace, hazards and roof.
+  BuildingCourse get buildingCourse =>
+      BuildingCourse(building, index: buildingIndex);
 
   bool isCleared(int building) => building < buildingsCleared;
 
@@ -725,7 +730,7 @@ class Progress {
         missions: generator.newSet(
           rank: reward.newRank,
           bestZone: stats.bestZone,
-          roofMeters: building.roofMeters,
+          course: buildingCourse,
           rocket: has(Gear.rocket),
         ),
       ),

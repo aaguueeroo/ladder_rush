@@ -155,7 +155,7 @@ class ProgressStore extends ChangeNotifier
         missions: _generator.newSet(
           rank: p.rank,
           bestZone: p.stats.bestZone,
-          roofMeters: p.building.roofMeters,
+          course: p.buildingCourse,
           rocket: p.has(Gear.rocket),
         ),
       );

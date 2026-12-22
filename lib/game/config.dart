@@ -73,6 +73,10 @@ const double kDifficultyMeters = 2000;
 double difficultyFor(double meters) =>
     (meters / kDifficultyMeters).clamp(0.0, 1.0);
 
+/// Bare wall and pigeons come from these difficulties (100m and 160m).
+const double kGapsFromDifficulty = 0.05;
+const double kPigeonsFromDifficulty = 0.08;
+
 /// The climb never goes faster (units per second).
 const double kMaxClimbSpeed = 760;
 

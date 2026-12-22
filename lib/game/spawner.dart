@@ -210,10 +210,7 @@ class Spawner {
     }
     this.rules = rules;
     this.course = course;
-    final roof = course.roofHeight;
-    _rowsEnd = roof == null
-        ? double.infinity
-        : roof - kRoofCalmFloors * kFloorHeight;
+    _rowsEnd = course.rowsEnd;
     final every = rules.helmetEveryMeters;
     _nextHelmetHeight = every == null
         ? double.infinity
@@ -396,7 +393,9 @@ class Spawner {
     final pigeonChance = course.pigeonsAt(rowH / kUnitsPerMeter, d)
         ? (0.07 + 0.08 * d) * rules.pigeonFactor
         : 0.0;
-    final gapRowChance = d < 0.05 ? 0.0 : 0.10 + 0.08 * d;
+    final gapRowChance = course.gapsAt(rowH / kUnitsPerMeter, d)
+        ? 0.10 + 0.08 * d
+        : 0.0;
     // Never on the endless building: its layouts stay what they were.
     final longest = course.longestGapAt(rowH / kUnitsPerMeter);
     final longGapChance = longest > 1 ? 0.05 + 0.03 * d : 0.0;
